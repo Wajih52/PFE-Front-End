@@ -1,6 +1,6 @@
 // src/app/features/client/mes-devis/mes-devis.component.ts
 
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {Router, RouterLink} from '@angular/router';
 import { ReservationService } from '../../../services/reservation.service';
@@ -9,6 +9,9 @@ import {FormsModule} from '@angular/forms';
 import { FactureService } from '../../../services/facture.service';
 import {NotificationPersistantService} from '../../../services/notification-persistant.service';
 import {OnboardingTourService} from '../../../services/onboarding-tour.service';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-mes-devis',
@@ -23,6 +26,10 @@ export class MesDevisComponent implements OnInit {
   private factureService = inject(FactureService);
   private notificationPersist = inject(NotificationPersistantService)
   private onboardingTour = inject(OnboardingTourService);
+
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
 
 
@@ -46,13 +53,27 @@ export class MesDevisComponent implements OnInit {
   ngOnInit(): void {
     this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideDevis());
     this.chargerMesDevis();
+
+    this.realtimeSync
+      .onModuleUpdate(['DEVIS', 'RESERVATION'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showConfirmModal() && !this.showRejectModal()) {
+          this.chargerMesDevis(true);
+        }
+        if (event.action === 'DEVIS_MODIFIE' && event.message) {
+          this.toastr.info(event.message, 'Devis mis à jour');
+        }
+      });
   }
 
   /**
    * Charger tous les devis en attente du client
    */
-  chargerMesDevis(): void {
-    this.isLoading.set(true);
+  chargerMesDevis(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.errorMessage.set('');
 
     this.reservationService.getMesDevisEnAttente().subscribe({

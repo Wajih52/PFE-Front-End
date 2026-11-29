@@ -1,5 +1,5 @@
 // src/app/features/pages/paiement/liste-paiements/liste-paiements.component.ts
-import { Component, OnInit } from '@angular/core';
+import {Component, DestroyRef, inject, OnInit} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -13,6 +13,9 @@ import {
   formatDatePaiement
 } from '../../../../core/models/paiement.model';
 import {ActionSensibleService} from '../../../../core/services/action-sensible.service';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 type TriOption = 'date' | 'montant' | 'client' | 'reservation';
 
@@ -59,15 +62,33 @@ export class ListePaiementsComponent implements OnInit {
   paiementARefuser: PaiementResponseDto | null = null;
   motifRefus: string = '';
 
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+
   constructor(private paiementService: PaiementService,
               private actionSensibleService: ActionSensibleService) { }
 
   ngOnInit(): void {
     this.chargerPaiements();
+
+    this.realtimeSync
+      .onModuleUpdate('PAIEMENT')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showModalRefus) {
+          this.chargerPaiements(true);
+        }
+        if (event.message) {
+          this.toastr.info(event.message, 'Paiement en direct');
+        }
+      });
   }
 
-  chargerPaiements(): void {
-    this.loading = true;
+  chargerPaiements(silent: boolean = false): void {
+    if (!silent) {
+      this.loading = true;
+    }
     this.erreur = null;
 
     this.paiementService.getAllPaiements().subscribe({

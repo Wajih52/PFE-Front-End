@@ -7,6 +7,7 @@ import {NotificationWrapperComponent} from './shared/notification-wrapper/notifi
 import {NavbarComponent} from './shared/navbar/navbar.component';
 import { ChatbotWidgetComponent } from './features/pages/chatbot/components/chatbot-widget/chatbot-widget.component';
 import {NgIf} from '@angular/common';
+import {RealtimeSyncService} from './core/services/realtime-sync.service';
 
 @Component({
   selector: 'app-root',
@@ -27,6 +28,7 @@ export class AppComponent implements OnInit,OnDestroy{
   private tokenMonitor = inject(TokenMonitorService);
   private storage = inject(StorageService);
   private router = inject(Router);
+  private realtimeSync = inject(RealtimeSyncService);
 
   // Liste des routes où la navbar et le chatbot DOIVENT être cachés
   private hiddenNavbarRoutes = [
@@ -39,12 +41,13 @@ export class AppComponent implements OnInit,OnDestroy{
   ];
 
   ngOnInit(): void {
-
+    this.realtimeSync.connect();
   }
 
   ngOnDestroy(): void {
     // Arrêter la surveillance quand l'application se ferme
     this.tokenMonitor.stopMonitoring();
+    this.realtimeSync.disconnect();
   }
 
   // Vérifie si on doit afficher la navbar

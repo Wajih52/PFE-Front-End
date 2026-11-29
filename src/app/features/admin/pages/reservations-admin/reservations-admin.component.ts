@@ -1,6 +1,6 @@
 // src/app/features/admin/reservations-admin/reservations-admin.component.ts
 
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -14,6 +14,9 @@ import {
 import { FactureService } from '../../../../services/facture.service';
 import { TypeFacture } from '../../../../core/models/facture.model';
 import {StatutLivraisonColors} from '../../../../core/models/livraison.model';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 
 
@@ -28,6 +31,10 @@ export class ReservationsAdminComponent implements OnInit {
   private reservationService = inject(ReservationService);
   private router = inject(Router);
   private factureService = inject(FactureService);
+
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
 
 
@@ -66,13 +73,25 @@ export class ReservationsAdminComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerReservations();
+
+    this.realtimeSync
+      .onModuleUpdate(['RESERVATION', 'DEVIS', 'PAIEMENT', 'LIVRAISON'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.chargerReservations(true);
+        if (event.message) {
+          this.toastr.info(event.message, 'Mise à jour en direct');
+        }
+      });
   }
 
   /**
    * Charger toutes les réservations
    */
-  chargerReservations(): void {
-    this.isLoading.set(true);
+  chargerReservations(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.errorMessage.set('');
 
     this.reservationService.getAllReservations().subscribe({

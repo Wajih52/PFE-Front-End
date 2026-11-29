@@ -1,6 +1,6 @@
 // src/app/features/admin/devis-validation/devis-validation.component.ts
 
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -13,6 +13,9 @@ import {
 } from '../../../../core/models/reservation.model';
 import { FactureService } from '../../../../services/facture.service';
 import { TypeFacture } from '../../../../core/models/facture.model';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 
 @Component({
@@ -26,6 +29,10 @@ export class DevisValidationComponent implements OnInit {
   private reservationService = inject(ReservationService);
   private router = inject(Router);
   private factureService = inject(FactureService);
+
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
 
   // Signals
@@ -53,13 +60,27 @@ export class DevisValidationComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerDevisEnAttente();
+
+    this.realtimeSync
+      .onModuleUpdate(['DEVIS', 'RESERVATION'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showModifModal()) {
+          this.chargerDevisEnAttente(true);
+        }
+        if (event.message) {
+          this.toastr.info(event.message, 'Mise à jour en direct');
+        }
+      });
   }
 
   /**
    * Charger tous les devis en attente
    */
-  chargerDevisEnAttente(): void {
-    this.isLoading.set(true);
+  chargerDevisEnAttente(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.errorMessage.set('');
 
     this.reservationService.getAllDevisEnAttente().subscribe({

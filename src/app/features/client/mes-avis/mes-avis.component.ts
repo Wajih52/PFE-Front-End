@@ -1,8 +1,10 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AvisService } from '../../../services/avis.service';
 import { AvisResponseDto, StatutAvis } from '../../../core/models/avis.model';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-mes-avis',
@@ -20,12 +22,22 @@ export class MesAvisComponent implements OnInit {
   errorMessage = signal('');
   StatutAvis = StatutAvis;
 
+  private realtimeSync = inject(RealtimeSyncService);
+  private destroyRef = inject(DestroyRef);
+
   ngOnInit(): void {
     this.loadMesAvis();
+
+    this.realtimeSync
+      .onModuleUpdate('AVIS')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.loadMesAvis(true);
+      });
   }
 
-  loadMesAvis(): void {
-    this.loading.set(true);
+  loadMesAvis(silent: boolean = false): void {
+    if (!silent) this.loading.set(true);
     this.avisService.getMesAvis().subscribe({
       next: (avis) => {
         this.avisList.set(avis);

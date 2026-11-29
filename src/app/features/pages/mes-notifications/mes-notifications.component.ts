@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import {Component, OnInit, inject, signal, computed, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -6,6 +6,9 @@ import { NotificationPersistantService } from '../../../services/notification-pe
 import { NotificationResponse, TypeNotification } from '../../../core/models/notification.model';
 import { NotificationService } from '../../../services/notification.service';
 import {Toast, ToastrService} from 'ngx-toastr';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {StorageService} from '../../../core/services/storage.service';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 // Interface pour le groupement
 interface NotificationGroup {
@@ -30,6 +33,10 @@ export class MesNotificationsComponent implements OnInit {
   private notificationPersistService = inject(NotificationPersistantService);
   private notificationToast = inject(ToastrService);
   private router = inject(Router);
+
+  private realtimeSync = inject(RealtimeSyncService);
+  private storage = inject(StorageService);
+  private destroyRef = inject(DestroyRef);
 
   // État
   toutesNotifications = signal<NotificationResponse[]>([]);
@@ -121,13 +128,23 @@ export class MesNotificationsComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerNotifications();
+
+    this.realtimeSync
+      .onModuleUpdate('NOTIFICATION')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        const currentUser = this.storage.getUser();
+        if (!event.entityId || (currentUser && event.entityId === currentUser.idUtilisateur)) {
+          this.chargerNotifications(true);
+        }
+      });
   }
 
   /**
    * Charger toutes les notifications
    */
-  chargerNotifications(): void {
-    this.isLoading.set(true);
+  chargerNotifications(silent: boolean = false): void {
+    if (!silent) this.isLoading.set(true);
 
     this.notificationPersistService.getNotifications().subscribe({
       next: (notifications) => {

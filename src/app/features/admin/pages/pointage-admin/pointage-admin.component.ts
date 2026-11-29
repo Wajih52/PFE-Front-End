@@ -1,6 +1,6 @@
 // src/app/features/admin/pointage-admin/pointage-admin.component.ts
 
-import {Component, OnInit, signal, computed, inject} from '@angular/core';
+import {Component, OnInit, signal, computed, inject, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PointageService } from '../../../../services/pointage.service';
@@ -9,6 +9,9 @@ import { StatutPointage, StatutPointageLabels, StatutPointageColors, StatutPoint
 import {UtilisateurService} from '../../../../services/utilisateur.service';
 import {UserResponse} from '../../../../core/models';
 import {RouterModule} from '@angular/router';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 interface Utilisateur {
   idUtilisateur: number;
@@ -128,12 +131,30 @@ export class PointageAdminComponent implements OnInit {
   readonly statutIcons = StatutPointageIcons;
   readonly StatutPointage = StatutPointage;
 
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+
   constructor(private pointageService: PointageService) {}
 
   ngOnInit(): void {
     this.loadPointagesAujourdhui();
     this.loadPointagesPeriode();
     this.loadEmployes();
+
+    this.realtimeSync
+      .onModuleUpdate('POINTAGE')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showCreateModal() && !this.showEditModal()) {
+          this.loadPointagesAujourdhui(true);
+          this.loadPointagesPeriode(true);
+        }
+        if (event.message) {
+          this.toastr.info(event.message, 'Pointage en direct');
+        }
+      });
+
   }
 
 
@@ -177,8 +198,10 @@ export class PointageAdminComponent implements OnInit {
 
   // ============ CHARGEMENT DES DONNÉES ============
 
-  loadPointagesAujourdhui(): void {
-    this.isLoading.set(true);
+  loadPointagesAujourdhui(silent : boolean = false): void {
+    if(silent) {
+      this.isLoading.set(true);
+    }
 
     this.pointageService.getPointagesAujourdhui().subscribe({
       next: (pointages) => {
@@ -192,8 +215,10 @@ export class PointageAdminComponent implements OnInit {
     });
   }
 
-  loadPointagesPeriode(): void {
-    this.isLoading.set(true);
+  loadPointagesPeriode(silent : boolean = false ): void {
+    if(!silent) {
+      this.isLoading.set(true);
+    }
 
     this.pointageService.getTousLesPointages(
       this.dateDebut(),

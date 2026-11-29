@@ -1,9 +1,12 @@
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
+import {Component, OnInit, inject, signal, computed, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AvisService } from '../../../../services/avis.service';
 import { AvisResponseDto, AvisModerationDto, StatutAvis } from '../../../../core/models/avis.model';
 import { NotificationPersistantService } from '../../../../services/notification-persistant.service';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-avis-moderation',
@@ -15,6 +18,10 @@ import { NotificationPersistantService } from '../../../../services/notification
 export class AvisModerationComponent implements OnInit {
   private avisService = inject(AvisService);
   private notificationPersist = inject(NotificationPersistantService);
+
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
   // Données
   tousLesAvis = signal<AvisResponseDto[]>([]);
@@ -104,10 +111,20 @@ export class AvisModerationComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerAvis();
+
+    this.realtimeSync
+      .onModuleUpdate('AVIS')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.chargerAvis(true);
+        if (event.action === 'AVIS_CREE' && event.message) {
+          this.toastr.info(event.message, 'Nouvel avis');
+        }
+      });
   }
 
-  chargerAvis(): void {
-    this.loading.set(true);
+  chargerAvis(silent : boolean = false): void {
+    if (!silent) this.loading.set(true);
     this.avisService.getAllAvis().subscribe({
       next: (avis) => {
         this.tousLesAvis.set(avis);

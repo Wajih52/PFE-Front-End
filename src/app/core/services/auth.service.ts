@@ -2,10 +2,8 @@
 
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import {Observable, BehaviorSubject, tap, switchMap, map} from 'rxjs';
+import {Observable, BehaviorSubject, tap, switchMap} from 'rxjs';
 import {
-  AuthRequest,
-  AuthResponse,
   UserRegistration,
   PasswordResetRequest,
   PasswordReset,
@@ -14,6 +12,7 @@ import {
 import { StorageService } from './storage.service';
 import { TokenMonitorService } from './token-monitor.service';
 import{variables} from '../environement/variables';
+import {NotificationPersistantService} from '../../services/notification-persistant.service';
 
 /**
  * Service d'authentification
@@ -38,6 +37,8 @@ export class AuthService {
   // BehaviorSubject pour l'utilisateur actuel
   private currentUserSubject = new BehaviorSubject<any>(this.storage.getUser());
   public currentUser$ = this.currentUserSubject.asObservable();
+
+  private notificationPersist = inject(NotificationPersistantService);
 
 
   // ==================== INSCRIPTION ====================
@@ -113,6 +114,8 @@ export class AuthService {
           // Mettre à jour l'état de connexion
           this.isAuthenticatedSubject.next(false);
           this.currentUserSubject.next(null);
+
+          this.notificationPersist.reset(); // Vide le compteur et la liste des notifications
         })
       );
   }
@@ -129,6 +132,7 @@ export class AuthService {
         tap(user => {
           // Sauvegarder les infos utilisateur
           this.storage.saveUser(user);
+          this.notificationPersist.refreshCount(); // Initialise immédiatement le badge après connexion
           console.log(' Utilisateur sauvegardé dans le storage');
         })
       );

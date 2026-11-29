@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, interval, switchMap, tap, catchError, of } from 'rxjs';
 import { NotificationResponse, NotificationCount } from '../core/models/notification.model';
 import{variables} from '../core/environement/variables';
+import {RealtimeSyncService} from '../core/services/realtime-sync.service';
+import {StorageService} from '../core/services/storage.service';
 
 @Injectable({
   providedIn: 'root'
@@ -10,18 +12,38 @@ import{variables} from '../core/environement/variables';
 export class NotificationPersistantService {
   private http = inject(HttpClient);
   private readonly API_URL = `${variables.apiUrl}/notifications`;
+  private realtimeSync = inject(RealtimeSyncService);
+  private storage = inject(StorageService);
 
   // Signals pour state management réactif
   notificationsNonLues = signal<NotificationResponse[]>([]);
   countNonLues = signal<number>(0);
   isLoading = signal<boolean>(false);
 
-  // Polling interval (30 secondes)
-  private pollingInterval = 30000;
 
   constructor() {
-    // Démarrer le polling automatique si l'utilisateur est connecté
-    this.startAutoRefresh();
+    this.initRealtimeNotifications();
+  }
+
+  private initRealtimeNotifications(): void {
+    // 1. Chargement initial unique si l'utilisateur est déjà connecté
+    if (this.storage.isLoggedIn()) {
+      this.refreshCount();
+    }
+
+    // 2. Écoute WebSocket
+    this.realtimeSync.onModuleUpdate('NOTIFICATION').subscribe((event) => {
+      const currentUser = this.storage.getUser();
+      if (!this.storage.isLoggedIn() || !currentUser) {
+        return;
+      }
+
+      // Ne rafraîchir que si la notification est destinée à l'utilisateur connecté
+      if (!event.entityId || event.entityId === currentUser.idUtilisateur) {
+        this.refreshCount();
+        this.getNotificationsNonLues().subscribe(); // Met à jour la liste de la cloche silencieusement
+      }
+    });
   }
 
   /**
@@ -97,20 +119,9 @@ export class NotificationPersistantService {
     });
   }
 
-  /**
-   * Démarrer le polling automatique
-   */
-  private startAutoRefresh(): void {
-    // Refresh initial
-    this.refreshCount();
-
-    // Polling toutes les 30 secondes
-    interval(this.pollingInterval).pipe(
-      switchMap(() => this.getCount()),
-      catchError(error => {
-        console.error('Erreur lors du polling des notifications:', error);
-        return of({ count: 0 });
-      })
-    ).subscribe();
+  reset(): void {
+    this.notificationsNonLues.set([]);
+    this.countNonLues.set(0);
+    this.isLoading.set(false);
   }
 }

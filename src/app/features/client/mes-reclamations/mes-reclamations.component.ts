@@ -1,5 +1,5 @@
 // mes-reclamations.component.ts - SANS BOOTSTRAP + TRI
-import { Component, inject, signal, OnInit, computed } from '@angular/core';
+import {Component, inject, signal, OnInit, computed, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ReclamationService } from '../../../services/reclamation.service';
@@ -13,6 +13,9 @@ import {
   PrioriteReclamationLabels
 } from '../../../core/models/reclamation.enums';
 import {Router} from '@angular/router';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 type SortField = 'date' | 'statut' | 'type' | 'priorite';
 type SortDirection = 'asc' | 'desc';
@@ -27,6 +30,10 @@ type SortDirection = 'asc' | 'desc';
 export class MesReclamationsComponent implements OnInit {
   private reclamationService = inject(ReclamationService);
   private router = inject(Router);
+
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
   // Données
   reclamations = signal<ReclamationResponse[]>([]);
@@ -73,6 +80,16 @@ export class MesReclamationsComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadReclamations();
+
+    this.realtimeSync
+      .onModuleUpdate('RECLAMATION')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.loadReclamations(true);
+        if (event.action === 'RECLAMATION_TRAITEE' && event.message) {
+          this.toastr.info(event.message, 'Réclamation traitée');
+        }
+      });
   }
 
   nouvelleReclamation(): void {
@@ -82,8 +99,8 @@ export class MesReclamationsComponent implements OnInit {
   /**
    * Charger les réclamations
    */
-  loadReclamations(): void {
-    this.isLoading.set(true);
+  loadReclamations(silent : boolean = false): void {
+    if (!silent) this.isLoading.set(true);
     this.error.set(null);
 
     this.reclamationService.getMesReclamations().subscribe({
