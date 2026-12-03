@@ -138,6 +138,10 @@ export class PanierComponent implements OnInit {
   incrementerQuantite(ligne: LignePanier): void {
     const dispo = this.getDisponibiliteLigne(ligne);
 
+    if (!dispo) {
+      return;
+    }
+
     //  Vérifier si on peut incrémenter
     if (dispo && ligne.quantite >= dispo.quantiteMax) {
       this.toastr.warning(
@@ -148,7 +152,12 @@ export class PanierComponent implements OnInit {
     }
 
     const nouvelleQuantite = ligne.quantite + 1;
-    this.modifierQuantite(ligne, nouvelleQuantite);
+    this.panierService.modifierQuantite(
+      ligne.idProduit,
+      ligne.dateDebut,
+      ligne.dateFin,
+      nouvelleQuantite
+    );
   }
 
   /**
@@ -221,62 +230,22 @@ export class PanierComponent implements OnInit {
     const quantiteMax = this.getQuantiteMax(ligne);
     if (nouvelleQuantite > quantiteMax) {
       nouvelleQuantite = quantiteMax;
+      this.toastr.warning(
+        `Maximum ${quantiteMax} disponible(s) pour cette période`,
+        'Stock limité'
+      );
     }
+
+    input.value = nouvelleQuantite.toString();
 
     if (nouvelleQuantite !== ligne.quantite) {
-      input.value = nouvelleQuantite.toString();
-      this.modifierQuantite(ligne, nouvelleQuantite);
+      this.panierService.modifierQuantite(
+        ligne.idProduit,
+        ligne.dateDebut,
+        ligne.dateFin,
+        nouvelleQuantite
+      );
     }
-  }
-
-  /**
-   *  Modifier la quantité avec vérification temps réel
-   */
-  modifierQuantite(ligne: LignePanier, nouvelleQuantite: number): void {
-    if (nouvelleQuantite < 1) {
-      this.toastr.warning('La quantité doit être au moins 1', 'Quantité invalide');
-      return;
-    }
-
-    // Vérifier la disponibilité pour la nouvelle quantité
-    this.produitService.verifierDisponibiliteSurPeriode(
-      ligne.idProduit,
-      nouvelleQuantite,
-      ligne.dateDebut,
-      ligne.dateFin
-    ).subscribe({
-      next: (disponibilite) => {
-        if (disponibilite.disponible) {
-          // Mettre à jour le panier
-          this.panierService.modifierQuantite(
-            ligne.idProduit,
-            ligne.dateDebut,
-            ligne.dateFin,
-            nouvelleQuantite
-          );
-
-          // Mettre à jour la disponibilité
-          const cle = this.getCleUnique(ligne);
-          const dispos = new Map(this.disponibilitesParLigne());
-          dispos.set(cle, {
-            disponible: true,
-            quantiteMax: disponibilite.quantiteDisponible ?? 0
-          });
-          this.disponibilitesParLigne.set(dispos);
-
-          this.toastr.success('Quantité mise à jour', 'Panier');
-        } else {
-          this.toastr.error(
-            disponibilite.message || 'Quantité non disponible',
-            'Stock insuffisant'
-          );
-        }
-      },
-      error: (error) => {
-        console.error('Erreur vérification disponibilité:', error);
-        this.toastr.error('Impossible de vérifier la disponibilité', 'Erreur');
-      }
-    });
   }
 
   /**
@@ -402,6 +371,8 @@ export class PanierComponent implements OnInit {
         console.error('Erreur création devis:', error);
         this.toastr.error('Impossible de créer le devis', 'Erreur');
         this.isCreatingDevis.set(false);
+        // Rafraîchit automatiquement le stock max affiché si un autre client vient de réserver
+        this.verifierDisponibilitesAutomatique();
       }
     });
   }
@@ -453,6 +424,8 @@ export class PanierComponent implements OnInit {
         console.error('Erreur création Commande:', error);
         this.toastr.error('Impossible de créer la Commande', ' Erreur');
         this.isCreatingCommande.set(false);
+        // Rafraîchit automatiquement le stock max affiché si un autre client vient de réserver
+        this.verifierDisponibilitesAutomatique();
       }
     });
   }

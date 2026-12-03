@@ -410,25 +410,6 @@ export interface ReclamationStatistiques {
 }
 </file>
 
-<file path="src/app/core/models/SyncEvent.model.ts">
-export type SyncModule =
-  | 'RESERVATION'
-  | 'DEVIS'
-  | 'PAIEMENT'
-  | 'POINTAGE'
-  | 'LIVRAISON'
-  | 'RECLAMATION'
-  | 'AVIS'
-  | 'NOTIFICATION';
-export interface SyncEvent {
-  module: SyncModule;
-  action: string;
-  entityId?: number;
-  message?: string;
-  timestamp: string;
-}
-</file>
-
 <file path="src/app/core/models/utilisateur-role-response.model.ts">
 export interface UtilisateurRoleResponse {
   idUtilisateurRole: number;
@@ -1792,37 +1773,6 @@ $transition: all 0.3s ease;
 }
 </file>
 
-<file path="src/app/shared/notification/notification.component.html">
-<div
-  class="notification-overlay"
-  *ngIf="config"
-  (click)="close()"
->
-  <div
-    class="notification-container"
-    [class.notification-visible]="isVisible"
-    [class.notification-closing]="isClosing"
-    (click)="$event.stopPropagation()"
-  >
-    <div
-      class="notification-content"
-      [class]="getNotificationClass()"
-    >
-      <div class="notification-message">
-        {{ config.message }}
-      </div>
-      <button
-        class="notification-close"
-        (click)="close()"
-        aria-label="Fermer"
-      >
-        ✕
-      </button>
-    </div>
-  </div>
-</div>
-</file>
-
 <file path="src/app/shared/notification/notification.component.scss">
 .notification-overlay {
   position: fixed;
@@ -1968,44 +1918,6 @@ $transition: all 0.3s ease;
     position: absolute;
     top: 0.5rem;
     right: 0.5rem;
-  }
-}
-</file>
-
-<file path="src/app/shared/notification/notification.component.ts">
-import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { NotificationConfig } from '../../services/notification.service';
-@Component({
-  selector: 'app-notification',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './notification.component.html',
-  styleUrls: ['./notification.component.scss']
-})
-export class NotificationComponent implements OnInit {
-  @Input() config: NotificationConfig | null = null;
-  @Output() closed = new EventEmitter<void>();
-  isVisible = false;
-  isClosing = false;
-  ngOnInit(): void {
-    if (this.config) {
-      setTimeout(() => {
-        this.isVisible = true;
-      }, 100);
-    }
-  }
-  close(): void {
-    if (this.isClosing) return;
-    this.isClosing = true;
-    this.isVisible = false;
-    setTimeout(() => {
-      this.closed.emit();
-    }, 300);
-  }
-  getNotificationClass(): string {
-    if (!this.config) return '';
-    return `notification-${this.config.type}`;
   }
 }
 </file>
@@ -2682,6 +2594,26 @@ export interface TopEmploye {
 }
 </file>
 
+<file path="src/app/core/models/SyncEvent.model.ts">
+export type SyncModule =
+  | 'RESERVATION'
+  | 'DEVIS'
+  | 'PAIEMENT'
+  | 'POINTAGE'
+  | 'LIVRAISON'
+  | 'RECLAMATION'
+  | 'AVIS'
+  | 'NOTIFICATION'
+  | 'FACTURE';
+export interface SyncEvent {
+  module: SyncModule;
+  action: string;
+  entityId?: number;
+  message?: string;
+  timestamp: string;
+}
+</file>
+
 <file path="src/app/core/services/image.service.ts">
 import { Injectable } from '@angular/core';
 @Injectable({
@@ -3228,6 +3160,75 @@ $transition: all 0.3s ease;
   }
   @media (max-width: 768px) {
     margin: 0 auto;
+  }
+}
+</file>
+
+<file path="src/app/shared/notification/notification.component.html">
+<div
+  class="notification-overlay"
+  *ngIf="config"
+  (click)="close()"
+>
+  <div
+    class="notification-container"
+    [class.notification-visible]="isVisible"
+    [class.notification-closing]="isClosing"
+    (click)="$event.stopPropagation()"
+  >
+    <div
+      class="notification-content"
+      [class]="getNotificationClass()"
+    >
+      <div class="notification-message">
+        {{ config.message }}
+      </div>
+      <button
+        class="notification-close"
+        (click)="close()"
+        aria-label="Fermer"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+</div>
+</file>
+
+<file path="src/app/shared/notification/notification.component.ts">
+import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { NotificationConfig } from '../../services/notification.service';
+@Component({
+  selector: 'app-notification',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './notification.component.html',
+  styleUrls: ['./notification.component.scss']
+})
+export class NotificationComponent implements OnInit {
+  @Input() config: NotificationConfig | null = null;
+  @Output() closed = new EventEmitter<void>();
+  isVisible = false;
+  isClosing = false;
+  ngOnInit(): void {
+    if (this.config) {
+      setTimeout(() => {
+        this.isVisible = true;
+      }, 100);
+    }
+  }
+  close(): void {
+    if (this.isClosing) return;
+    this.isClosing = true;
+    this.isVisible = false;
+    setTimeout(() => {
+      this.closed.emit();
+    }, 300);
+  }
+  getNotificationClass(): string {
+    if (!this.config) return '';
+    return `notification-${this.config.type}`;
   }
 }
 </file>
@@ -5053,186 +5054,6 @@ export class AccessDeniedComponent {
 }
 </file>
 
-<file path="src/app/shared/confirmation-modal/confirmation-modal.component.scss">
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9999;
-  animation: fadeIn 0.2s ease-out;
-}
-@keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.modal {
-  background: white;
-  padding: 30px;
-  border-radius: 16px;
-  max-width: 450px;
-  width: 90%;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-  animation: slideUp 0.3s ease-out;
-  text-align: center;
-  &.danger {
-    border-top: 5px solid #dc3545;
-  }
-  &.warning {
-    border-top: 5px solid #ffc107;
-  }
-  &.info {
-    border-top: 5px solid #C8A882;
-  }
-  .message-text {
-    white-space: normal;
-    line-height: 1.6;
-    margin: 1rem 0;
-    color: #666;
-    strong {
-      color: #333;
-      font-weight: 600;
-    }
-    br {
-      display: block;
-      margin: 0.5rem 0;
-    }
-    p {
-      margin: 0.5rem 0;
-    }
-    ul, ol {
-      text-align: left;
-      margin: 0.5rem 0;
-      padding-left: 1.5rem;
-    }
-    code {
-      background: #f5f5f5;
-      padding: 0.2rem 0.4rem;
-      border-radius: 3px;
-      font-family: 'Courier New', monospace;
-    }
-  }
-}
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(30px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-.modal-icon {
-  font-size: 60px;
-  margin-bottom: 20px;
-}
-.modal.info .modal-icon {
-  color: #C8A882;
-}
-h2 {
-  margin: 0 0 15px 0;
-  color: #333;
-  font-size: 24px;
-  font-weight: 700;
-}
-p {
-  margin: 0 0 30px 0;
-  color: #666;
-  font-size: 16px;
-  line-height: 1.5;
-}
-.modal-actions {
-  display: flex;
-  gap: 15px;
-  justify-content: center;
-}
-.btn-cancel,
-.btn-confirm {
-  padding: 12px 30px;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-  min-width: 120px;
-}
-.btn-cancel {
-  background: #6c757d;
-  color: white;
-  &:hover {
-    background: #5a6268;
-    transform: translateY(-2px);
-  }
-}
-.btn-confirm {
-  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
-  }
-}
-.modal.warning .btn-confirm {
-  background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
-  color: #212529;
-  box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);
-}
-.modal.info .btn-confirm {
-  background: linear-gradient(135deg, #C8A882 0%, #b89872 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(200, 168, 130, 0.35);
-  &:hover {
-    box-shadow: 0 6px 20px rgba(200, 168, 130, 0.45);
-  }
-}
-.prompt-input-wrapper {
-  position: relative;
-  margin: 16px 0 24px 0;
-  width: 100%;
-  input {
-    box-sizing: border-box;
-    width: 100%;
-    padding: 12px 42px 12px 14px;
-    border: 1.5px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
-    outline: none;
-    transition: border-color 0.2s ease;
-    &:focus {
-      border-color: #2c3e50;
-    }
-  }
-  .toggle-password {
-    position: absolute;
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: none;
-    border: none;
-    cursor: pointer;
-    color: #6b7280;
-    display: flex;
-    align-items: center;
-    padding: 4px;
-    &:hover {
-      color: #111827;
-    }
-  }
-}
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-</file>
-
 <file path="src/app/shared/navbar/profile-dropdown/profile-dropdown.component.ts">
 import { Component, OnInit, OnDestroy, inject, PLATFORM_ID, ElementRef, HostListener } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
@@ -6058,6 +5879,186 @@ export class RoleService {
 }
 </file>
 
+<file path="src/app/shared/confirmation-modal/confirmation-modal.component.scss">
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  animation: fadeIn 0.2s ease-out;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal {
+  background: white;
+  padding: 30px;
+  border-radius: 16px;
+  max-width: 450px;
+  width: 90%;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.3s ease-out;
+  text-align: center;
+  &.danger {
+    border-top: 5px solid #dc3545;
+  }
+  &.warning {
+    border-top: 5px solid #ffc107;
+  }
+  &.info {
+    border-top: 5px solid #C8A882;
+  }
+  .message-text {
+    white-space: normal;
+    line-height: 1.6;
+    margin: 1rem 0;
+    color: #666;
+    strong {
+      color: #333;
+      font-weight: 600;
+    }
+    br {
+      display: block;
+      margin: 0.5rem 0;
+    }
+    p {
+      margin: 0.5rem 0;
+    }
+    ul, ol {
+      text-align: left;
+      margin: 0.5rem 0;
+      padding-left: 1.5rem;
+    }
+    code {
+      background: #f5f5f5;
+      padding: 0.2rem 0.4rem;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+    }
+  }
+}
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.modal-icon {
+  font-size: 60px;
+  margin-bottom: 20px;
+}
+.modal.info .modal-icon {
+  color: #C8A882;
+}
+h2 {
+  margin: 0 0 15px 0;
+  color: #333;
+  font-size: 24px;
+  font-weight: 700;
+}
+p {
+  margin: 0 0 30px 0;
+  color: #666;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.modal-actions {
+  display: flex;
+  gap: 15px;
+  justify-content: center;
+}
+.btn-cancel,
+.btn-confirm {
+  padding: 12px 30px;
+  border: none;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  min-width: 120px;
+}
+.btn-cancel {
+  background: #6c757d;
+  color: white;
+  &:hover {
+    background: #5a6268;
+    transform: translateY(-2px);
+  }
+}
+.btn-confirm {
+  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+  color: white;
+  box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
+  }
+}
+.modal.warning .btn-confirm {
+  background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+  color: #212529;
+  box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);
+}
+.modal.info .btn-confirm {
+  background: linear-gradient(135deg, #C8A882 0%, #b89872 100%);
+  color: white;
+  box-shadow: 0 4px 15px rgba(200, 168, 130, 0.35);
+  &:hover {
+    box-shadow: 0 6px 20px rgba(200, 168, 130, 0.45);
+  }
+}
+.prompt-input-wrapper {
+  position: relative;
+  margin: 16px 0 24px 0;
+  width: 100%;
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 12px 42px 12px 14px;
+    border: 1.5px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s ease;
+    &:focus {
+      border-color: #2c3e50;
+    }
+  }
+  .toggle-password {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    color: #6b7280;
+    display: flex;
+    align-items: center;
+    padding: 4px;
+    &:hover {
+      color: #111827;
+    }
+  }
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+</file>
+
 <file path="src/app/app.config.ts">
 import { ApplicationConfig, provideZoneChangeDetection } from '@angular/core';
 import {provideRouter, withDisabledInitialNavigation} from '@angular/router';
@@ -6091,14 +6092,6 @@ export const appConfig: ApplicationConfig = {
     })
   ]
 };
-</file>
-
-<file path="src/app/core/environement/variables.ts">
-export const variables = {
-  wsUrl : 'ws://localhost:8080/ws',
-  apiUrl : "http://localhost:8080/api",
-  apiImg : "http://localhost:8080",
-}
 </file>
 
 <file path="src/app/core/models/instance-produit.model.ts">
@@ -6614,6 +6607,14 @@ export class LayoutWithSidebarComponent {
   onSidebarCollapsedChange(isCollapsed: boolean): void {
     this.isSidebarCollapsed = isCollapsed;
   }
+}
+</file>
+
+<file path="src/app/core/environement/variables.ts">
+export const variables = {
+  wsUrl : 'ws://localhost:8080/ws',
+  apiUrl : "http://localhost:8080/api",
+  apiImg : "http://localhost:8080",
 }
 </file>
 
