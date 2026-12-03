@@ -595,11 +595,11 @@
 
 // Bouton paiement (vert)
 .btn-paiement {
-  background: linear-gradient(135deg, #27ae60, #229954);
+  background: linear-gradient(135deg, #c3a37d, #c3a37d);
   color: white;
 
   &:hover:not(.disabled) {
-    background: linear-gradient(135deg, #229954, #1e8449);
+    background: linear-gradient(135deg, #c3a37d, #c3a37d);
   }
 
   // État désactivé

@@ -3543,215 +3543,6 @@ export class ProduitAvisAdminComponent implements OnInit {
 }
 </file>
 
-<file path="src/app/features/admin/pages/reclamations-list/reclamations-list.component.ts">
-import { Component, inject, signal, computed, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ReclamationService } from '../../../../services/reclamation.service';
-import {
-  ReclamationResponse,
-  TraiterReclamationDto
-} from '../../../../core/models/reclamation.model';
-import {
-  StatutReclamation,
-  TypeReclamation,
-  PrioriteReclamation,
-  StatutReclamationLabels,
-  TypeReclamationLabels,
-  PrioriteReclamationLabels
-} from '../../../../core/models/reclamation.enums';
-type SortField = 'date' | 'statut' | 'type' | 'priorite' | 'client';
-type SortDirection = 'asc' | 'desc';
-@Component({
-  selector: 'app-gestion-reclamations',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './reclamations-list.component.html',
-  styleUrl: './reclamations-list.component.scss'
-})
-export class ReclamationsListComponent implements OnInit {
-  private reclamationService = inject(ReclamationService);
-  reclamations = signal<ReclamationResponse[]>([]);
-  isLoading = signal(true);
-  error = signal<string | null>(null);
-  filtreStatut = signal<StatutReclamation | ''>('');
-  filtreType = signal<TypeReclamation | ''>('');
-  filtrePriorite = signal<PrioriteReclamation | ''>('');
-  // Tri
-  sortField = signal<SortField>('date');
-  sortDirection = signal<SortDirection>('desc');
-  selectedReclamation = signal<ReclamationResponse | null>(null);
-  showModal = signal(false);
-  isProcessing = signal(false);
-  modalData = {
-    statutReclamation: StatutReclamation.EN_COURS,
-    prioriteReclamation: PrioriteReclamation.MOYENNE,
-    reponse: ''
-  };
-  // Enums
-  statutValues = Object.values(StatutReclamation);
-  typeValues = Object.values(TypeReclamation);
-  prioriteValues = Object.values(PrioriteReclamation);
-  // Labels
-  statutLabels = StatutReclamationLabels;
-  typeLabels = TypeReclamationLabels;
-  prioriteLabels = PrioriteReclamationLabels;
-  // Réclamations filtrées et triées
-  filteredAndSortedReclamations = computed(() => {
-    let recs = [...this.reclamations()];
-    // Appliquer les filtres
-    if (this.filtreStatut()) {
-      recs = recs.filter(r => r.statutReclamation === this.filtreStatut());
-    }
-    if (this.filtreType()) {
-      recs = recs.filter(r => r.typeReclamation === this.filtreType());
-    }
-    if (this.filtrePriorite()) {
-      recs = recs.filter(r => r.prioriteReclamation === this.filtrePriorite());
-    }
-    // Appliquer le tri
-    const field = this.sortField();
-    const direction = this.sortDirection();
-    recs.sort((a, b) => {
-      let comparison = 0;
-      switch (field) {
-        case 'date':
-          comparison = new Date(a.dateReclamation).getTime() - new Date(b.dateReclamation).getTime();
-          break;
-        case 'statut':
-          comparison = a.statutReclamation.localeCompare(b.statutReclamation);
-          break;
-        case 'type':
-          comparison = a.typeReclamation.localeCompare(b.typeReclamation);
-          break;
-        case 'priorite':
-          const prioriteOrder = { BASSE: 1, MOYENNE: 2, HAUTE: 3, URGENTE: 4 };
-          comparison = prioriteOrder[a.prioriteReclamation] - prioriteOrder[b.prioriteReclamation];
-          break;
-        case 'client':
-          const nameA = a.nomUtilisateur || 'Visiteur';
-          const nameB = b.nomUtilisateur || 'Visiteur';
-          comparison = nameA.localeCompare(nameB);
-          break;
-      }
-      return direction === 'asc' ? comparison : -comparison;
-    });
-    return recs;
-  });
-  stats = computed(() => ({
-    total: this.reclamations().length,
-    enAttente: this.reclamations().filter(r => r.statutReclamation === StatutReclamation.EN_ATTENTE).length,
-    enCours: this.reclamations().filter(r => r.statutReclamation === StatutReclamation.EN_COURS).length,
-    resolu: this.reclamations().filter(r => r.statutReclamation === StatutReclamation.RESOLU).length,
-    urgentesNonTraitees: this.reclamations().filter(r =>
-      r.prioriteReclamation === PrioriteReclamation.URGENTE &&
-      (r.statutReclamation === StatutReclamation.EN_ATTENTE || r.statutReclamation === StatutReclamation.EN_COURS)
-    ).length
-  }));
-  ngOnInit(): void {
-    this.loadReclamations();
-  }
-  loadReclamations(): void {
-    this.isLoading.set(true);
-    this.error.set(null);
-    this.reclamationService.getAllReclamations().subscribe({
-      next: (data) => {
-        this.reclamations.set(data);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.error.set('Erreur lors du chargement');
-        this.isLoading.set(false);
-        console.error('Erreur:', err);
-      }
-    });
-  }
-  changeSort(field: SortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set('asc');
-    }
-  }
-  getSortIcon(field: SortField): string {
-    if (this.sortField() !== field) return '↕️';
-    return this.sortDirection() === 'asc' ? '↑' : '↓';
-  }
-  resetFilters(): void {
-    this.filtreStatut.set('');
-    this.filtreType.set('');
-    this.filtrePriorite.set('');
-  }
-  openModal(reclamation: ReclamationResponse): void {
-    this.selectedReclamation.set(reclamation);
-    this.modalData.statutReclamation = reclamation.statutReclamation;
-    this.modalData.prioriteReclamation = reclamation.prioriteReclamation;
-    this.modalData.reponse = reclamation.reponse || '';
-    this.showModal.set(true);
-  }
-  closeModal(): void {
-    this.showModal.set(false);
-    this.selectedReclamation.set(null);
-  }
-  submitResponse(): void {
-    const rec = this.selectedReclamation();
-    if (!rec || !this.modalData.reponse.trim()) return;
-    this.isProcessing.set(true);
-    const dto: TraiterReclamationDto = {
-      statutReclamation: this.modalData.statutReclamation,
-      prioriteReclamation: this.modalData.prioriteReclamation,
-      reponse: this.modalData.reponse
-    };
-    this.reclamationService.traiterReclamation(rec.idReclamation, dto).subscribe({
-      next: (updated) => {
-        const recs = this.reclamations();
-        const index = recs.findIndex(r => r.idReclamation === updated.idReclamation);
-        if (index !== -1) {
-          recs[index] = updated;
-          this.reclamations.set([...recs]);
-        }
-        this.isProcessing.set(false);
-        this.closeModal();
-      },
-      error: (err) => {
-        this.isProcessing.set(false);
-        alert('Erreur lors du traitement');
-        console.error('Erreur:', err);
-      }
-    });
-  }
-  formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-  getStatutClass(statut: StatutReclamation): string {
-    const classes: Record<StatutReclamation, string> = {
-      [StatutReclamation.EN_ATTENTE]: 'badge-warning',
-      [StatutReclamation.EN_COURS]: 'badge-info',
-      [StatutReclamation.RESOLU]: 'badge-success',
-      [StatutReclamation.REJETE]: 'badge-danger',
-      [StatutReclamation.FERME]: 'badge-secondary'
-    };
-    return classes[statut];
-  }
-  getPrioriteClass(priorite: PrioriteReclamation): string {
-    const classes: Record<PrioriteReclamation, string> = {
-      [PrioriteReclamation.BASSE]: 'badge-secondary',
-      [PrioriteReclamation.MOYENNE]: 'badge-info',
-      [PrioriteReclamation.HAUTE]: 'badge-warning',
-      [PrioriteReclamation.URGENTE]: 'badge-danger'
-    };
-    return classes[priorite];
-  }
-}
-</file>
-
 <file path="src/app/features/auth/pages/first-login/first-login.component.scss">
 .first-login-container {
   min-height: 100vh;
@@ -4964,76 +4755,6 @@ h1 {
 }
 .error-message {
   color: #e74c3c;
-}
-</file>
-
-<file path="src/app/features/client/mes-avis/mes-avis.component.ts">
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
-import { AvisService } from '../../../services/avis.service';
-import { AvisResponseDto, StatutAvis } from '../../../core/models/avis.model';
-@Component({
-  selector: 'app-mes-avis',
-  standalone: true,
-  imports: [CommonModule],
-  templateUrl: './mes-avis.component.html',
-  styleUrl: './mes-avis.component.scss'
-})
-export class MesAvisComponent implements OnInit {
-  private avisService = inject(AvisService);
-  private router = inject(Router);
-  avisList = signal<AvisResponseDto[]>([]);
-  loading = signal(false);
-  errorMessage = signal('');
-  StatutAvis = StatutAvis;
-  ngOnInit(): void {
-    this.loadMesAvis();
-  }
-  loadMesAvis(): void {
-    this.loading.set(true);
-    this.avisService.getMesAvis().subscribe({
-      next: (avis) => {
-        this.avisList.set(avis);
-        this.loading.set(false);
-      },
-      error: (err) => {
-        this.errorMessage.set('Erreur lors du chargement');
-        this.loading.set(false);
-      }
-    });
-  }
-  getStatutLabel(statut: StatutAvis): string {
-    switch (statut) {
-      case StatutAvis.EN_ATTENTE: return 'En attente';
-      case StatutAvis.APPROUVE: return 'Approuvé';
-      case StatutAvis.REJETE: return 'Rejeté';
-      case StatutAvis.SIGNALE: return 'Signalé';
-      default: return statut;
-    }
-  }
-  getStatutClass(statut: StatutAvis): string {
-    switch (statut) {
-      case StatutAvis.EN_ATTENTE: return 'en-attente';
-      case StatutAvis.APPROUVE: return 'approuve';
-      case StatutAvis.REJETE: return 'rejete';
-      default: return '';
-    }
-  }
-  modifierAvis(avis: AvisResponseDto): void {
-    this.router.navigate(['/client/avis/modifier', avis.idAvis]);
-  }
-  supprimerAvis(avis: AvisResponseDto): void {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer cet avis ?')) return;
-    this.avisService.supprimerAvis(avis.idAvis).subscribe({
-      next: () => {
-        this.avisList.update(list => list.filter(a => a.idAvis !== avis.idAvis));
-      },
-      error: (err) => {
-        alert('Erreur lors de la suppression');
-      }
-    });
-  }
 }
 </file>
 
@@ -9559,250 +9280,6 @@ $danger-color: #e74c3c;
 }
 </file>
 
-<file path="src/app/features/pages/mes-notifications/mes-notifications.component.ts">
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { NotificationPersistantService } from '../../../services/notification-persistant.service';
-import { NotificationResponse, TypeNotification } from '../../../core/models/notification.model';
-import { NotificationService } from '../../../services/notification.service';
-import {Toast, ToastrService} from 'ngx-toastr';
-interface NotificationGroup {
-  type: TypeNotification;
-  typeLibelle: string;
-  typeIcone: string;
-  count: number;
-  notifications: NotificationResponse[];
-}
-type FiltreStatut = 'TOUTES' | 'NON_LUES' | 'LUES';
-type TriOption = 'date_desc' | 'date_asc';
-@Component({
-  selector: 'app-mes-notifications',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './mes-notifications.component.html',
-  styleUrls: ['./mes-notifications.component.scss']
-})
-export class MesNotificationsComponent implements OnInit {
-  private notificationPersistService = inject(NotificationPersistantService);
-  private notificationToast = inject(ToastrService);
-  private router = inject(Router);
-  toutesNotifications = signal<NotificationResponse[]>([]);
-  isLoading = signal<boolean>(false);
-  filtreStatut = signal<FiltreStatut>('TOUTES');
-  filtreType = signal<string>('TOUS');
-  triActif = signal<TriOption>('date_desc');
-  affichageGroupe = signal<boolean>(false);
-  nombreTotal = computed(() => this.toutesNotifications().length);
-  nombreNonLues = computed(() =>
-    this.toutesNotifications().filter(n => !n.lue).length
-  );
-  nombreLues = computed(() =>
-    this.toutesNotifications().filter(n => n.lue).length
-  );
-  notificationsFiltrees = computed(() => {
-    let notifications = [...this.toutesNotifications()];
-    switch (this.filtreStatut()) {
-      case 'NON_LUES':
-        notifications = notifications.filter(n => !n.lue);
-        break;
-      case 'LUES':
-        notifications = notifications.filter(n => n.lue);
-        break;
-    }
-    if (this.filtreType() !== 'TOUS') {
-      notifications = notifications.filter(n =>
-        n.typeNotification === this.filtreType()
-      );
-    }
-    notifications.sort((a, b) => {
-      const dateA = new Date(a.dateCreation).getTime();
-      const dateB = new Date(b.dateCreation).getTime();
-      return this.triActif() === 'date_desc' ? dateB - dateA : dateA - dateB;
-    });
-    return notifications;
-  });
-  notificationsGroupees = computed(() => {
-    if (!this.affichageGroupe()) {
-      return [];
-    }
-    const groupes = new Map<TypeNotification, NotificationGroup>();
-    this.notificationsFiltrees().forEach(notif => {
-      const type = notif.typeNotification;
-      if (!groupes.has(type)) {
-        groupes.set(type, {
-          type: type,
-          typeLibelle: notif.typeLibelle,
-          typeIcone: notif.typeIcone,
-          count: 0,
-          notifications: []
-        });
-      }
-      const groupe = groupes.get(type)!;
-      groupe.count++;
-      groupe.notifications.push(notif);
-    });
-    return Array.from(groupes.values()).sort((a, b) =>
-      b.count - a.count
-    );
-  });
-  typesDisponibles = computed(() => {
-    const types = new Set<string>();
-    this.toutesNotifications().forEach(n => types.add(n.typeNotification));
-    return Array.from(types).sort();
-  });
-  ngOnInit(): void {
-    this.chargerNotifications();
-  }
-  chargerNotifications(): void {
-    this.isLoading.set(true);
-    this.notificationPersistService.getNotifications().subscribe({
-      next: (notifications) => {
-        this.toutesNotifications.set(notifications);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des notifications:', error);
-        this.notificationToast.error('Erreur lors du chargement');
-        this.isLoading.set(false);
-      }
-    });
-  }
-  onNotificationClick(notification: NotificationResponse): void {
-    if (!notification.lue) {
-      this.notificationPersistService.marquerCommeLue(notification.idNotification).subscribe({
-        next: () => {
-          const notifications = this.toutesNotifications().map(n =>
-            n.idNotification === notification.idNotification
-              ? { ...n, lue: true, dateLecture: new Date().toISOString() }
-              : n
-          );
-          this.toutesNotifications.set(notifications);
-        }
-      });
-    }
-    if (notification.urlAction) {
-      this.router.navigateByUrl(notification.urlAction);
-    }
-  }
-  marquerCommeLue(event: Event, notification: NotificationResponse): void {
-    event.stopPropagation();
-    if (notification.lue) return;
-    this.notificationPersistService.marquerCommeLue(notification.idNotification).subscribe({
-      next: () => {
-        const notifications = this.toutesNotifications().map(n =>
-          n.idNotification === notification.idNotification
-            ? { ...n, lue: true, dateLecture: new Date().toISOString() }
-            : n
-        );
-        this.toutesNotifications.set(notifications);
-        this.notificationToast.success('Notification marquée comme lue');
-      }
-    });
-  }
-  supprimerNotification(event: Event, notification: NotificationResponse): void {
-    event.stopPropagation();
-    if (!confirm('Supprimer cette notification ?')) return;
-    this.notificationPersistService.supprimerNotification(notification.idNotification).subscribe({
-      next: () => {
-        const notifications = this.toutesNotifications().filter(n =>
-          n.idNotification !== notification.idNotification
-        );
-        this.toutesNotifications.set(notifications);
-        this.notificationToast.success('Notification supprimée');
-      }
-    });
-  }
-  marquerToutesCommeLues(): void {
-    if (this.nombreNonLues() === 0) {
-      this.notificationToast.info('Aucune notification non lue');
-      return;
-    }
-    if (!confirm(`Marquer les ${this.nombreNonLues()} notifications non lues comme lues ?`)) {
-      return;
-    }
-    this.notificationPersistService.marquerToutesCommeLues().subscribe({
-      next: () => {
-        const notifications = this.toutesNotifications().map(n => ({
-          ...n,
-          lue: true,
-          dateLecture: n.lue ? n.dateLecture : new Date().toISOString()
-        }));
-        this.toutesNotifications.set(notifications);
-        this.notificationToast.success('Toutes les notifications ont été marquées comme lues');
-      }
-    });
-  }
-  changerFiltreStatut(statut: FiltreStatut): void {
-    this.filtreStatut.set(statut);
-  }
-  changerFiltreType(event: Event): void {
-    const select = event.target as HTMLSelectElement;
-    this.filtreType.set(select.value);
-  }
-  changerTri(tri: TriOption): void {
-    this.triActif.set(tri);
-  }
-  toggleAffichageGroupe(): void {
-    this.affichageGroupe.update(v => !v);
-  }
-  getTempsRelatif(dateString: string): string {
-    const date = new Date(dateString);
-    const maintenant = new Date();
-    const diffMs = maintenant.getTime() - date.getTime();
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMs / 3600000);
-    const diffDays = Math.floor(diffMs / 86400000);
-    if (diffMins < 1) return 'À l\'instant';
-    if (diffMins < 60) return `Il y a ${diffMins} min`;
-    if (diffHours < 24) return `Il y a ${diffHours}h`;
-    if (diffDays < 7) return `Il y a ${diffDays}j`;
-    if (diffDays < 30) return `Il y a ${Math.floor(diffDays / 7)} sem.`;
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'short',
-      year: date.getFullYear() !== maintenant.getFullYear() ? 'numeric' : undefined
-    });
-  }
-  getDateComplete(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-  getNotificationClass(type: string): string {
-    const typeMap: { [key: string]: string } = {
-      'RESERVATION_CONFIRMEE': 'notif-success',
-      'DEVIS_VALIDE': 'notif-info',
-      'DEVIS_EXPIRE': 'notif-warning',
-      'PAIEMENT_RECU': 'notif-success',
-      'PAIEMENT_EN_ATTENTE': 'notif-info',
-      'PAIEMENT_RETARD': 'notif-danger',
-      'PAIEMENT_REFUSE': 'notif-danger',
-      'LIVRAISON_PREVUE': 'notif-info',
-      'LIVRAISON_EN_COURS': 'notif-primary',
-      'LIVRAISON_EFFECTUEE': 'notif-success',
-      'STOCK_CRITIQUE': 'notif-danger',
-      'NOUVELLE_RESERVATION': 'notif-primary',
-      'NOUVEAU_PAIEMENT': 'notif-primary',
-      'NOUVELLE_RECLAMATION': 'notif-warning',
-      'RETOUR_EN_RETARD': 'notif-danger'
-    };
-    return typeMap[type] || 'notif-default';
-  }
-  getTypeLibelle(type: string): string {
-    return type.split('_')
-      .map(word => word.charAt(0) + word.slice(1).toLowerCase())
-      .join(' ');
-  }
-}
-</file>
-
 <file path="src/app/features/pages/produit-avis-public/produit-avis-public.component.scss">
 .produit-avis-container {
   max-width: 900px;
@@ -10564,180 +10041,6 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-</file>
-
-<file path="src/app/features/admin/pages/avis-moderation/avis-moderation.component.ts">
-import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { AvisService } from '../../../../services/avis.service';
-import { AvisResponseDto, AvisModerationDto, StatutAvis } from '../../../../core/models/avis.model';
-import { NotificationPersistantService } from '../../../../services/notification-persistant.service';
-@Component({
-  selector: 'app-avis-moderation',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './avis-moderation.component.html',
-  styleUrl: './avis-moderation.component.scss'
-})
-export class AvisModerationComponent implements OnInit {
-  private avisService = inject(AvisService);
-  private notificationPersist = inject(NotificationPersistantService);
-  tousLesAvis = signal<AvisResponseDto[]>([]);
-  filtreStatut = signal<string>('EN_ATTENTE');
-  rechercheClient = signal<string>('');
-  rechercheProduit = signal<string>('');
-  filtreNote = signal<number | null>(null);
-  triSelectionne = signal<string>('date-desc');
-  loading = signal(false);
-  commentairesModeration: { [key: number]: string } = {};
-  compteurs = computed(() => {
-    const avis = this.tousLesAvis();
-    return {
-      enAttente: avis.filter(a => a.statut === StatutAvis.EN_ATTENTE).length,
-      tous: avis.length,
-      approuves: avis.filter(a => a.statut === StatutAvis.APPROUVE).length,
-      rejetes: avis.filter(a => a.statut === StatutAvis.REJETE).length
-    };
-  });
-  avisAffiches = computed(() => {
-    let avis = this.tousLesAvis();
-    const statut = this.filtreStatut();
-    if (statut !== 'TOUS') {
-      avis = avis.filter(a => a.statut === statut as StatutAvis);
-    }
-    const client = this.rechercheClient().toLowerCase();
-    if (client) {
-      avis = avis.filter(a =>
-        a.nomClient.toLowerCase().includes(client) ||
-        a.prenomClient.toLowerCase().includes(client) ||
-        (a.emailClient && a.emailClient.toLowerCase().includes(client))
-      );
-    }
-    const produit = this.rechercheProduit().toLowerCase();
-    if (produit) {
-      avis = avis.filter(a =>
-        a.nomProduit.toLowerCase().includes(produit) ||
-        (a.codeProduit && a.codeProduit.toLowerCase().includes(produit))
-      );
-    }
-    const note = this.filtreNote();
-    if (note !== null) {
-      avis = avis.filter(a => a.note === note);
-    }
-    const tri = this.triSelectionne();
-    avis = [...avis].sort((a, b) => {
-      switch (tri) {
-        case 'date-desc':
-          return new Date(b.dateAvis).getTime() - new Date(a.dateAvis).getTime();
-        case 'date-asc':
-          return new Date(a.dateAvis).getTime() - new Date(b.dateAvis).getTime();
-        case 'note-desc':
-          return b.note - a.note;
-        case 'note-asc':
-          return a.note - b.note;
-        case 'client-asc':
-          return a.nomClient.localeCompare(b.nomClient);
-        case 'produit-asc':
-          return a.nomProduit.localeCompare(b.nomProduit);
-        default:
-          return 0;
-      }
-    });
-    return avis;
-  });
-  StatutAvis = StatutAvis;
-  ngOnInit(): void {
-    this.chargerAvis();
-  }
-  chargerAvis(): void {
-    this.loading.set(true);
-    this.avisService.getAllAvis().subscribe({
-      next: (avis) => {
-        this.tousLesAvis.set(avis);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.loading.set(false);
-      }
-    });
-  }
-  filtrerPar(statut: string): void {
-    this.filtreStatut.set(statut);
-  }
-  reinitialiserFiltres(): void {
-    this.rechercheClient.set('');
-    this.rechercheProduit.set('');
-    this.filtreNote.set(null);
-    this.triSelectionne.set('date-desc');
-  }
-  approuverAvis(avis: AvisResponseDto): void {
-    const dto: AvisModerationDto = {
-      idAvis: avis.idAvis,
-      statut: StatutAvis.APPROUVE,
-      commentaireModeration: this.commentairesModeration[avis.idAvis]
-    };
-    this.avisService.modererAvis(dto).subscribe({
-      next: () => {
-        this.chargerAvis();
-        delete this.commentairesModeration[avis.idAvis];
-        this.notificationPersist.refreshCount();
-      },
-      error: () => alert('Erreur lors de l\'approbation')
-    });
-  }
-  rejeterAvis(avis: AvisResponseDto): void {
-    const dto: AvisModerationDto = {
-      idAvis: avis.idAvis,
-      statut: StatutAvis.REJETE,
-      commentaireModeration: this.commentairesModeration[avis.idAvis] || 'Contenu inapproprié'
-    };
-    this.avisService.modererAvis(dto).subscribe({
-      next: () => {
-        this.chargerAvis();
-        delete this.commentairesModeration[avis.idAvis];
-        this.notificationPersist.refreshCount();
-      },
-      error: () => alert('Erreur lors du rejet')
-    });
-  }
-  toggleVisibilite(avis: AvisResponseDto): void {
-    const nouvelleVisibilite = !avis.visible;
-    const message = nouvelleVisibilite ?
-      'Voulez-vous rendre cet avis visible au public ?' :
-      'Voulez-vous masquer cet avis du public ?';
-    if (!confirm(message)) return;
-    this.avisService.modifierVisibilite(avis.idAvis, nouvelleVisibilite).subscribe({
-      next: () => {
-        this.chargerAvis();
-      },
-      error: () => alert('Erreur lors de la modification de la visibilité')
-    });
-  }
-  supprimerDefinitivement(avis: AvisResponseDto): void {
-    if (!confirm('Supprimer définitivement cet avis ?')) return;
-    this.avisService.supprimerAvisDefinitivement(avis.idAvis).subscribe({
-      next: () => this.chargerAvis(),
-      error: () => alert('Erreur lors de la suppression')
-    });
-  }
-  getStatutLabel(statut: StatutAvis): string {
-    switch (statut) {
-      case StatutAvis.EN_ATTENTE: return 'En attente';
-      case StatutAvis.APPROUVE: return 'Approuvé';
-      case StatutAvis.REJETE: return 'Rejeté';
-      default: return statut;
-    }
-  }
-  getStatutClass(statut: StatutAvis): string {
-    switch (statut) {
-      case StatutAvis.EN_ATTENTE: return 'en-attente';
-      case StatutAvis.APPROUVE: return 'approuve';
-      case StatutAvis.REJETE: return 'rejete';
-      default: return '';
-    }
-  }
 }
 </file>
 
@@ -13582,6 +12885,232 @@ $border-light: #e0e0e0;
 }
 </file>
 
+<file path="src/app/features/admin/pages/reclamations-list/reclamations-list.component.ts">
+import {Component, inject, signal, computed, OnInit, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ReclamationService } from '../../../../services/reclamation.service';
+import {
+  ReclamationResponse,
+  TraiterReclamationDto
+} from '../../../../core/models/reclamation.model';
+import {
+  StatutReclamation,
+  TypeReclamation,
+  PrioriteReclamation,
+  StatutReclamationLabels,
+  TypeReclamationLabels,
+  PrioriteReclamationLabels
+} from '../../../../core/models/reclamation.enums';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+type SortField = 'date' | 'statut' | 'type' | 'priorite' | 'client';
+type SortDirection = 'asc' | 'desc';
+@Component({
+  selector: 'app-gestion-reclamations',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './reclamations-list.component.html',
+  styleUrl: './reclamations-list.component.scss'
+})
+export class ReclamationsListComponent implements OnInit {
+  private reclamationService = inject(ReclamationService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  reclamations = signal<ReclamationResponse[]>([]);
+  isLoading = signal(true);
+  error = signal<string | null>(null);
+  filtreStatut = signal<StatutReclamation | ''>('');
+  filtreType = signal<TypeReclamation | ''>('');
+  filtrePriorite = signal<PrioriteReclamation | ''>('');
+  // Tri
+  sortField = signal<SortField>('date');
+  sortDirection = signal<SortDirection>('desc');
+  selectedReclamation = signal<ReclamationResponse | null>(null);
+  showModal = signal(false);
+  isProcessing = signal(false);
+  modalData = {
+    statutReclamation: StatutReclamation.EN_COURS,
+    prioriteReclamation: PrioriteReclamation.MOYENNE,
+    reponse: ''
+  };
+  // Enums
+  statutValues = Object.values(StatutReclamation);
+  typeValues = Object.values(TypeReclamation);
+  prioriteValues = Object.values(PrioriteReclamation);
+  // Labels
+  statutLabels = StatutReclamationLabels;
+  typeLabels = TypeReclamationLabels;
+  prioriteLabels = PrioriteReclamationLabels;
+  // Réclamations filtrées et triées
+  filteredAndSortedReclamations = computed(() => {
+    let recs = [...this.reclamations()];
+    // Appliquer les filtres
+    if (this.filtreStatut()) {
+      recs = recs.filter(r => r.statutReclamation === this.filtreStatut());
+    }
+    if (this.filtreType()) {
+      recs = recs.filter(r => r.typeReclamation === this.filtreType());
+    }
+    if (this.filtrePriorite()) {
+      recs = recs.filter(r => r.prioriteReclamation === this.filtrePriorite());
+    }
+    // Appliquer le tri
+    const field = this.sortField();
+    const direction = this.sortDirection();
+    recs.sort((a, b) => {
+      let comparison = 0;
+      switch (field) {
+        case 'date':
+          comparison = new Date(a.dateReclamation).getTime() - new Date(b.dateReclamation).getTime();
+          break;
+        case 'statut':
+          comparison = a.statutReclamation.localeCompare(b.statutReclamation);
+          break;
+        case 'type':
+          comparison = a.typeReclamation.localeCompare(b.typeReclamation);
+          break;
+        case 'priorite':
+          const prioriteOrder = { BASSE: 1, MOYENNE: 2, HAUTE: 3, URGENTE: 4 };
+          comparison = prioriteOrder[a.prioriteReclamation] - prioriteOrder[b.prioriteReclamation];
+          break;
+        case 'client':
+          const nameA = a.nomUtilisateur || 'Visiteur';
+          const nameB = b.nomUtilisateur || 'Visiteur';
+          comparison = nameA.localeCompare(nameB);
+          break;
+      }
+      return direction === 'asc' ? comparison : -comparison;
+    });
+    return recs;
+  });
+  stats = computed(() => ({
+    total: this.reclamations().length,
+    enAttente: this.reclamations().filter(r => r.statutReclamation === StatutReclamation.EN_ATTENTE).length,
+    enCours: this.reclamations().filter(r => r.statutReclamation === StatutReclamation.EN_COURS).length,
+    resolu: this.reclamations().filter(r => r.statutReclamation === StatutReclamation.RESOLU).length,
+    urgentesNonTraitees: this.reclamations().filter(r =>
+      r.prioriteReclamation === PrioriteReclamation.URGENTE &&
+      (r.statutReclamation === StatutReclamation.EN_ATTENTE || r.statutReclamation === StatutReclamation.EN_COURS)
+    ).length
+  }));
+  ngOnInit(): void {
+    this.loadReclamations();
+    this.realtimeSync
+      .onModuleUpdate('RECLAMATION')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showModal()) {
+          this.loadReclamations(true);
+        }
+        if (event.action === 'RECLAMATION_CREEE' && event.message) {
+          this.toastr.warning(event.message, 'Nouvelle réclamation');
+        }
+      });
+  }
+  loadReclamations(silent: boolean = false): void {
+    if (!silent) this.isLoading.set(true);
+    this.error.set(null);
+    this.reclamationService.getAllReclamations().subscribe({
+      next: (data) => {
+        this.reclamations.set(data);
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        this.error.set('Erreur lors du chargement');
+        this.isLoading.set(false);
+        console.error('Erreur:', err);
+      }
+    });
+  }
+  changeSort(field: SortField): void {
+    if (this.sortField() === field) {
+      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortField.set(field);
+      this.sortDirection.set('asc');
+    }
+  }
+  getSortIcon(field: SortField): string {
+    if (this.sortField() !== field) return '↕️';
+    return this.sortDirection() === 'asc' ? '↑' : '↓';
+  }
+  resetFilters(): void {
+    this.filtreStatut.set('');
+    this.filtreType.set('');
+    this.filtrePriorite.set('');
+  }
+  openModal(reclamation: ReclamationResponse): void {
+    this.selectedReclamation.set(reclamation);
+    this.modalData.statutReclamation = reclamation.statutReclamation;
+    this.modalData.prioriteReclamation = reclamation.prioriteReclamation;
+    this.modalData.reponse = reclamation.reponse || '';
+    this.showModal.set(true);
+  }
+  closeModal(): void {
+    this.showModal.set(false);
+    this.selectedReclamation.set(null);
+  }
+  submitResponse(): void {
+    const rec = this.selectedReclamation();
+    if (!rec || !this.modalData.reponse.trim()) return;
+    this.isProcessing.set(true);
+    const dto: TraiterReclamationDto = {
+      statutReclamation: this.modalData.statutReclamation,
+      prioriteReclamation: this.modalData.prioriteReclamation,
+      reponse: this.modalData.reponse
+    };
+    this.reclamationService.traiterReclamation(rec.idReclamation, dto).subscribe({
+      next: (updated) => {
+        const recs = this.reclamations();
+        const index = recs.findIndex(r => r.idReclamation === updated.idReclamation);
+        if (index !== -1) {
+          recs[index] = updated;
+          this.reclamations.set([...recs]);
+        }
+        this.isProcessing.set(false);
+        this.closeModal();
+      },
+      error: (err) => {
+        this.isProcessing.set(false);
+        alert('Erreur lors du traitement');
+        console.error('Erreur:', err);
+      }
+    });
+  }
+  formatDate(dateString: string): string {
+    return new Date(dateString).toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  getStatutClass(statut: StatutReclamation): string {
+    const classes: Record<StatutReclamation, string> = {
+      [StatutReclamation.EN_ATTENTE]: 'badge-warning',
+      [StatutReclamation.EN_COURS]: 'badge-info',
+      [StatutReclamation.RESOLU]: 'badge-success',
+      [StatutReclamation.REJETE]: 'badge-danger',
+      [StatutReclamation.FERME]: 'badge-secondary'
+    };
+    return classes[statut];
+  }
+  getPrioriteClass(priorite: PrioriteReclamation): string {
+    const classes: Record<PrioriteReclamation, string> = {
+      [PrioriteReclamation.BASSE]: 'badge-secondary',
+      [PrioriteReclamation.MOYENNE]: 'badge-info',
+      [PrioriteReclamation.HAUTE]: 'badge-warning',
+      [PrioriteReclamation.URGENTE]: 'badge-danger'
+    };
+    return classes[priorite];
+  }
+}
+</file>
+
 <file path="src/app/features/auth/pages/change-password/change-password.component.scss">
 .change-password-container {
   min-height: 100vh;
@@ -15425,6 +14954,86 @@ export class AvisEditComponent implements OnInit {
     </div>
   }
 </div>
+</file>
+
+<file path="src/app/features/client/mes-avis/mes-avis.component.ts">
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
+import { AvisService } from '../../../services/avis.service';
+import { AvisResponseDto, StatutAvis } from '../../../core/models/avis.model';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+@Component({
+  selector: 'app-mes-avis',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './mes-avis.component.html',
+  styleUrl: './mes-avis.component.scss'
+})
+export class MesAvisComponent implements OnInit {
+  private avisService = inject(AvisService);
+  private router = inject(Router);
+  avisList = signal<AvisResponseDto[]>([]);
+  loading = signal(false);
+  errorMessage = signal('');
+  StatutAvis = StatutAvis;
+  private realtimeSync = inject(RealtimeSyncService);
+  private destroyRef = inject(DestroyRef);
+  ngOnInit(): void {
+    this.loadMesAvis();
+    this.realtimeSync
+      .onModuleUpdate('AVIS')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.loadMesAvis(true);
+      });
+  }
+  loadMesAvis(silent: boolean = false): void {
+    if (!silent) this.loading.set(true);
+    this.avisService.getMesAvis().subscribe({
+      next: (avis) => {
+        this.avisList.set(avis);
+        this.loading.set(false);
+      },
+      error: (err) => {
+        this.errorMessage.set('Erreur lors du chargement');
+        this.loading.set(false);
+      }
+    });
+  }
+  getStatutLabel(statut: StatutAvis): string {
+    switch (statut) {
+      case StatutAvis.EN_ATTENTE: return 'En attente';
+      case StatutAvis.APPROUVE: return 'Approuvé';
+      case StatutAvis.REJETE: return 'Rejeté';
+      case StatutAvis.SIGNALE: return 'Signalé';
+      default: return statut;
+    }
+  }
+  getStatutClass(statut: StatutAvis): string {
+    switch (statut) {
+      case StatutAvis.EN_ATTENTE: return 'en-attente';
+      case StatutAvis.APPROUVE: return 'approuve';
+      case StatutAvis.REJETE: return 'rejete';
+      default: return '';
+    }
+  }
+  modifierAvis(avis: AvisResponseDto): void {
+    this.router.navigate(['/client/avis/modifier', avis.idAvis]);
+  }
+  supprimerAvis(avis: AvisResponseDto): void {
+    if (!confirm('Êtes-vous sûr de vouloir supprimer cet avis ?')) return;
+    this.avisService.supprimerAvis(avis.idAvis).subscribe({
+      next: () => {
+        this.avisList.update(list => list.filter(a => a.idAvis !== avis.idAvis));
+      },
+      error: (err) => {
+        alert('Erreur lors de la suppression');
+      }
+    });
+  }
+}
 </file>
 
 <file path="src/app/features/client/mes-devis/mes-devis.component.scss">
@@ -18355,6 +17964,265 @@ export class LoadingComponent {
 </div>
 </file>
 
+<file path="src/app/features/pages/mes-notifications/mes-notifications.component.ts">
+import {Component, OnInit, inject, signal, computed, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { NotificationPersistantService } from '../../../services/notification-persistant.service';
+import { NotificationResponse, TypeNotification } from '../../../core/models/notification.model';
+import { NotificationService } from '../../../services/notification.service';
+import {Toast, ToastrService} from 'ngx-toastr';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {StorageService} from '../../../core/services/storage.service';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+interface NotificationGroup {
+  type: TypeNotification;
+  typeLibelle: string;
+  typeIcone: string;
+  count: number;
+  notifications: NotificationResponse[];
+}
+type FiltreStatut = 'TOUTES' | 'NON_LUES' | 'LUES';
+type TriOption = 'date_desc' | 'date_asc';
+@Component({
+  selector: 'app-mes-notifications',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './mes-notifications.component.html',
+  styleUrls: ['./mes-notifications.component.scss']
+})
+export class MesNotificationsComponent implements OnInit {
+  private notificationPersistService = inject(NotificationPersistantService);
+  private notificationToast = inject(ToastrService);
+  private router = inject(Router);
+  private realtimeSync = inject(RealtimeSyncService);
+  private storage = inject(StorageService);
+  private destroyRef = inject(DestroyRef);
+  toutesNotifications = signal<NotificationResponse[]>([]);
+  isLoading = signal<boolean>(false);
+  filtreStatut = signal<FiltreStatut>('TOUTES');
+  filtreType = signal<string>('TOUS');
+  triActif = signal<TriOption>('date_desc');
+  affichageGroupe = signal<boolean>(false);
+  nombreTotal = computed(() => this.toutesNotifications().length);
+  nombreNonLues = computed(() =>
+    this.toutesNotifications().filter(n => !n.lue).length
+  );
+  nombreLues = computed(() =>
+    this.toutesNotifications().filter(n => n.lue).length
+  );
+  notificationsFiltrees = computed(() => {
+    let notifications = [...this.toutesNotifications()];
+    switch (this.filtreStatut()) {
+      case 'NON_LUES':
+        notifications = notifications.filter(n => !n.lue);
+        break;
+      case 'LUES':
+        notifications = notifications.filter(n => n.lue);
+        break;
+    }
+    if (this.filtreType() !== 'TOUS') {
+      notifications = notifications.filter(n =>
+        n.typeNotification === this.filtreType()
+      );
+    }
+    notifications.sort((a, b) => {
+      const dateA = new Date(a.dateCreation).getTime();
+      const dateB = new Date(b.dateCreation).getTime();
+      return this.triActif() === 'date_desc' ? dateB - dateA : dateA - dateB;
+    });
+    return notifications;
+  });
+  notificationsGroupees = computed(() => {
+    if (!this.affichageGroupe()) {
+      return [];
+    }
+    const groupes = new Map<TypeNotification, NotificationGroup>();
+    this.notificationsFiltrees().forEach(notif => {
+      const type = notif.typeNotification;
+      if (!groupes.has(type)) {
+        groupes.set(type, {
+          type: type,
+          typeLibelle: notif.typeLibelle,
+          typeIcone: notif.typeIcone,
+          count: 0,
+          notifications: []
+        });
+      }
+      const groupe = groupes.get(type)!;
+      groupe.count++;
+      groupe.notifications.push(notif);
+    });
+    return Array.from(groupes.values()).sort((a, b) =>
+      b.count - a.count
+    );
+  });
+  typesDisponibles = computed(() => {
+    const types = new Set<string>();
+    this.toutesNotifications().forEach(n => types.add(n.typeNotification));
+    return Array.from(types).sort();
+  });
+  ngOnInit(): void {
+    this.chargerNotifications();
+    this.realtimeSync
+      .onModuleUpdate('NOTIFICATION')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        const currentUser = this.storage.getUser();
+        if (!event.entityId || (currentUser && event.entityId === currentUser.idUtilisateur)) {
+          this.chargerNotifications(true);
+        }
+      });
+  }
+  chargerNotifications(silent: boolean = false): void {
+    if (!silent) this.isLoading.set(true);
+    this.notificationPersistService.getNotifications().subscribe({
+      next: (notifications) => {
+        this.toutesNotifications.set(notifications);
+        this.isLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Erreur lors du chargement des notifications:', error);
+        this.notificationToast.error('Erreur lors du chargement');
+        this.isLoading.set(false);
+      }
+    });
+  }
+  onNotificationClick(notification: NotificationResponse): void {
+    if (!notification.lue) {
+      this.notificationPersistService.marquerCommeLue(notification.idNotification).subscribe({
+        next: () => {
+          const notifications = this.toutesNotifications().map(n =>
+            n.idNotification === notification.idNotification
+              ? { ...n, lue: true, dateLecture: new Date().toISOString() }
+              : n
+          );
+          this.toutesNotifications.set(notifications);
+        }
+      });
+    }
+    if (notification.urlAction) {
+      this.router.navigateByUrl(notification.urlAction);
+    }
+  }
+  marquerCommeLue(event: Event, notification: NotificationResponse): void {
+    event.stopPropagation();
+    if (notification.lue) return;
+    this.notificationPersistService.marquerCommeLue(notification.idNotification).subscribe({
+      next: () => {
+        const notifications = this.toutesNotifications().map(n =>
+          n.idNotification === notification.idNotification
+            ? { ...n, lue: true, dateLecture: new Date().toISOString() }
+            : n
+        );
+        this.toutesNotifications.set(notifications);
+        this.notificationToast.success('Notification marquée comme lue');
+      }
+    });
+  }
+  supprimerNotification(event: Event, notification: NotificationResponse): void {
+    event.stopPropagation();
+    if (!confirm('Supprimer cette notification ?')) return;
+    this.notificationPersistService.supprimerNotification(notification.idNotification).subscribe({
+      next: () => {
+        const notifications = this.toutesNotifications().filter(n =>
+          n.idNotification !== notification.idNotification
+        );
+        this.toutesNotifications.set(notifications);
+        this.notificationToast.success('Notification supprimée');
+      }
+    });
+  }
+  marquerToutesCommeLues(): void {
+    if (this.nombreNonLues() === 0) {
+      this.notificationToast.info('Aucune notification non lue');
+      return;
+    }
+    if (!confirm(`Marquer les ${this.nombreNonLues()} notifications non lues comme lues ?`)) {
+      return;
+    }
+    this.notificationPersistService.marquerToutesCommeLues().subscribe({
+      next: () => {
+        const notifications = this.toutesNotifications().map(n => ({
+          ...n,
+          lue: true,
+          dateLecture: n.lue ? n.dateLecture : new Date().toISOString()
+        }));
+        this.toutesNotifications.set(notifications);
+        this.notificationToast.success('Toutes les notifications ont été marquées comme lues');
+      }
+    });
+  }
+  changerFiltreStatut(statut: FiltreStatut): void {
+    this.filtreStatut.set(statut);
+  }
+  changerFiltreType(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.filtreType.set(select.value);
+  }
+  changerTri(tri: TriOption): void {
+    this.triActif.set(tri);
+  }
+  toggleAffichageGroupe(): void {
+    this.affichageGroupe.update(v => !v);
+  }
+  getTempsRelatif(dateString: string): string {
+    const date = new Date(dateString);
+    const maintenant = new Date();
+    const diffMs = maintenant.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+    if (diffMins < 1) return 'À l\'instant';
+    if (diffMins < 60) return `Il y a ${diffMins} min`;
+    if (diffHours < 24) return `Il y a ${diffHours}h`;
+    if (diffDays < 7) return `Il y a ${diffDays}j`;
+    if (diffDays < 30) return `Il y a ${Math.floor(diffDays / 7)} sem.`;
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: date.getFullYear() !== maintenant.getFullYear() ? 'numeric' : undefined
+    });
+  }
+  getDateComplete(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  getNotificationClass(type: string): string {
+    const typeMap: { [key: string]: string } = {
+      'RESERVATION_CONFIRMEE': 'notif-success',
+      'DEVIS_VALIDE': 'notif-info',
+      'DEVIS_EXPIRE': 'notif-warning',
+      'PAIEMENT_RECU': 'notif-success',
+      'PAIEMENT_EN_ATTENTE': 'notif-info',
+      'PAIEMENT_RETARD': 'notif-danger',
+      'PAIEMENT_REFUSE': 'notif-danger',
+      'LIVRAISON_PREVUE': 'notif-info',
+      'LIVRAISON_EN_COURS': 'notif-primary',
+      'LIVRAISON_EFFECTUEE': 'notif-success',
+      'STOCK_CRITIQUE': 'notif-danger',
+      'NOUVELLE_RESERVATION': 'notif-primary',
+      'NOUVEAU_PAIEMENT': 'notif-primary',
+      'NOUVELLE_RECLAMATION': 'notif-warning',
+      'RETOUR_EN_RETARD': 'notif-danger'
+    };
+    return typeMap[type] || 'notif-default';
+  }
+  getTypeLibelle(type: string): string {
+    return type.split('_')
+      .map(word => word.charAt(0) + word.slice(1).toLowerCase())
+      .join(' ');
+  }
+}
+</file>
+
 <file path="src/app/features/pages/nouvelle-reclamation/nouvelle-reclamation.component.scss">
 @use 'sass:color';
 $primary-gold: #C7A781;
@@ -19887,6 +19755,195 @@ export class ProduitAvisPublicComponent implements OnInit {
     </div>
   }
 </div>
+</file>
+
+<file path="src/app/features/admin/pages/avis-moderation/avis-moderation.component.ts">
+import {Component, OnInit, inject, signal, computed, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { AvisService } from '../../../../services/avis.service';
+import { AvisResponseDto, AvisModerationDto, StatutAvis } from '../../../../core/models/avis.model';
+import { NotificationPersistantService } from '../../../../services/notification-persistant.service';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+@Component({
+  selector: 'app-avis-moderation',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './avis-moderation.component.html',
+  styleUrl: './avis-moderation.component.scss'
+})
+export class AvisModerationComponent implements OnInit {
+  private avisService = inject(AvisService);
+  private notificationPersist = inject(NotificationPersistantService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  tousLesAvis = signal<AvisResponseDto[]>([]);
+  filtreStatut = signal<string>('EN_ATTENTE');
+  rechercheClient = signal<string>('');
+  rechercheProduit = signal<string>('');
+  filtreNote = signal<number | null>(null);
+  triSelectionne = signal<string>('date-desc');
+  loading = signal(false);
+  commentairesModeration: { [key: number]: string } = {};
+  compteurs = computed(() => {
+    const avis = this.tousLesAvis();
+    return {
+      enAttente: avis.filter(a => a.statut === StatutAvis.EN_ATTENTE).length,
+      tous: avis.length,
+      approuves: avis.filter(a => a.statut === StatutAvis.APPROUVE).length,
+      rejetes: avis.filter(a => a.statut === StatutAvis.REJETE).length
+    };
+  });
+  avisAffiches = computed(() => {
+    let avis = this.tousLesAvis();
+    const statut = this.filtreStatut();
+    if (statut !== 'TOUS') {
+      avis = avis.filter(a => a.statut === statut as StatutAvis);
+    }
+    const client = this.rechercheClient().toLowerCase();
+    if (client) {
+      avis = avis.filter(a =>
+        a.nomClient.toLowerCase().includes(client) ||
+        a.prenomClient.toLowerCase().includes(client) ||
+        (a.emailClient && a.emailClient.toLowerCase().includes(client))
+      );
+    }
+    const produit = this.rechercheProduit().toLowerCase();
+    if (produit) {
+      avis = avis.filter(a =>
+        a.nomProduit.toLowerCase().includes(produit) ||
+        (a.codeProduit && a.codeProduit.toLowerCase().includes(produit))
+      );
+    }
+    const note = this.filtreNote();
+    if (note !== null) {
+      avis = avis.filter(a => a.note === note);
+    }
+    const tri = this.triSelectionne();
+    avis = [...avis].sort((a, b) => {
+      switch (tri) {
+        case 'date-desc':
+          return new Date(b.dateAvis).getTime() - new Date(a.dateAvis).getTime();
+        case 'date-asc':
+          return new Date(a.dateAvis).getTime() - new Date(b.dateAvis).getTime();
+        case 'note-desc':
+          return b.note - a.note;
+        case 'note-asc':
+          return a.note - b.note;
+        case 'client-asc':
+          return a.nomClient.localeCompare(b.nomClient);
+        case 'produit-asc':
+          return a.nomProduit.localeCompare(b.nomProduit);
+        default:
+          return 0;
+      }
+    });
+    return avis;
+  });
+  StatutAvis = StatutAvis;
+  ngOnInit(): void {
+    this.chargerAvis();
+    this.realtimeSync
+      .onModuleUpdate('AVIS')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.chargerAvis(true);
+        if (event.action === 'AVIS_CREE' && event.message) {
+          this.toastr.info(event.message, 'Nouvel avis');
+        }
+      });
+  }
+  chargerAvis(silent : boolean = false): void {
+    if (!silent) this.loading.set(true);
+    this.avisService.getAllAvis().subscribe({
+      next: (avis) => {
+        this.tousLesAvis.set(avis);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loading.set(false);
+      }
+    });
+  }
+  filtrerPar(statut: string): void {
+    this.filtreStatut.set(statut);
+  }
+  reinitialiserFiltres(): void {
+    this.rechercheClient.set('');
+    this.rechercheProduit.set('');
+    this.filtreNote.set(null);
+    this.triSelectionne.set('date-desc');
+  }
+  approuverAvis(avis: AvisResponseDto): void {
+    const dto: AvisModerationDto = {
+      idAvis: avis.idAvis,
+      statut: StatutAvis.APPROUVE,
+      commentaireModeration: this.commentairesModeration[avis.idAvis]
+    };
+    this.avisService.modererAvis(dto).subscribe({
+      next: () => {
+        this.chargerAvis();
+        delete this.commentairesModeration[avis.idAvis];
+        this.notificationPersist.refreshCount();
+      },
+      error: () => alert('Erreur lors de l\'approbation')
+    });
+  }
+  rejeterAvis(avis: AvisResponseDto): void {
+    const dto: AvisModerationDto = {
+      idAvis: avis.idAvis,
+      statut: StatutAvis.REJETE,
+      commentaireModeration: this.commentairesModeration[avis.idAvis] || 'Contenu inapproprié'
+    };
+    this.avisService.modererAvis(dto).subscribe({
+      next: () => {
+        this.chargerAvis();
+        delete this.commentairesModeration[avis.idAvis];
+        this.notificationPersist.refreshCount();
+      },
+      error: () => alert('Erreur lors du rejet')
+    });
+  }
+  toggleVisibilite(avis: AvisResponseDto): void {
+    const nouvelleVisibilite = !avis.visible;
+    const message = nouvelleVisibilite ?
+      'Voulez-vous rendre cet avis visible au public ?' :
+      'Voulez-vous masquer cet avis du public ?';
+    if (!confirm(message)) return;
+    this.avisService.modifierVisibilite(avis.idAvis, nouvelleVisibilite).subscribe({
+      next: () => {
+        this.chargerAvis();
+      },
+      error: () => alert('Erreur lors de la modification de la visibilité')
+    });
+  }
+  supprimerDefinitivement(avis: AvisResponseDto): void {
+    if (!confirm('Supprimer définitivement cet avis ?')) return;
+    this.avisService.supprimerAvisDefinitivement(avis.idAvis).subscribe({
+      next: () => this.chargerAvis(),
+      error: () => alert('Erreur lors de la suppression')
+    });
+  }
+  getStatutLabel(statut: StatutAvis): string {
+    switch (statut) {
+      case StatutAvis.EN_ATTENTE: return 'En attente';
+      case StatutAvis.APPROUVE: return 'Approuvé';
+      case StatutAvis.REJETE: return 'Rejeté';
+      default: return statut;
+    }
+  }
+  getStatutClass(statut: StatutAvis): string {
+    switch (statut) {
+      case StatutAvis.EN_ATTENTE: return 'en-attente';
+      case StatutAvis.APPROUVE: return 'approuve';
+      case StatutAvis.REJETE: return 'rejete';
+      default: return '';
+    }
+  }
+}
 </file>
 
 <file path="src/app/features/admin/pages/dashboard-statistiques/dashboard-statistiques.component.scss">
@@ -23079,364 +23136,6 @@ export class ManageUserRolesModalComponent implements OnInit {
 }
 </file>
 
-<file path="src/app/features/admin/pages/pointage-admin/pointage-admin.component.ts">
-import {Component, OnInit, signal, computed, inject} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { PointageService } from '../../../../services/pointage.service';
-import { PointageResponse, StatistiquesPointage, PointageRequest } from '../../../../core/models/pointage.model';
-import { StatutPointage, StatutPointageLabels, StatutPointageColors, StatutPointageIcons } from '../../../../core/models/pointage.enums';
-import {UtilisateurService} from '../../../../services/utilisateur.service';
-import {UserResponse} from '../../../../core/models';
-import {RouterModule} from '@angular/router';
-interface Utilisateur {
-  idUtilisateur: number;
-  nom: string;
-  prenom: string;
-  pseudo: string;
-  poste?: string;
-}
-@Component({
-  selector: 'app-pointage-admin',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
-  templateUrl: './pointage-admin.component.html',
-  styleUrl: './pointage-admin.component.scss'
-})
-export class PointageAdminComponent implements OnInit {
-  private utilisateurService=inject(UtilisateurService)
-  pointagesAujourdhui = signal<PointageResponse[]>([]);
-  pointagesPeriode = signal<PointageResponse[]>([]);
-  employesAbsents = signal<number[]>([]);
-  dateDebut = signal<string>(this.getFirstDayOfMonth());
-  dateFin = signal<string>(this.getTodayString());
-  statutFiltre = signal<StatutPointage | ''>('');
-  employeFiltre = signal<number | null>(null);
-  // Signals pour la gestion
-  showCreateModal = signal(false);
-  showEditModal = signal(false);
-  selectedPointage = signal<PointageResponse | null>(null);
-  isLoading = signal(false);
-  // Formulaires
-  createForm = signal<PointageRequest>({
-    dateTravail: this.getTodayString(),
-    heureDebut: undefined,
-    heureFin: undefined,
-    statutPointage: StatutPointage.PRESENT,
-    description: '',
-    idUtilisateur: undefined
-  });
-  editForm = signal<PointageRequest>({
-    dateTravail: '',
-    heureDebut: undefined,
-    heureFin: undefined,
-    statutPointage: StatutPointage.PRESENT,
-    description: ''
-  });
-  // Liste des employés (à charger depuis votre service utilisateur)
-  employes = signal<UserResponse[]>([]);
-  // Employé sélectionné pour statistiques
-  employeStatsId = signal<number | null>(null);
-  statistiquesEmploye = signal<StatistiquesPointage | null>(null);
-  // Vue active
-  activeView = signal<'global' | 'employe' | 'stats'>('global');
-  pointagesFiltres = computed(() => {
-    let pointages = this.pointagesPeriode();
-    if (this.statutFiltre()) {
-      pointages = pointages.filter(p => p.statutPointage === this.statutFiltre());
-    }
-    if (this.employeFiltre()) {
-      pointages = pointages.filter(p => p.idUtilisateur === this.employeFiltre());
-    }
-    return pointages;
-  });
-  nombrePresents = computed(() =>
-    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.PRESENT).length
-  );
-  nombreAbsents = computed(() =>
-    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.ABSENT).length
-  );
-  nombreRetards = computed(() =>
-    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.EN_RETARD).length
-  );
-  nombreConges = computed(() =>
-    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.EN_CONGE).length
-  );
-  triColonne = signal<'date' | 'employe' | 'heures' | ''>('');
-  triOrdre = signal<'asc' | 'desc'>('asc');
-  trierTableau(colonne: 'date' | 'employe' | 'heures'): void {
-    if (this.triColonne() === colonne) {
-      this.triOrdre.set(this.triOrdre() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.triColonne.set(colonne);
-      this.triOrdre.set('asc');
-    }
-    this.appliquerTri();
-  }
-  readonly statutLabels = StatutPointageLabels;
-  readonly statutColors = StatutPointageColors;
-  readonly statutIcons = StatutPointageIcons;
-  readonly StatutPointage = StatutPointage;
-  constructor(private pointageService: PointageService) {}
-  ngOnInit(): void {
-    this.loadPointagesAujourdhui();
-    this.loadPointagesPeriode();
-    this.loadEmployes();
-  }
-  appliquerTri(): void {
-    const pointages = [...this.pointagesFiltres()];
-    const colonne = this.triColonne();
-    const ordre = this.triOrdre();
-    if (!colonne) return;
-    pointages.sort((a, b) => {
-      let comparaison = 0;
-      switch (colonne) {
-        case 'date':
-          comparaison = new Date(a.dateTravail).getTime() - new Date(b.dateTravail).getTime();
-          break;
-        case 'employe':
-          const nomA = `${a.nomUtilisateur} ${a.prenomUtilisateur}`.toLowerCase();
-          const nomB = `${b.nomUtilisateur} ${b.prenomUtilisateur}`.toLowerCase();
-          comparaison = nomA.localeCompare(nomB);
-          break;
-        case 'heures':
-          comparaison = (a.totalHeures || 0) - (b.totalHeures || 0);
-          break;
-      }
-      return ordre === 'asc' ? comparaison : -comparaison;
-    });
-    this.pointagesPeriode.set(pointages);
-  }
-  getTriIcon(colonne: 'date' | 'employe' | 'heures'): string {
-    if (this.triColonne() !== colonne) return '';
-    return this.triOrdre() === 'asc' ? '↑' : '↓';
-  }
-  loadPointagesAujourdhui(): void {
-    this.isLoading.set(true);
-    this.pointageService.getPointagesAujourdhui().subscribe({
-      next: (pointages) => {
-        this.pointagesAujourdhui.set(pointages);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Erreur chargement pointages:', error);
-        this.isLoading.set(false);
-      }
-    });
-  }
-  loadPointagesPeriode(): void {
-    this.isLoading.set(true);
-    this.pointageService.getTousLesPointages(
-      this.dateDebut(),
-      this.dateFin()
-    ).subscribe({
-      next: (pointages) => {
-        this.pointagesPeriode.set(pointages);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Erreur chargement période:', error);
-        this.isLoading.set(false);
-      }
-    });
-  }
-  loadEmployes(): void {
-    this.utilisateurService.getAllUtilisateurs().subscribe({
-      next: (users) => {
-        this.employes.set(users.filter(u =>
-          u.etatCompte === 'ACTIVE' &&
-          u.roles.some(r => r === 'EMPLOYE' || r === 'MANAGER' || r === 'ADMIN')
-        ));
-      },
-      error: (error) => {
-        console.error('Erreur chargement employés:', error);
-      }
-    });
-  }
-  loadEmployesAbsents(): void {
-    const today = this.getTodayString();
-    this.pointageService.getEmployesAbsents(today).subscribe({
-      next: (ids) => {
-        this.employesAbsents.set(ids);
-      },
-      error: (error) => {
-        console.error('Erreur chargement absents:', error);
-      }
-    });
-  }
-  loadStatistiquesEmploye(idEmploye: number): void {
-    this.isLoading.set(true);
-    this.pointageService.getStatistiquesEmploye(
-      idEmploye,
-      this.dateDebut(),
-      this.dateFin()
-    ).subscribe({
-      next: (stats) => {
-        this.statistiquesEmploye.set(stats);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Erreur chargement statistiques:', error);
-        this.isLoading.set(false);
-      }
-    });
-  }
-  appliquerFiltres(): void {
-    this.loadPointagesPeriode();
-  }
-  reinitialiserFiltres(): void {
-    this.dateDebut.set(this.getFirstDayOfMonth());
-    this.dateFin.set(this.getTodayString());
-    this.statutFiltre.set('');
-    this.employeFiltre.set(null);
-    this.loadPointagesPeriode();
-  }
-  // ============ GESTION DES POINTAGES ============
-  openCreateModal(): void {
-    this.createForm.set({
-      dateTravail: this.getTodayString(),
-      heureDebut: undefined,
-      heureFin: undefined,
-      statutPointage: StatutPointage.PRESENT,
-      description: '',
-      idUtilisateur: undefined
-    });
-    this.showCreateModal.set(true);
-  }
-  closeCreateModal(): void {
-    this.showCreateModal.set(false);
-  }
-  creerPointage(): void {
-    const form = this.createForm();
-    if (!form.idUtilisateur || !form.dateTravail) {
-      alert('Veuillez remplir tous les champs obligatoires');
-      return;
-    }
-    this.isLoading.set(true);
-    this.pointageService.creerPointageManuel(form).subscribe({
-      next: () => {
-        this.closeCreateModal();
-        this.loadPointagesAujourdhui();
-        this.loadPointagesPeriode();
-        this.isLoading.set(false);
-        alert('Pointage créé avec succès !');
-      },
-      error: (error) => {
-        this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur lors de la création');
-      }
-    });
-  }
-  openEditModal(pointage: PointageResponse): void {
-    this.selectedPointage.set(pointage);
-    this.editForm.set({
-      dateTravail: pointage.dateTravail,
-      heureDebut: pointage.heureDebut,
-      heureFin: pointage.heureFin,
-      statutPointage: pointage.statutPointage,
-      description: pointage.description || ''
-    });
-    this.showEditModal.set(true);
-  }
-  closeEditModal(): void {
-    this.showEditModal.set(false);
-    this.selectedPointage.set(null);
-  }
-  modifierPointage(): void {
-    const pointage = this.selectedPointage();
-    if (!pointage) return;
-    this.isLoading.set(true);
-    this.pointageService.modifierPointage(
-      pointage.idPointage,
-      this.editForm()
-    ).subscribe({
-      next: () => {
-        this.closeEditModal();
-        this.loadPointagesAujourdhui();
-        this.loadPointagesPeriode();
-        this.isLoading.set(false);
-        alert('Pointage modifié avec succès !');
-      },
-      error: (error) => {
-        this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur lors de la modification');
-      }
-    });
-  }
-  supprimerPointage(idPointage: number): void {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer ce pointage ?')) {
-      return;
-    }
-    this.isLoading.set(true);
-    this.pointageService.supprimerPointage(idPointage).subscribe({
-      next: () => {
-        this.loadPointagesAujourdhui();
-        this.loadPointagesPeriode();
-        this.isLoading.set(false);
-        alert('Pointage supprimé avec succès !');
-      },
-      error: (error) => {
-        this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur lors de la suppression');
-      }
-    });
-  }
-  marquerAbsents(): void {
-    if (!confirm('Marquer tous les employés sans pointage comme absents ?')) {
-      return;
-    }
-    this.isLoading.set(true);
-    this.pointageService.marquerAbsents().subscribe({
-      next: () => {
-        this.loadPointagesAujourdhui();
-        this.loadPointagesPeriode();
-        this.isLoading.set(false);
-        alert('Absents marqués avec succès !');
-      },
-      error: (error) => {
-        this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur');
-      }
-    });
-  }
-  changerVue(vue: 'global' | 'employe' | 'stats'): void {
-    this.activeView.set(vue);
-    if (vue === 'global') {
-      this.loadPointagesAujourdhui();
-    }
-  }
-  voirDetailsEmploye(idEmploye: number): void {
-    this.employeStatsId.set(idEmploye);
-    this.loadStatistiquesEmploye(idEmploye);
-    this.changerVue('stats');
-  }
-  getStatutColor(statut: string): string {
-    return this.statutColors[statut as keyof typeof StatutPointageColors] || '#95a5a6';
-  }
-  getStatutLabel(statut: string): string {
-    return this.statutLabels[statut as keyof typeof StatutPointageLabels] || statut;
-  }
-  getStatutIcon(statut: string): string {
-    return this.statutIcons[statut as keyof typeof StatutPointageIcons] || '📌';
-  }
-  private getTodayString(): string {
-    const today = new Date();
-    return today.toISOString().split('T')[0];
-  }
-  private getFirstDayOfMonth(): string {
-    const today = new Date();
-    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    return firstDay.toISOString().split('T')[0];
-  }
-  updateCreateFormField(field: keyof PointageRequest, value: any): void {
-    this.createForm.update(form => ({ ...form, [field]: value }));
-  }
-  updateEditFormField(field: keyof PointageRequest, value: any): void {
-    this.editForm.update(form => ({ ...form, [field]: value }));
-  }
-}
-</file>
-
 <file path="src/app/features/admin/pages/roles-management/roles-management.component.scss">
 .roles-management-container {
   padding: 30px;
@@ -25859,129 +25558,6 @@ export class DetailFactureClientComponent implements OnInit {
     }
   }
 </div>
-</file>
-
-<file path="src/app/features/client/mes-reclamations/mes-reclamations.component.ts">
-import { Component, inject, signal, OnInit, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { ReclamationService } from '../../../services/reclamation.service';
-import { ReclamationResponse } from '../../../core/models/reclamation.model';
-import {
-  StatutReclamation,
-  TypeReclamation,
-  PrioriteReclamation,
-  StatutReclamationLabels,
-  TypeReclamationLabels,
-  PrioriteReclamationLabels
-} from '../../../core/models/reclamation.enums';
-import {Router} from '@angular/router';
-type SortField = 'date' | 'statut' | 'type' | 'priorite';
-type SortDirection = 'asc' | 'desc';
-@Component({
-  selector: 'app-mes-reclamations',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './mes-reclamations.component.html',
-  styleUrl: './mes-reclamations.component.scss'
-})
-export class MesReclamationsComponent implements OnInit {
-  private reclamationService = inject(ReclamationService);
-  private router = inject(Router);
-  reclamations = signal<ReclamationResponse[]>([]);
-  isLoading = signal(true);
-  error = signal<string | null>(null);
-  sortField = signal<SortField>('date');
-  sortDirection = signal<SortDirection>('desc');
-  statutLabels = StatutReclamationLabels;
-  typeLabels = TypeReclamationLabels;
-  prioriteLabels = PrioriteReclamationLabels;
-  sortedReclamations = computed(() => {
-    const recs = [...this.reclamations()];
-    const field = this.sortField();
-    const direction = this.sortDirection();
-    return recs.sort((a, b) => {
-      let comparison = 0;
-      switch (field) {
-        case 'date':
-          comparison = new Date(a.dateReclamation).getTime() - new Date(b.dateReclamation).getTime();
-          break;
-        case 'statut':
-          comparison = a.statutReclamation.localeCompare(b.statutReclamation);
-          break;
-        case 'type':
-          comparison = a.typeReclamation.localeCompare(b.typeReclamation);
-          break;
-        case 'priorite':
-          const prioriteOrder = { BASSE: 1, MOYENNE: 2, HAUTE: 3, URGENTE: 4 };
-          comparison = prioriteOrder[a.prioriteReclamation] - prioriteOrder[b.prioriteReclamation];
-          break;
-      }
-      return direction === 'asc' ? comparison : -comparison;
-    });
-  });
-  ngOnInit(): void {
-    this.loadReclamations();
-  }
-  nouvelleReclamation(): void {
-    this.router.navigate(['reclamations/nouvelle-reclamation']);
-  }
-  loadReclamations(): void {
-    this.isLoading.set(true);
-    this.error.set(null);
-    this.reclamationService.getMesReclamations().subscribe({
-      next: (data) => {
-        this.reclamations.set(data);
-        this.isLoading.set(false);
-      },
-      error: (err) => {
-        this.error.set('Erreur lors du chargement des réclamations');
-        this.isLoading.set(false);
-        console.error('Erreur:', err);
-      }
-    });
-  }
-  changeSort(field: SortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'date' ? 'desc' : 'asc');
-    }
-  }
-  getSortIcon(field: SortField): string {
-    if (this.sortField() !== field) return '↕️';
-    return this.sortDirection() === 'asc' ? '↑' : '↓';
-  }
-  formatDate(dateString: string): string {
-    return new Date(dateString).toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-  getStatutClass(statut: StatutReclamation): string {
-    const classes: Record<StatutReclamation, string> = {
-      [StatutReclamation.EN_ATTENTE]: 'badge-warning',
-      [StatutReclamation.EN_COURS]: 'badge-info',
-      [StatutReclamation.RESOLU]: 'badge-success',
-      [StatutReclamation.REJETE]: 'badge-danger',
-      [StatutReclamation.FERME]: 'badge-secondary'
-    };
-    return classes[statut] || 'badge-secondary';
-  }
-  getPrioriteClass(priorite: PrioriteReclamation): string {
-    const classes: Record<PrioriteReclamation, string> = {
-      [PrioriteReclamation.BASSE]: 'badge-secondary',
-      [PrioriteReclamation.MOYENNE]: 'badge-info',
-      [PrioriteReclamation.HAUTE]: 'badge-warning',
-      [PrioriteReclamation.URGENTE]: 'badge-danger'
-    };
-    return classes[priorite] || 'badge-secondary';
-  }
-}
 </file>
 
 <file path="src/app/features/employee/dashboard-employe/dashboard-employe.component.html">
@@ -30169,6 +29745,386 @@ ${analysis.summary}
 }
 </file>
 
+<file path="src/app/features/admin/pages/pointage-admin/pointage-admin.component.ts">
+import {Component, OnInit, signal, computed, inject, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { PointageService } from '../../../../services/pointage.service';
+import { PointageResponse, StatistiquesPointage, PointageRequest } from '../../../../core/models/pointage.model';
+import { StatutPointage, StatutPointageLabels, StatutPointageColors, StatutPointageIcons } from '../../../../core/models/pointage.enums';
+import {UtilisateurService} from '../../../../services/utilisateur.service';
+import {UserResponse} from '../../../../core/models';
+import {RouterModule} from '@angular/router';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+interface Utilisateur {
+  idUtilisateur: number;
+  nom: string;
+  prenom: string;
+  pseudo: string;
+  poste?: string;
+}
+@Component({
+  selector: 'app-pointage-admin',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterModule],
+  templateUrl: './pointage-admin.component.html',
+  styleUrl: './pointage-admin.component.scss'
+})
+export class PointageAdminComponent implements OnInit {
+  private utilisateurService=inject(UtilisateurService)
+  pointagesAujourdhui = signal<PointageResponse[]>([]);
+  pointagesPeriode = signal<PointageResponse[]>([]);
+  employesAbsents = signal<number[]>([]);
+  dateDebut = signal<string>(this.getFirstDayOfMonth());
+  dateFin = signal<string>(this.getTodayString());
+  statutFiltre = signal<StatutPointage | ''>('');
+  employeFiltre = signal<number | null>(null);
+  // Signals pour la gestion
+  showCreateModal = signal(false);
+  showEditModal = signal(false);
+  selectedPointage = signal<PointageResponse | null>(null);
+  isLoading = signal(false);
+  // Formulaires
+  createForm = signal<PointageRequest>({
+    dateTravail: this.getTodayString(),
+    heureDebut: undefined,
+    heureFin: undefined,
+    statutPointage: StatutPointage.PRESENT,
+    description: '',
+    idUtilisateur: undefined
+  });
+  editForm = signal<PointageRequest>({
+    dateTravail: '',
+    heureDebut: undefined,
+    heureFin: undefined,
+    statutPointage: StatutPointage.PRESENT,
+    description: ''
+  });
+  // Liste des employés (à charger depuis votre service utilisateur)
+  employes = signal<UserResponse[]>([]);
+  // Employé sélectionné pour statistiques
+  employeStatsId = signal<number | null>(null);
+  statistiquesEmploye = signal<StatistiquesPointage | null>(null);
+  // Vue active
+  activeView = signal<'global' | 'employe' | 'stats'>('global');
+  pointagesFiltres = computed(() => {
+    let pointages = this.pointagesPeriode();
+    if (this.statutFiltre()) {
+      pointages = pointages.filter(p => p.statutPointage === this.statutFiltre());
+    }
+    if (this.employeFiltre()) {
+      pointages = pointages.filter(p => p.idUtilisateur === this.employeFiltre());
+    }
+    return pointages;
+  });
+  nombrePresents = computed(() =>
+    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.PRESENT).length
+  );
+  nombreAbsents = computed(() =>
+    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.ABSENT).length
+  );
+  nombreRetards = computed(() =>
+    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.EN_RETARD).length
+  );
+  nombreConges = computed(() =>
+    this.pointagesAujourdhui().filter(p => p.statutPointage === StatutPointage.EN_CONGE).length
+  );
+  triColonne = signal<'date' | 'employe' | 'heures' | ''>('');
+  triOrdre = signal<'asc' | 'desc'>('asc');
+  trierTableau(colonne: 'date' | 'employe' | 'heures'): void {
+    if (this.triColonne() === colonne) {
+      this.triOrdre.set(this.triOrdre() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.triColonne.set(colonne);
+      this.triOrdre.set('asc');
+    }
+    this.appliquerTri();
+  }
+  readonly statutLabels = StatutPointageLabels;
+  readonly statutColors = StatutPointageColors;
+  readonly statutIcons = StatutPointageIcons;
+  readonly StatutPointage = StatutPointage;
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  constructor(private pointageService: PointageService) {}
+  ngOnInit(): void {
+    this.loadPointagesAujourdhui();
+    this.loadPointagesPeriode();
+    this.loadEmployes();
+    this.realtimeSync
+      .onModuleUpdate('POINTAGE')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showCreateModal() && !this.showEditModal()) {
+          this.loadPointagesAujourdhui(true);
+          this.loadPointagesPeriode(true);
+        }
+        if (event.message) {
+          this.toastr.info(event.message, 'Pointage en direct');
+        }
+      });
+  }
+  appliquerTri(): void {
+    const pointages = [...this.pointagesFiltres()];
+    const colonne = this.triColonne();
+    const ordre = this.triOrdre();
+    if (!colonne) return;
+    pointages.sort((a, b) => {
+      let comparaison = 0;
+      switch (colonne) {
+        case 'date':
+          comparaison = new Date(a.dateTravail).getTime() - new Date(b.dateTravail).getTime();
+          break;
+        case 'employe':
+          const nomA = `${a.nomUtilisateur} ${a.prenomUtilisateur}`.toLowerCase();
+          const nomB = `${b.nomUtilisateur} ${b.prenomUtilisateur}`.toLowerCase();
+          comparaison = nomA.localeCompare(nomB);
+          break;
+        case 'heures':
+          comparaison = (a.totalHeures || 0) - (b.totalHeures || 0);
+          break;
+      }
+      return ordre === 'asc' ? comparaison : -comparaison;
+    });
+    this.pointagesPeriode.set(pointages);
+  }
+  getTriIcon(colonne: 'date' | 'employe' | 'heures'): string {
+    if (this.triColonne() !== colonne) return '';
+    return this.triOrdre() === 'asc' ? '↑' : '↓';
+  }
+  loadPointagesAujourdhui(silent : boolean = false): void {
+    if(silent) {
+      this.isLoading.set(true);
+    }
+    this.pointageService.getPointagesAujourdhui().subscribe({
+      next: (pointages) => {
+        this.pointagesAujourdhui.set(pointages);
+        this.isLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Erreur chargement pointages:', error);
+        this.isLoading.set(false);
+      }
+    });
+  }
+  loadPointagesPeriode(silent : boolean = false ): void {
+    if(!silent) {
+      this.isLoading.set(true);
+    }
+    this.pointageService.getTousLesPointages(
+      this.dateDebut(),
+      this.dateFin()
+    ).subscribe({
+      next: (pointages) => {
+        this.pointagesPeriode.set(pointages);
+        this.isLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Erreur chargement période:', error);
+        this.isLoading.set(false);
+      }
+    });
+  }
+  loadEmployes(): void {
+    this.utilisateurService.getAllUtilisateurs().subscribe({
+      next: (users) => {
+        this.employes.set(users.filter(u =>
+          u.etatCompte === 'ACTIVE' &&
+          u.roles.some(r => r === 'EMPLOYE' || r === 'MANAGER' || r === 'ADMIN')
+        ));
+      },
+      error: (error) => {
+        console.error('Erreur chargement employés:', error);
+      }
+    });
+  }
+  loadEmployesAbsents(): void {
+    const today = this.getTodayString();
+    this.pointageService.getEmployesAbsents(today).subscribe({
+      next: (ids) => {
+        this.employesAbsents.set(ids);
+      },
+      error: (error) => {
+        console.error('Erreur chargement absents:', error);
+      }
+    });
+  }
+  loadStatistiquesEmploye(idEmploye: number): void {
+    this.isLoading.set(true);
+    this.pointageService.getStatistiquesEmploye(
+      idEmploye,
+      this.dateDebut(),
+      this.dateFin()
+    ).subscribe({
+      next: (stats) => {
+        this.statistiquesEmploye.set(stats);
+        this.isLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Erreur chargement statistiques:', error);
+        this.isLoading.set(false);
+      }
+    });
+  }
+  appliquerFiltres(): void {
+    this.loadPointagesPeriode();
+  }
+  reinitialiserFiltres(): void {
+    this.dateDebut.set(this.getFirstDayOfMonth());
+    this.dateFin.set(this.getTodayString());
+    this.statutFiltre.set('');
+    this.employeFiltre.set(null);
+    this.loadPointagesPeriode();
+  }
+  // ============ GESTION DES POINTAGES ============
+  openCreateModal(): void {
+    this.createForm.set({
+      dateTravail: this.getTodayString(),
+      heureDebut: undefined,
+      heureFin: undefined,
+      statutPointage: StatutPointage.PRESENT,
+      description: '',
+      idUtilisateur: undefined
+    });
+    this.showCreateModal.set(true);
+  }
+  closeCreateModal(): void {
+    this.showCreateModal.set(false);
+  }
+  creerPointage(): void {
+    const form = this.createForm();
+    if (!form.idUtilisateur || !form.dateTravail) {
+      alert('Veuillez remplir tous les champs obligatoires');
+      return;
+    }
+    this.isLoading.set(true);
+    this.pointageService.creerPointageManuel(form).subscribe({
+      next: () => {
+        this.closeCreateModal();
+        this.loadPointagesAujourdhui();
+        this.loadPointagesPeriode();
+        this.isLoading.set(false);
+        alert('Pointage créé avec succès !');
+      },
+      error: (error) => {
+        this.isLoading.set(false);
+        alert(error.error?.message || 'Erreur lors de la création');
+      }
+    });
+  }
+  openEditModal(pointage: PointageResponse): void {
+    this.selectedPointage.set(pointage);
+    this.editForm.set({
+      dateTravail: pointage.dateTravail,
+      heureDebut: pointage.heureDebut,
+      heureFin: pointage.heureFin,
+      statutPointage: pointage.statutPointage,
+      description: pointage.description || ''
+    });
+    this.showEditModal.set(true);
+  }
+  closeEditModal(): void {
+    this.showEditModal.set(false);
+    this.selectedPointage.set(null);
+  }
+  modifierPointage(): void {
+    const pointage = this.selectedPointage();
+    if (!pointage) return;
+    this.isLoading.set(true);
+    this.pointageService.modifierPointage(
+      pointage.idPointage,
+      this.editForm()
+    ).subscribe({
+      next: () => {
+        this.closeEditModal();
+        this.loadPointagesAujourdhui();
+        this.loadPointagesPeriode();
+        this.isLoading.set(false);
+        alert('Pointage modifié avec succès !');
+      },
+      error: (error) => {
+        this.isLoading.set(false);
+        alert(error.error?.message || 'Erreur lors de la modification');
+      }
+    });
+  }
+  supprimerPointage(idPointage: number): void {
+    if (!confirm('Êtes-vous sûr de vouloir supprimer ce pointage ?')) {
+      return;
+    }
+    this.isLoading.set(true);
+    this.pointageService.supprimerPointage(idPointage).subscribe({
+      next: () => {
+        this.loadPointagesAujourdhui();
+        this.loadPointagesPeriode();
+        this.isLoading.set(false);
+        alert('Pointage supprimé avec succès !');
+      },
+      error: (error) => {
+        this.isLoading.set(false);
+        alert(error.error?.message || 'Erreur lors de la suppression');
+      }
+    });
+  }
+  marquerAbsents(): void {
+    if (!confirm('Marquer tous les employés sans pointage comme absents ?')) {
+      return;
+    }
+    this.isLoading.set(true);
+    this.pointageService.marquerAbsents().subscribe({
+      next: () => {
+        this.loadPointagesAujourdhui();
+        this.loadPointagesPeriode();
+        this.isLoading.set(false);
+        alert('Absents marqués avec succès !');
+      },
+      error: (error) => {
+        this.isLoading.set(false);
+        alert(error.error?.message || 'Erreur');
+      }
+    });
+  }
+  changerVue(vue: 'global' | 'employe' | 'stats'): void {
+    this.activeView.set(vue);
+    if (vue === 'global') {
+      this.loadPointagesAujourdhui();
+    }
+  }
+  voirDetailsEmploye(idEmploye: number): void {
+    this.employeStatsId.set(idEmploye);
+    this.loadStatistiquesEmploye(idEmploye);
+    this.changerVue('stats');
+  }
+  getStatutColor(statut: string): string {
+    return this.statutColors[statut as keyof typeof StatutPointageColors] || '#95a5a6';
+  }
+  getStatutLabel(statut: string): string {
+    return this.statutLabels[statut as keyof typeof StatutPointageLabels] || statut;
+  }
+  getStatutIcon(statut: string): string {
+    return this.statutIcons[statut as keyof typeof StatutPointageIcons] || '📌';
+  }
+  private getTodayString(): string {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  }
+  private getFirstDayOfMonth(): string {
+    const today = new Date();
+    const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+    return firstDay.toISOString().split('T')[0];
+  }
+  updateCreateFormField(field: keyof PointageRequest, value: any): void {
+    this.createForm.update(form => ({ ...form, [field]: value }));
+  }
+  updateEditFormField(field: keyof PointageRequest, value: any): void {
+    this.editForm.update(form => ({ ...form, [field]: value }));
+  }
+}
+</file>
+
 <file path="src/app/features/auth/pages/change-password/change-password.component.html">
 <div class="change-password-container">
   <div class="change-password-card">
@@ -30820,6 +30776,144 @@ ${analysis.summary}
     </div>
   }
 </div>
+</file>
+
+<file path="src/app/features/client/mes-reclamations/mes-reclamations.component.ts">
+import {Component, inject, signal, OnInit, computed, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ReclamationService } from '../../../services/reclamation.service';
+import { ReclamationResponse } from '../../../core/models/reclamation.model';
+import {
+  StatutReclamation,
+  TypeReclamation,
+  PrioriteReclamation,
+  StatutReclamationLabels,
+  TypeReclamationLabels,
+  PrioriteReclamationLabels
+} from '../../../core/models/reclamation.enums';
+import {Router} from '@angular/router';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+type SortField = 'date' | 'statut' | 'type' | 'priorite';
+type SortDirection = 'asc' | 'desc';
+@Component({
+  selector: 'app-mes-reclamations',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './mes-reclamations.component.html',
+  styleUrl: './mes-reclamations.component.scss'
+})
+export class MesReclamationsComponent implements OnInit {
+  private reclamationService = inject(ReclamationService);
+  private router = inject(Router);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  reclamations = signal<ReclamationResponse[]>([]);
+  isLoading = signal(true);
+  error = signal<string | null>(null);
+  sortField = signal<SortField>('date');
+  sortDirection = signal<SortDirection>('desc');
+  statutLabels = StatutReclamationLabels;
+  typeLabels = TypeReclamationLabels;
+  prioriteLabels = PrioriteReclamationLabels;
+  sortedReclamations = computed(() => {
+    const recs = [...this.reclamations()];
+    const field = this.sortField();
+    const direction = this.sortDirection();
+    return recs.sort((a, b) => {
+      let comparison = 0;
+      switch (field) {
+        case 'date':
+          comparison = new Date(a.dateReclamation).getTime() - new Date(b.dateReclamation).getTime();
+          break;
+        case 'statut':
+          comparison = a.statutReclamation.localeCompare(b.statutReclamation);
+          break;
+        case 'type':
+          comparison = a.typeReclamation.localeCompare(b.typeReclamation);
+          break;
+        case 'priorite':
+          const prioriteOrder = { BASSE: 1, MOYENNE: 2, HAUTE: 3, URGENTE: 4 };
+          comparison = prioriteOrder[a.prioriteReclamation] - prioriteOrder[b.prioriteReclamation];
+          break;
+      }
+      return direction === 'asc' ? comparison : -comparison;
+    });
+  });
+  ngOnInit(): void {
+    this.loadReclamations();
+    this.realtimeSync
+      .onModuleUpdate('RECLAMATION')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.loadReclamations(true);
+        if (event.action === 'RECLAMATION_TRAITEE' && event.message) {
+          this.toastr.info(event.message, 'Réclamation traitée');
+        }
+      });
+  }
+  nouvelleReclamation(): void {
+    this.router.navigate(['reclamations/nouvelle-reclamation']);
+  }
+  loadReclamations(silent : boolean = false): void {
+    if (!silent) this.isLoading.set(true);
+    this.error.set(null);
+    this.reclamationService.getMesReclamations().subscribe({
+      next: (data) => {
+        this.reclamations.set(data);
+        this.isLoading.set(false);
+      },
+      error: (err) => {
+        this.error.set('Erreur lors du chargement des réclamations');
+        this.isLoading.set(false);
+        console.error('Erreur:', err);
+      }
+    });
+  }
+  changeSort(field: SortField): void {
+    if (this.sortField() === field) {
+      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.sortField.set(field);
+      this.sortDirection.set(field === 'date' ? 'desc' : 'asc');
+    }
+  }
+  getSortIcon(field: SortField): string {
+    if (this.sortField() !== field) return '↕️';
+    return this.sortDirection() === 'asc' ? '↑' : '↓';
+  }
+  formatDate(dateString: string): string {
+    return new Date(dateString).toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  getStatutClass(statut: StatutReclamation): string {
+    const classes: Record<StatutReclamation, string> = {
+      [StatutReclamation.EN_ATTENTE]: 'badge-warning',
+      [StatutReclamation.EN_COURS]: 'badge-info',
+      [StatutReclamation.RESOLU]: 'badge-success',
+      [StatutReclamation.REJETE]: 'badge-danger',
+      [StatutReclamation.FERME]: 'badge-secondary'
+    };
+    return classes[statut] || 'badge-secondary';
+  }
+  getPrioriteClass(priorite: PrioriteReclamation): string {
+    const classes: Record<PrioriteReclamation, string> = {
+      [PrioriteReclamation.BASSE]: 'badge-secondary',
+      [PrioriteReclamation.MOYENNE]: 'badge-info',
+      [PrioriteReclamation.HAUTE]: 'badge-warning',
+      [PrioriteReclamation.URGENTE]: 'badge-danger'
+    };
+    return classes[priorite] || 'badge-secondary';
+  }
+}
 </file>
 
 <file path="src/app/features/employee/pointage-employee/pointage-employee.component.html">
@@ -35436,10 +35530,10 @@ $transition-normal: 0.3s ease;
   }
 }
 .btn-paiement {
-  background: linear-gradient(135deg, #27ae60, #229954);
+  background: linear-gradient(135deg, #c3a37d, #c3a37d);
   color: white;
   &:hover:not(.disabled) {
-    background: linear-gradient(135deg, #229954, #1e8449);
+    background: linear-gradient(135deg, #c3a37d, #c3a37d);
   }
   &.disabled,
   &:disabled {
@@ -38565,278 +38659,6 @@ textarea.form-control {
 </div>
 </file>
 
-<file path="src/app/features/pages/paiement/liste-paiements/liste-paiements.component.ts">
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
-import { PaiementService } from '../../../../services/paiement.service';
-import {
-  PaiementResponseDto,
-  StatutPaiement,
-  StatutPaiementLabels,
-  StatutPaiementBadgeClasses,
-  formatMontantTND,
-  formatDatePaiement
-} from '../../../../core/models/paiement.model';
-import {ActionSensibleService} from '../../../../core/services/action-sensible.service';
-type TriOption = 'date' | 'montant' | 'client' | 'reservation';
-@Component({
-  selector: 'app-liste-paiements',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
-  templateUrl: './liste-paiements.component.html',
-  styleUrls: ['./liste-paiements.component.scss']
-})
-export class ListePaiementsComponent implements OnInit {
-  paiements: PaiementResponseDto[] = [];
-  paiementsFiltres: PaiementResponseDto[] = [];
-  filtreStatut: StatutPaiement | 'TOUS' = 'TOUS';
-  filtreRecherche: string = '';
-  filtreMontantMin: number | null = null;
-  filtreMontantMax: number | null = null;
-  filtreDateDebut: string = '';
-  filtreDateFin: string = '';
-  // Tri
-  triActif: TriOption = 'date';
-  triOrdre: 'asc' | 'desc' = 'desc';
-  loading: boolean = false;
-  erreur: string | null = null;
-  page: number = 1;
-  pageSize: number = 10;
-  readonly StatutPaiement = StatutPaiement;
-  readonly statutLabels = StatutPaiementLabels;
-  readonly statutBadgeClasses = StatutPaiementBadgeClasses;
-  showModalDetails: boolean = false;
-  paiementDetails: PaiementResponseDto | null = null;
-  showModalRefus: boolean = false;
-  paiementARefuser: PaiementResponseDto | null = null;
-  motifRefus: string = '';
-  constructor(private paiementService: PaiementService,
-              private actionSensibleService: ActionSensibleService) { }
-  ngOnInit(): void {
-    this.chargerPaiements();
-  }
-  chargerPaiements(): void {
-    this.loading = true;
-    this.erreur = null;
-    this.paiementService.getAllPaiements().subscribe({
-      next: (data) => {
-        this.paiements = data;
-        this.appliquerFiltres();
-        this.loading = false;
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des paiements:', error);
-        this.erreur = 'Impossible de charger les paiements';
-        this.loading = false;
-      }
-    });
-  }
-  chargerPaiementsEnAttente(): void {
-    this.loading = true;
-    this.filtreStatut = StatutPaiement.EN_ATTENTE;
-    this.paiementService.getPaiementsEnAttente().subscribe({
-      next: (data) => {
-        this.paiements = data;
-        this.appliquerFiltres();
-        this.loading = false;
-      },
-      error: (error) => {
-        console.error('Erreur:', error);
-        this.erreur = 'Impossible de charger les paiements en attente';
-        this.loading = false;
-      }
-    });
-  }
-  chargerPaiementsParPeriode(): void {
-    if (!this.filtreDateDebut || !this.filtreDateFin) {
-      alert('Veuillez sélectionner une date de début et de fin');
-      return;
-    }
-    this.loading = true;
-    const dateDebut = new Date(this.filtreDateDebut + 'T00:00:00');
-    const dateFin = new Date(this.filtreDateFin + 'T23:59:59');
-    this.paiementService.getPaiementsByPeriode(dateDebut, dateFin).subscribe({
-      next: (data) => {
-        this.paiements = data;
-        this.appliquerFiltres();
-        this.loading = false;
-      },
-      error: (error) => {
-        console.error('Erreur:', error);
-        this.erreur = 'Impossible de charger les paiements pour cette période';
-        this.loading = false;
-      }
-    });
-  }
-  appliquerFiltres(): void {
-    this.paiementsFiltres = this.paiements;
-    if (this.filtreStatut !== 'TOUS') {
-      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.statutPaiement === this.filtreStatut);
-    }
-    if (this.filtreRecherche) {
-      const recherche = this.filtreRecherche.toLowerCase();
-      this.paiementsFiltres = this.paiementsFiltres.filter(p =>
-        p.codePaiement.toLowerCase().includes(recherche) ||
-        p.referenceReservation.toLowerCase().includes(recherche) ||
-        `${p.nomClient} ${p.prenomClient}`.toLowerCase().includes(recherche)
-      );
-    }
-    if (this.filtreMontantMin !== null && this.filtreMontantMin > 0) {
-      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.montantPaiement >= this.filtreMontantMin!);
-    }
-    if (this.filtreMontantMax !== null && this.filtreMontantMax > 0) {
-      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.montantPaiement <= this.filtreMontantMax!);
-    }
-    this.appliquerTri();
-    this.page = 1;
-  }
-  appliquerTri(): void {
-    this.paiementsFiltres.sort((a, b) => {
-      let comparison = 0;
-      switch (this.triActif) {
-        case 'date':
-          comparison = new Date(a.datePaiement).getTime() - new Date(b.datePaiement).getTime();
-          break;
-        case 'montant':
-          comparison = a.montantPaiement - b.montantPaiement;
-          break;
-        case 'client':
-          const nomA = `${a.prenomClient} ${a.nomClient}`.toLowerCase();
-          const nomB = `${b.prenomClient} ${b.nomClient}`.toLowerCase();
-          comparison = nomA.localeCompare(nomB);
-          break;
-        case 'reservation':
-          comparison = a.referenceReservation.localeCompare(b.referenceReservation);
-          break;
-      }
-      return this.triOrdre === 'asc' ? comparison : -comparison;
-    });
-  }
-  changerTri(option: TriOption): void {
-    if (this.triActif === option) {
-      this.triOrdre = this.triOrdre === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.triActif = option;
-      this.triOrdre = 'desc';
-    }
-    this.appliquerTri();
-  }
-  onFiltreStatutChange(): void {
-    this.appliquerFiltres();
-  }
-  onRechercheChange(): void {
-    this.appliquerFiltres();
-  }
-  onFiltreMontantChange(): void {
-    this.appliquerFiltres();
-  }
-  reinitialiserFiltres(): void {
-    this.filtreStatut = 'TOUS';
-    this.filtreRecherche = '';
-    this.filtreMontantMin = null;
-    this.filtreMontantMax = null;
-    this.filtreDateDebut = '';
-    this.filtreDateFin = '';
-    // Réinitialiser aussi les tris
-    this.triActif = 'date';
-    this.triOrdre = 'desc';
-    this.chargerPaiements();
-  }
-  get paiementsPagines(): PaiementResponseDto[] {
-    const debut = (this.page - 1) * this.pageSize;
-    const fin = debut + this.pageSize;
-    return this.paiementsFiltres.slice(debut, fin);
-  }
-  get nombrePages(): number {
-    return Math.ceil(this.paiementsFiltres.length / this.pageSize);
-  }
-  changerPage(page: number): void {
-    if (page >= 1 && page <= this.nombrePages) {
-      this.page = page;
-    }
-  }
-  validerPaiement(paiement: PaiementResponseDto): void {
-    if (!confirm(`Confirmer la validation du paiement ${paiement.codePaiement} de ${formatMontantTND(paiement.montantPaiement)} ?`)) {
-      return;
-    }
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour valider le paiement ${paiement.codePaiement} (${formatMontantTND(paiement.montantPaiement)}) :`,
-      (headers) => this.paiementService.validerPaiement(paiement.idPaiement, headers)
-    ).subscribe({
-      next: () => {
-        alert('Paiement validé avec succès');
-        this.chargerPaiements();
-      },
-      error: (error) => {
-        console.error('Erreur lors de la validation:', error);
-        alert(error.error?.message || 'Erreur lors de la validation du paiement');
-      }
-    });
-  }
-  ouvrirModalRefus(paiement: PaiementResponseDto): void {
-    this.paiementARefuser = paiement;
-    this.motifRefus = '';
-    this.showModalRefus = true;
-  }
-  fermerModalRefus(): void {
-    this.showModalRefus = false;
-    this.paiementARefuser = null;
-    this.motifRefus = '';
-  }
-  confirmerRefus(): void {
-    if (!this.motifRefus.trim()) {
-      alert('Veuillez saisir un motif de refus');
-      return;
-    }
-    if (!this.paiementARefuser) return;
-    const paiement = this.paiementARefuser;
-    const motif = this.motifRefus;
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour refuser le paiement ${paiement.codePaiement} :`,
-      (headers) => this.paiementService.refuserPaiement(paiement.idPaiement, motif,headers)).subscribe({
-      next: () => {
-        alert('Paiement refusé');
-        this.fermerModalRefus();
-        this.chargerPaiements();
-      },
-      error: (error) => {
-        console.error('Erreur lors du refus:', error);
-        alert('Erreur lors du refus du paiement');
-      }
-    });
-  }
-  ouvrirModalDetails(paiement: PaiementResponseDto): void {
-    this.paiementDetails = paiement;
-    this.showModalDetails = true;
-  }
-  fermerModalDetails(): void {
-    this.showModalDetails = false;
-    this.paiementDetails = null;
-  }
-  formatMontant(montant: number): string {
-    return formatMontantTND(montant);
-  }
-  formatDate(date: string): string {
-    return formatDatePaiement(date);
-  }
-  getStatutLabel(statut: StatutPaiement): string {
-    return this.statutLabels[statut];
-  }
-  getStatutBadgeClass(statut: StatutPaiement): string {
-    return this.statutBadgeClasses[statut];
-  }
-  calculerPourcentagePaye(paiement: PaiementResponseDto): number {
-    const total = paiement.montantTotalReservation;
-    const paye = total - paiement.montantRestantApres;
-    return (paye / total) * 100;
-  }
-}
-</file>
-
 <file path="src/app/features/pages/panier/panier.component.scss">
 @use 'sass:color';
 $primary-color: #C8A882;
@@ -39535,252 +39357,6 @@ $transition: all 0.3s ease;
   }
   100% {
     box-shadow: 0 0 0 0 rgba($primary-color, 0);
-  }
-}
-</file>
-
-<file path="src/app/features/admin/pages/devis-validation/devis-validation.component.ts">
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ReservationService } from '../../../../services/reservation.service';
-import {
-  ReservationResponseDto,
-  DevisModificationDto,
-  LigneModificationDto,
-  StatutReservationLabels
-} from '../../../../core/models/reservation.model';
-import { FactureService } from '../../../../services/facture.service';
-import { TypeFacture } from '../../../../core/models/facture.model';
-@Component({
-  selector: 'app-devis-validation',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './devis-validation.component.html',
-  styleUrls: ['./devis-validation.component.scss']
-})
-export class DevisValidationComponent implements OnInit {
-  private reservationService = inject(ReservationService);
-  private router = inject(Router);
-  private factureService = inject(FactureService);
-  devis = signal<ReservationResponseDto[]>([]);
-  isLoading = signal<boolean>(true);
-  errorMessage = signal<string>('');
-  successMessage = signal<string>('');
-  // Modal de modification
-  showModifModal = signal<boolean>(false);
-  devisEnCours = signal<ReservationResponseDto | null>(null);
-  // Formulaire de modification
-  lignesModifiees: Map<number, LigneModificationDto> = new Map();
-  remisePourcentage = signal<number | null>(null);
-  remiseMontant = signal<number | null>(null);
-  commentaireAdmin = signal<string>('');
-  // Boutons rapides de remise
-  remisesRapides = [5, 10, 15, 20];
-  readonly statutLabels = StatutReservationLabels;
-  generatingFacture = signal<number | null>(null);
-  ngOnInit(): void {
-    this.chargerDevisEnAttente();
-  }
-  /**
-   * Charger tous les devis en attente
-   */
-  chargerDevisEnAttente(): void {
-    this.isLoading.set(true);
-    this.errorMessage.set('');
-    this.reservationService.getAllDevisEnAttente().subscribe({
-      next: (data) => {
-        this.devis.set(data);
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des devis:', error);
-        this.errorMessage.set('Impossible de charger les devis en attente.');
-        this.isLoading.set(false);
-      }
-    });
-  }
-  /**
-   * Ouvrir le modal de modification d'un devis
-   */
-  ouvrirModalModification(devis: ReservationResponseDto): void {
-    this.devisEnCours.set(devis);
-    this.lignesModifiees.clear();
-    this.remisePourcentage.set(devis.remisePourcentage || null);
-    this.remiseMontant.set(devis.remiseMontant || null);
-    this.commentaireAdmin.set(devis.commentaireAdmin || '');
-    this.showModifModal.set(true);
-  }
-  /**
-   * Appliquer une remise rapide
-   */
-  appliquerRemiseRapide(pourcentage: number): void {
-    this.remisePourcentage.set(pourcentage);
-    this.remiseMontant.set(null); // Reset le montant fixe
-  }
-  /**
-   * Modifier une ligne (prix ou quantité)
-   */
-  modifierLigne(idLigne: number, champ: 'prix' | 'quantite', valeur: number): void {
-    let ligne = this.lignesModifiees.get(idLigne);
-    if (!ligne) {
-      ligne = { idLigneReservation: idLigne };
-      this.lignesModifiees.set(idLigne, ligne);
-    }
-    if (champ === 'prix') {
-      ligne.nouveauPrixUnitaire = valeur;
-    } else {
-      ligne.nouvelleQuantite = valeur;
-    }
-  }
-  calculerMontantAvantRemise(): number {
-    const devis = this.devisEnCours();
-    if (!devis) return 0;
-    let total = 0;
-    devis.lignesReservation.forEach(ligne => {
-      const modif = this.lignesModifiees.get(ligne.idLigneReservation);
-      const prix = modif?.nouveauPrixUnitaire ?? ligne.prixUnitaire;
-      const quantite = modif?.nouvelleQuantite ?? ligne.quantite;
-      const jours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
-      total += prix * quantite * jours;
-    });
-    return total;
-  }
-  calculerMontantTotal(): number {
-    const devis = this.devisEnCours();
-    if (!devis) return 0;
-    let total ;
-   total = this.calculerMontantAvantRemise() ;
-    if (this.remisePourcentage()) {
-      total = total * (1 - this.remisePourcentage()! / 100);
-    } else if (this.remiseMontant()) {
-      total = total - this.remiseMontant()!;
-    }
-    return Math.max(0, total);
-  }
-  calculerSousTotalLigne(ligne: any): number {
-    const modif = this.lignesModifiees.get(ligne.idLigneReservation);
-    const prix = modif?.nouveauPrixUnitaire ?? ligne.prixUnitaire;
-    const quantite = modif?.nouvelleQuantite ?? ligne.quantite;
-    const jours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
-    return prix * quantite * jours;
-  }
-  getPrixAffiche(ligne: any): number {
-    const modif = this.lignesModifiees.get(ligne.idLigneReservation);
-    return modif?.nouveauPrixUnitaire ?? ligne.prixUnitaire;
-  }
-  getQuantiteAffichee(ligne: any): number {
-    const modif = this.lignesModifiees.get(ligne.idLigneReservation);
-    return modif?.nouvelleQuantite ?? ligne.quantite;
-  }
-  validerDevis(): void {
-    const devis = this.devisEnCours();
-    if (!devis) return;
-    const modificationDto: DevisModificationDto = {
-      idReservation: devis.idReservation,
-      lignesModifiees: Array.from(this.lignesModifiees.values()).filter(
-        ligne => ligne.nouveauPrixUnitaire !== undefined || ligne.nouvelleQuantite !== undefined
-      ),
-      remisePourcentage: this.remisePourcentage() || undefined,
-      remiseMontant: this.remiseMontant() || undefined,
-      commentaireAdmin: this.commentaireAdmin() || undefined
-    };
-    this.reservationService.modifierDevisParAdmin(devis.idReservation, modificationDto).subscribe({
-      next: () => {
-        this.successMessage.set(` Devis ${devis.referenceReservation} validé avec succès ! Le client sera notifié.`);
-        this.showModifModal.set(false);
-        this.chargerDevisEnAttente();
-      },
-      error: (error) => {
-        console.error('Erreur lors de la validation:', error);
-        this.errorMessage.set('Impossible de valider le devis. Veuillez réessayer.');
-        this.showModifModal.set(false);
-      }
-    });
-  }
-  annulerDevis(devis: ReservationResponseDto): void {
-    if (!confirm(`Êtes-vous sûr de vouloir annuler le devis ${devis.referenceReservation} ?`)) {
-      return;
-    }
-    const motif = prompt('Motif de l\'annulation (optionnel):');
-    this.reservationService.annulerDevisParAdmin(devis.idReservation, motif || undefined).subscribe({
-      next: () => {
-        this.successMessage.set(`Devis ${devis.referenceReservation} annulé.`);
-        this.chargerDevisEnAttente();
-      },
-      error: (error) => {
-        console.error('Erreur lors de l\'annulation:', error);
-        this.errorMessage.set('Impossible d\'annuler le devis.');
-      }
-    });
-  }
-  voirDetails(idReservation: number): void {
-    this.router.navigate(['/admin/reservation-details', idReservation]);
-  }
-  genererFactureDevis(reservation: ReservationResponseDto): void {
-    const confirmation = confirm(
-      `Générer une facture DEVIS pour ${reservation.referenceReservation} ?\n` +
-      `Montant: ${reservation.montantTotal.toFixed(2)} DT`
-    );
-    if (!confirmation) return;
-    this.generatingFacture.set(reservation.idReservation);
-    this.factureService.genererFactureAutomatique(
-      reservation.idReservation,
-      TypeFacture.DEVIS
-    ).subscribe({
-      next: (facture) => {
-        this.successMessage.set(`Facture ${facture.numeroFacture} générée !`);
-        this.generatingFacture.set(null);
-        setTimeout(() => {
-          this.factureService.downloadFacturePdf(
-            facture.idFacture,
-            facture.numeroFacture
-          );
-        }, 500);
-      },
-      error: (error) => {
-        this.errorMessage.set('Impossible de générer la facture');
-        this.generatingFacture.set(null);
-      }
-    });
-  }
-  fermerModal(): void {
-    this.showModifModal.set(false);
-    this.devisEnCours.set(null);
-    this.lignesModifiees.clear();
-  }
-  calculerJours(dateDebut: string, dateFin: string): number {
-    return this.reservationService.calculateDaysBetween(dateDebut, dateFin);
-  }
-  formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric'
-    });
-  }
-  formatDateTime(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-  joursRestants(dateCreation: string): number {
-    const creation = new Date(dateCreation);
-    const expiration = new Date(creation);
-    expiration.setDate(expiration.getDate() + 7);
-    const today = new Date();
-    const diff = expiration.getTime() - today.getTime();
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
-  }
-  estUrgent(dateCreation: string): boolean {
-    return this.joursRestants(dateCreation) <= 2;
   }
 }
 </file>
@@ -42157,224 +41733,6 @@ export class RolesManagementComponent implements OnInit {
 }
 </file>
 
-<file path="src/app/features/client/mes-devis/mes-devis.component.ts">
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import {Router, RouterLink} from '@angular/router';
-import { ReservationService } from '../../../services/reservation.service';
-import { ReservationResponseDto, ValidationDevisDto } from '../../../core/models/reservation.model';
-import {FormsModule} from '@angular/forms';
-import { FactureService } from '../../../services/facture.service';
-import {NotificationPersistantService} from '../../../services/notification-persistant.service';
-import {OnboardingTourService} from '../../../services/onboarding-tour.service';
-@Component({
-  selector: 'app-mes-devis',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
-  templateUrl: './mes-devis.component.html',
-  styleUrls: ['./mes-devis.component.scss']
-})
-export class MesDevisComponent implements OnInit {
-  private reservationService = inject(ReservationService);
-  private router = inject(Router);
-  private factureService = inject(FactureService);
-  private notificationPersist = inject(NotificationPersistantService)
-  private onboardingTour = inject(OnboardingTourService);
-  devis = signal<ReservationResponseDto[]>([]);
-  isLoading = signal<boolean>(true);
-  errorMessage = signal<string>('');
-  successMessage = signal<string>('');
-  // Modals
-  showConfirmModal = signal<boolean>(false);
-  showRejectModal = signal<boolean>(false);
-  selectedDevis = signal<ReservationResponseDto | null>(null);
-  motifRefus = signal<string>('');
-  downloadingFacture = signal<number | null>(null);
-  afficherPulseGuide = signal<boolean>(false);
-  private guideDejaTente = false;
-  ngOnInit(): void {
-    this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideDevis());
-    this.chargerMesDevis();
-  }
-  /**
-   * Charger tous les devis en attente du client
-   */
-  chargerMesDevis(): void {
-    this.isLoading.set(true);
-    this.errorMessage.set('');
-    this.reservationService.getMesDevisEnAttente().subscribe({
-      next: (data) => {
-        this.devis.set(data);
-        this.isLoading.set(false);
-        this.declencherGuideSiPremierUsage(data.length > 0);
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement des devis:', error);
-        this.errorMessage.set('Impossible de charger vos devis. Veuillez réessayer.');
-        this.isLoading.set(false);
-      }
-    });
-  }
-  getPrixIntermediaire(
-    montantTotal: number,
-    remisePourcentage?: number,
-    remiseMontant?: number
-  ): number {
-    if (remisePourcentage != null && remisePourcentage > 0) {
-      return montantTotal / (1 - remisePourcentage / 100);
-    }
-    if (remiseMontant != null  && remiseMontant > 0) {
-      return montantTotal + remiseMontant;
-    }
-    return montantTotal; // aucune remise
-  }
-  /**
-   * Voir les détails d'un devis
-   */
-  voirDetails(idReservation: number): void {
-    this.router.navigate(['/client/reservation-details', idReservation]);
-  }
-  ouvrirModalAccepter(devis: ReservationResponseDto): void {
-    this.selectedDevis.set(devis);
-    this.showConfirmModal.set(true);
-  }
-  ouvrirModalRefuser(devis: ReservationResponseDto): void {
-    this.selectedDevis.set(devis);
-    this.motifRefus.set('');
-    this.showRejectModal.set(true);
-  }
-  /**
-   * Accepter le devis
-   */
-  accepterDevis(): void {
-    const devis = this.selectedDevis();
-    if (!devis) return;
-    const validationDto: ValidationDevisDto = {
-      idReservation: devis.idReservation,
-      accepter: true
-    };
-    this.reservationService.validerDevisParClient(devis.idReservation, validationDto).subscribe({
-      next: () => {
-        this.successMessage.set('Devis accepté avec succès ! Votre réservation est maintenant confirmée.');
-        this.showConfirmModal.set(false);
-        this.chargerMesDevis(); // Recharger la liste
-        this.notificationPersist.refreshCount();
-        // Rediriger vers mes commandes après 2 secondes
-        setTimeout(() => {
-          this.router.navigate(['/client/mes-commandes']);
-        }, 2000);
-      },
-      error: (error) => {
-        console.error('Erreur lors de l\'acceptation du devis:', error);
-        this.errorMessage.set('Impossible d\'accepter le devis. Veuillez réessayer');
-        this.showConfirmModal.set(false);
-      }
-    });
-  }
-  refuserDevis(): void {
-    const devis = this.selectedDevis();
-    if (!devis) return;
-    if (!this.motifRefus().trim()) {
-      this.errorMessage.set('Veuillez indiquer un motif de refus.');
-      return;
-    }
-    const validationDto: ValidationDevisDto = {
-      idReservation: devis.idReservation,
-      accepter: false,
-      motifRefus: this.motifRefus()
-    };
-    this.reservationService.validerDevisParClient(devis.idReservation, validationDto).subscribe({
-      next: () => {
-        this.successMessage.set('Devis refusé. Vous pouvez créer un nouveau devis à tout moment.');
-        this.showRejectModal.set(false);
-        this.chargerMesDevis();
-      },
-      error: (error) => {
-        console.error('Erreur lors du refus du devis:', error);
-        this.errorMessage.set('Impossible de refuser le devis. Veuillez réessayer.');
-        this.showRejectModal.set(false);
-      }
-    });
-  }
-  telechargerFactureDevis(devis: ReservationResponseDto): void {
-    this.downloadingFacture.set(devis.idReservation);
-    this.factureService.getFacturesByReservation(devis.idReservation).subscribe({
-      next: (factures) => {
-        const factureDevis = factures.find(f => f.typeFacture === 'DEVIS');
-        if (factureDevis) {
-          this.factureService.downloadFacturePdf(
-            factureDevis.idFacture,
-            factureDevis.numeroFacture
-          );
-          this.downloadingFacture.set(null);
-        } else {
-          alert('Aucune facture disponible pour ce devis');
-          this.downloadingFacture.set(null);
-        }
-      },
-      error: (error) => {
-        console.error('Erreur téléchargement facture:', error);
-        this.downloadingFacture.set(null);
-      }
-    });
-  }
-  fermerModals(): void {
-    this.showConfirmModal.set(false);
-    this.showRejectModal.set(false);
-    this.selectedDevis.set(null);
-    this.motifRefus.set('');
-  }
-  /**
-   * Calculer les jours restants avant expiration du devis
-   */
-  joursRestants(dateCreation: string): number {
-    const creation = new Date(dateCreation);
-    const expiration = new Date(creation);
-    expiration.setDate(expiration.getDate() + 7); // Devis valable 7 jours
-    const today = new Date();
-    const diff = expiration.getTime() - today.getTime();
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
-  }
-  /**
-   * Vérifier si un devis est proche de l'expiration
-   */
-  estProcheExpiration(dateCreation: string): boolean {
-    return this.joursRestants(dateCreation) <= 2;
-  }
-  formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric'
-    });
-  }
-  formatDateTime(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'long',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-  private declencherGuideSiPremierUsage(aDesDevis: boolean): void {
-    if (!this.guideDejaTente && aDesDevis) {
-      this.guideDejaTente = true;
-      setTimeout(() => {
-        this.onboardingTour.lancerGuideDevis(false);
-        this.afficherPulseGuide.set(false);
-      }, 450);
-    }
-  }
-  relancerGuide(): void {
-    this.afficherPulseGuide.set(false);
-    this.onboardingTour.lancerGuideDevis(true);
-  }
-}
-</file>
-
 <file path="src/app/features/pages/paiement/ajouter-paiement/ajouter-paiement.component.html">
 <div class="ajouter-paiement-container">
   <div class="page-header">
@@ -42623,6 +41981,297 @@ export class MesDevisComponent implements OnInit {
     </div>
   </div>
 </div>
+</file>
+
+<file path="src/app/features/pages/paiement/liste-paiements/liste-paiements.component.ts">
+import {Component, DestroyRef, inject, OnInit} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterModule } from '@angular/router';
+import { PaiementService } from '../../../../services/paiement.service';
+import {
+  PaiementResponseDto,
+  StatutPaiement,
+  StatutPaiementLabels,
+  StatutPaiementBadgeClasses,
+  formatMontantTND,
+  formatDatePaiement
+} from '../../../../core/models/paiement.model';
+import {ActionSensibleService} from '../../../../core/services/action-sensible.service';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+type TriOption = 'date' | 'montant' | 'client' | 'reservation';
+@Component({
+  selector: 'app-liste-paiements',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterModule],
+  templateUrl: './liste-paiements.component.html',
+  styleUrls: ['./liste-paiements.component.scss']
+})
+export class ListePaiementsComponent implements OnInit {
+  paiements: PaiementResponseDto[] = [];
+  paiementsFiltres: PaiementResponseDto[] = [];
+  filtreStatut: StatutPaiement | 'TOUS' = 'TOUS';
+  filtreRecherche: string = '';
+  filtreMontantMin: number | null = null;
+  filtreMontantMax: number | null = null;
+  filtreDateDebut: string = '';
+  filtreDateFin: string = '';
+  // Tri
+  triActif: TriOption = 'date';
+  triOrdre: 'asc' | 'desc' = 'desc';
+  loading: boolean = false;
+  erreur: string | null = null;
+  page: number = 1;
+  pageSize: number = 10;
+  readonly StatutPaiement = StatutPaiement;
+  readonly statutLabels = StatutPaiementLabels;
+  readonly statutBadgeClasses = StatutPaiementBadgeClasses;
+  showModalDetails: boolean = false;
+  paiementDetails: PaiementResponseDto | null = null;
+  showModalRefus: boolean = false;
+  paiementARefuser: PaiementResponseDto | null = null;
+  motifRefus: string = '';
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  constructor(private paiementService: PaiementService,
+              private actionSensibleService: ActionSensibleService) { }
+  ngOnInit(): void {
+    this.chargerPaiements();
+    this.realtimeSync
+      .onModuleUpdate('PAIEMENT')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showModalRefus) {
+          this.chargerPaiements(true);
+        }
+        if (event.message) {
+          this.toastr.info(event.message, 'Paiement en direct');
+        }
+      });
+  }
+  chargerPaiements(silent: boolean = false): void {
+    if (!silent) {
+      this.loading = true;
+    }
+    this.erreur = null;
+    this.paiementService.getAllPaiements().subscribe({
+      next: (data) => {
+        this.paiements = data;
+        this.appliquerFiltres();
+        this.loading = false;
+      },
+      error: (error) => {
+        console.error('Erreur lors du chargement des paiements:', error);
+        this.erreur = 'Impossible de charger les paiements';
+        this.loading = false;
+      }
+    });
+  }
+  chargerPaiementsEnAttente(): void {
+    this.loading = true;
+    this.filtreStatut = StatutPaiement.EN_ATTENTE;
+    this.paiementService.getPaiementsEnAttente().subscribe({
+      next: (data) => {
+        this.paiements = data;
+        this.appliquerFiltres();
+        this.loading = false;
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.erreur = 'Impossible de charger les paiements en attente';
+        this.loading = false;
+      }
+    });
+  }
+  chargerPaiementsParPeriode(): void {
+    if (!this.filtreDateDebut || !this.filtreDateFin) {
+      alert('Veuillez sélectionner une date de début et de fin');
+      return;
+    }
+    this.loading = true;
+    const dateDebut = new Date(this.filtreDateDebut + 'T00:00:00');
+    const dateFin = new Date(this.filtreDateFin + 'T23:59:59');
+    this.paiementService.getPaiementsByPeriode(dateDebut, dateFin).subscribe({
+      next: (data) => {
+        this.paiements = data;
+        this.appliquerFiltres();
+        this.loading = false;
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.erreur = 'Impossible de charger les paiements pour cette période';
+        this.loading = false;
+      }
+    });
+  }
+  appliquerFiltres(): void {
+    this.paiementsFiltres = this.paiements;
+    if (this.filtreStatut !== 'TOUS') {
+      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.statutPaiement === this.filtreStatut);
+    }
+    if (this.filtreRecherche) {
+      const recherche = this.filtreRecherche.toLowerCase();
+      this.paiementsFiltres = this.paiementsFiltres.filter(p =>
+        p.codePaiement.toLowerCase().includes(recherche) ||
+        p.referenceReservation.toLowerCase().includes(recherche) ||
+        `${p.nomClient} ${p.prenomClient}`.toLowerCase().includes(recherche)
+      );
+    }
+    if (this.filtreMontantMin !== null && this.filtreMontantMin > 0) {
+      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.montantPaiement >= this.filtreMontantMin!);
+    }
+    if (this.filtreMontantMax !== null && this.filtreMontantMax > 0) {
+      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.montantPaiement <= this.filtreMontantMax!);
+    }
+    this.appliquerTri();
+    this.page = 1;
+  }
+  appliquerTri(): void {
+    this.paiementsFiltres.sort((a, b) => {
+      let comparison = 0;
+      switch (this.triActif) {
+        case 'date':
+          comparison = new Date(a.datePaiement).getTime() - new Date(b.datePaiement).getTime();
+          break;
+        case 'montant':
+          comparison = a.montantPaiement - b.montantPaiement;
+          break;
+        case 'client':
+          const nomA = `${a.prenomClient} ${a.nomClient}`.toLowerCase();
+          const nomB = `${b.prenomClient} ${b.nomClient}`.toLowerCase();
+          comparison = nomA.localeCompare(nomB);
+          break;
+        case 'reservation':
+          comparison = a.referenceReservation.localeCompare(b.referenceReservation);
+          break;
+      }
+      return this.triOrdre === 'asc' ? comparison : -comparison;
+    });
+  }
+  changerTri(option: TriOption): void {
+    if (this.triActif === option) {
+      this.triOrdre = this.triOrdre === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.triActif = option;
+      this.triOrdre = 'desc';
+    }
+    this.appliquerTri();
+  }
+  onFiltreStatutChange(): void {
+    this.appliquerFiltres();
+  }
+  onRechercheChange(): void {
+    this.appliquerFiltres();
+  }
+  onFiltreMontantChange(): void {
+    this.appliquerFiltres();
+  }
+  reinitialiserFiltres(): void {
+    this.filtreStatut = 'TOUS';
+    this.filtreRecherche = '';
+    this.filtreMontantMin = null;
+    this.filtreMontantMax = null;
+    this.filtreDateDebut = '';
+    this.filtreDateFin = '';
+    // Réinitialiser aussi les tris
+    this.triActif = 'date';
+    this.triOrdre = 'desc';
+    this.chargerPaiements();
+  }
+  get paiementsPagines(): PaiementResponseDto[] {
+    const debut = (this.page - 1) * this.pageSize;
+    const fin = debut + this.pageSize;
+    return this.paiementsFiltres.slice(debut, fin);
+  }
+  get nombrePages(): number {
+    return Math.ceil(this.paiementsFiltres.length / this.pageSize);
+  }
+  changerPage(page: number): void {
+    if (page >= 1 && page <= this.nombrePages) {
+      this.page = page;
+    }
+  }
+  validerPaiement(paiement: PaiementResponseDto): void {
+    if (!confirm(`Confirmer la validation du paiement ${paiement.codePaiement} de ${formatMontantTND(paiement.montantPaiement)} ?`)) {
+      return;
+    }
+    this.actionSensibleService.executer(
+      'Vérification de sécurité',
+      `Saisissez votre mot de passe pour valider le paiement ${paiement.codePaiement} (${formatMontantTND(paiement.montantPaiement)}) :`,
+      (headers) => this.paiementService.validerPaiement(paiement.idPaiement, headers)
+    ).subscribe({
+      next: () => {
+        alert('Paiement validé avec succès');
+        this.chargerPaiements();
+      },
+      error: (error) => {
+        console.error('Erreur lors de la validation:', error);
+        alert(error.error?.message || 'Erreur lors de la validation du paiement');
+      }
+    });
+  }
+  ouvrirModalRefus(paiement: PaiementResponseDto): void {
+    this.paiementARefuser = paiement;
+    this.motifRefus = '';
+    this.showModalRefus = true;
+  }
+  fermerModalRefus(): void {
+    this.showModalRefus = false;
+    this.paiementARefuser = null;
+    this.motifRefus = '';
+  }
+  confirmerRefus(): void {
+    if (!this.motifRefus.trim()) {
+      alert('Veuillez saisir un motif de refus');
+      return;
+    }
+    if (!this.paiementARefuser) return;
+    const paiement = this.paiementARefuser;
+    const motif = this.motifRefus;
+    this.actionSensibleService.executer(
+      'Vérification de sécurité',
+      `Saisissez votre mot de passe pour refuser le paiement ${paiement.codePaiement} :`,
+      (headers) => this.paiementService.refuserPaiement(paiement.idPaiement, motif,headers)).subscribe({
+      next: () => {
+        alert('Paiement refusé');
+        this.fermerModalRefus();
+        this.chargerPaiements();
+      },
+      error: (error) => {
+        console.error('Erreur lors du refus:', error);
+        alert('Erreur lors du refus du paiement');
+      }
+    });
+  }
+  ouvrirModalDetails(paiement: PaiementResponseDto): void {
+    this.paiementDetails = paiement;
+    this.showModalDetails = true;
+  }
+  fermerModalDetails(): void {
+    this.showModalDetails = false;
+    this.paiementDetails = null;
+  }
+  formatMontant(montant: number): string {
+    return formatMontantTND(montant);
+  }
+  formatDate(date: string): string {
+    return formatDatePaiement(date);
+  }
+  getStatutLabel(statut: StatutPaiement): string {
+    return this.statutLabels[statut];
+  }
+  getStatutBadgeClass(statut: StatutPaiement): string {
+    return this.statutBadgeClasses[statut];
+  }
+  calculerPourcentagePaye(paiement: PaiementResponseDto): number {
+    const total = paiement.montantTotalReservation;
+    const paye = total - paiement.montantRestantApres;
+    return (paye / total) * 100;
+  }
+}
 </file>
 
 <file path="src/app/features/pages/profile/profile.component.html">
@@ -42880,6 +42529,268 @@ export class MesDevisComponent implements OnInit {
     </div>
   </div>
 </div>
+</file>
+
+<file path="src/app/features/admin/pages/devis-validation/devis-validation.component.ts">
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { ReservationService } from '../../../../services/reservation.service';
+import {
+  ReservationResponseDto,
+  DevisModificationDto,
+  LigneModificationDto,
+  StatutReservationLabels
+} from '../../../../core/models/reservation.model';
+import { FactureService } from '../../../../services/facture.service';
+import { TypeFacture } from '../../../../core/models/facture.model';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+@Component({
+  selector: 'app-devis-validation',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './devis-validation.component.html',
+  styleUrls: ['./devis-validation.component.scss']
+})
+export class DevisValidationComponent implements OnInit {
+  private reservationService = inject(ReservationService);
+  private router = inject(Router);
+  private factureService = inject(FactureService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  devis = signal<ReservationResponseDto[]>([]);
+  isLoading = signal<boolean>(true);
+  errorMessage = signal<string>('');
+  successMessage = signal<string>('');
+  // Modal de modification
+  showModifModal = signal<boolean>(false);
+  devisEnCours = signal<ReservationResponseDto | null>(null);
+  // Formulaire de modification
+  lignesModifiees: Map<number, LigneModificationDto> = new Map();
+  remisePourcentage = signal<number | null>(null);
+  remiseMontant = signal<number | null>(null);
+  commentaireAdmin = signal<string>('');
+  // Boutons rapides de remise
+  remisesRapides = [5, 10, 15, 20];
+  readonly statutLabels = StatutReservationLabels;
+  generatingFacture = signal<number | null>(null);
+  ngOnInit(): void {
+    this.chargerDevisEnAttente();
+    this.realtimeSync
+      .onModuleUpdate(['DEVIS', 'RESERVATION'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showModifModal()) {
+          this.chargerDevisEnAttente(true);
+        }
+        if (event.message) {
+          this.toastr.info(event.message, 'Mise à jour en direct');
+        }
+      });
+  }
+  chargerDevisEnAttente(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
+    this.errorMessage.set('');
+    this.reservationService.getAllDevisEnAttente().subscribe({
+      next: (data) => {
+        this.devis.set(data);
+        this.isLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Erreur lors du chargement des devis:', error);
+        this.errorMessage.set('Impossible de charger les devis en attente.');
+        this.isLoading.set(false);
+      }
+    });
+  }
+  /**
+   * Ouvrir le modal de modification d'un devis
+   */
+  ouvrirModalModification(devis: ReservationResponseDto): void {
+    this.devisEnCours.set(devis);
+    this.lignesModifiees.clear();
+    this.remisePourcentage.set(devis.remisePourcentage || null);
+    this.remiseMontant.set(devis.remiseMontant || null);
+    this.commentaireAdmin.set(devis.commentaireAdmin || '');
+    this.showModifModal.set(true);
+  }
+  /**
+   * Appliquer une remise rapide
+   */
+  appliquerRemiseRapide(pourcentage: number): void {
+    this.remisePourcentage.set(pourcentage);
+    this.remiseMontant.set(null); // Reset le montant fixe
+  }
+  /**
+   * Modifier une ligne (prix ou quantité)
+   */
+  modifierLigne(idLigne: number, champ: 'prix' | 'quantite', valeur: number): void {
+    let ligne = this.lignesModifiees.get(idLigne);
+    if (!ligne) {
+      ligne = { idLigneReservation: idLigne };
+      this.lignesModifiees.set(idLigne, ligne);
+    }
+    if (champ === 'prix') {
+      ligne.nouveauPrixUnitaire = valeur;
+    } else {
+      ligne.nouvelleQuantite = valeur;
+    }
+  }
+  calculerMontantAvantRemise(): number {
+    const devis = this.devisEnCours();
+    if (!devis) return 0;
+    let total = 0;
+    devis.lignesReservation.forEach(ligne => {
+      const modif = this.lignesModifiees.get(ligne.idLigneReservation);
+      const prix = modif?.nouveauPrixUnitaire ?? ligne.prixUnitaire;
+      const quantite = modif?.nouvelleQuantite ?? ligne.quantite;
+      const jours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
+      total += prix * quantite * jours;
+    });
+    return total;
+  }
+  calculerMontantTotal(): number {
+    const devis = this.devisEnCours();
+    if (!devis) return 0;
+    let total ;
+   total = this.calculerMontantAvantRemise() ;
+    if (this.remisePourcentage()) {
+      total = total * (1 - this.remisePourcentage()! / 100);
+    } else if (this.remiseMontant()) {
+      total = total - this.remiseMontant()!;
+    }
+    return Math.max(0, total);
+  }
+  calculerSousTotalLigne(ligne: any): number {
+    const modif = this.lignesModifiees.get(ligne.idLigneReservation);
+    const prix = modif?.nouveauPrixUnitaire ?? ligne.prixUnitaire;
+    const quantite = modif?.nouvelleQuantite ?? ligne.quantite;
+    const jours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
+    return prix * quantite * jours;
+  }
+  getPrixAffiche(ligne: any): number {
+    const modif = this.lignesModifiees.get(ligne.idLigneReservation);
+    return modif?.nouveauPrixUnitaire ?? ligne.prixUnitaire;
+  }
+  getQuantiteAffichee(ligne: any): number {
+    const modif = this.lignesModifiees.get(ligne.idLigneReservation);
+    return modif?.nouvelleQuantite ?? ligne.quantite;
+  }
+  validerDevis(): void {
+    const devis = this.devisEnCours();
+    if (!devis) return;
+    const modificationDto: DevisModificationDto = {
+      idReservation: devis.idReservation,
+      lignesModifiees: Array.from(this.lignesModifiees.values()).filter(
+        ligne => ligne.nouveauPrixUnitaire !== undefined || ligne.nouvelleQuantite !== undefined
+      ),
+      remisePourcentage: this.remisePourcentage() || undefined,
+      remiseMontant: this.remiseMontant() || undefined,
+      commentaireAdmin: this.commentaireAdmin() || undefined
+    };
+    this.reservationService.modifierDevisParAdmin(devis.idReservation, modificationDto).subscribe({
+      next: () => {
+        this.successMessage.set(` Devis ${devis.referenceReservation} validé avec succès ! Le client sera notifié.`);
+        this.showModifModal.set(false);
+        this.chargerDevisEnAttente();
+      },
+      error: (error) => {
+        console.error('Erreur lors de la validation:', error);
+        this.errorMessage.set('Impossible de valider le devis. Veuillez réessayer.');
+        this.showModifModal.set(false);
+      }
+    });
+  }
+  annulerDevis(devis: ReservationResponseDto): void {
+    if (!confirm(`Êtes-vous sûr de vouloir annuler le devis ${devis.referenceReservation} ?`)) {
+      return;
+    }
+    const motif = prompt('Motif de l\'annulation (optionnel):');
+    this.reservationService.annulerDevisParAdmin(devis.idReservation, motif || undefined).subscribe({
+      next: () => {
+        this.successMessage.set(`Devis ${devis.referenceReservation} annulé.`);
+        this.chargerDevisEnAttente();
+      },
+      error: (error) => {
+        console.error('Erreur lors de l\'annulation:', error);
+        this.errorMessage.set('Impossible d\'annuler le devis.');
+      }
+    });
+  }
+  voirDetails(idReservation: number): void {
+    this.router.navigate(['/admin/reservation-details', idReservation]);
+  }
+  genererFactureDevis(reservation: ReservationResponseDto): void {
+    const confirmation = confirm(
+      `Générer une facture DEVIS pour ${reservation.referenceReservation} ?\n` +
+      `Montant: ${reservation.montantTotal.toFixed(2)} DT`
+    );
+    if (!confirmation) return;
+    this.generatingFacture.set(reservation.idReservation);
+    this.factureService.genererFactureAutomatique(
+      reservation.idReservation,
+      TypeFacture.DEVIS
+    ).subscribe({
+      next: (facture) => {
+        this.successMessage.set(`Facture ${facture.numeroFacture} générée !`);
+        this.generatingFacture.set(null);
+        setTimeout(() => {
+          this.factureService.downloadFacturePdf(
+            facture.idFacture,
+            facture.numeroFacture
+          );
+        }, 500);
+      },
+      error: (error) => {
+        this.errorMessage.set('Impossible de générer la facture');
+        this.generatingFacture.set(null);
+      }
+    });
+  }
+  fermerModal(): void {
+    this.showModifModal.set(false);
+    this.devisEnCours.set(null);
+    this.lignesModifiees.clear();
+  }
+  calculerJours(dateDebut: string, dateFin: string): number {
+    return this.reservationService.calculateDaysBetween(dateDebut, dateFin);
+  }
+  formatDate(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
+  }
+  formatDateTime(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  joursRestants(dateCreation: string): number {
+    const creation = new Date(dateCreation);
+    const expiration = new Date(creation);
+    expiration.setDate(expiration.getDate() + 7);
+    const today = new Date();
+    const diff = expiration.getTime() - today.getTime();
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  }
+  estUrgent(dateCreation: string): boolean {
+    return this.joursRestants(dateCreation) <= 2;
+  }
+}
 </file>
 
 <file path="src/app/features/admin/pages/livraison-detail/livraison-detail.component.ts">
@@ -44213,303 +44124,6 @@ export class ProduitFormComponent implements OnInit {
 </div>
 </file>
 
-<file path="src/app/features/admin/pages/reservations-admin/reservations-admin.component.ts">
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ReservationService } from '../../../../services/reservation.service';
-import {
-  ReservationResponseDto,
-  ReservationSearchDto, StatutLivraisonLabels,
-  StatutReservation,
-  StatutReservationLabels
-} from '../../../../core/models/reservation.model';
-import { FactureService } from '../../../../services/facture.service';
-import { TypeFacture } from '../../../../core/models/facture.model';
-import {StatutLivraisonColors} from '../../../../core/models/livraison.model';
-@Component({
-  selector: 'app-reservations-admin',
-  standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './reservations-admin.component.html',
-  styleUrls: ['./reservations-admin.component.scss']
-})
-export class ReservationsAdminComponent implements OnInit {
-  private reservationService = inject(ReservationService);
-  private router = inject(Router);
-  private factureService = inject(FactureService);
-  reservations = signal<ReservationResponseDto[]>([]);
-  reservationsFiltrees = signal<ReservationResponseDto[]>([]);
-  isLoading = signal<boolean>(true);
-  errorMessage = signal<string>('');
-  successMessage=signal<string>('');
-  // Filtres
-  filtreStatut = signal<StatutReservation | 'TOUS'>('TOUS');
-  rechercheReference = signal<string>('');
-  rechercheNom = signal<string>('');
-  rechercheEmail = signal<string>('');
-  filtreDateDebut = signal<string>('');
-  filtreDateFin = signal<string>('');
-  filtreMontantMin = signal<number | null>(null);
-  filtreMontantMax = signal<number | null>(null);
-  // Labels
-  readonly statutLabels = StatutReservationLabels;
-  readonly statuts: (StatutReservation | 'TOUS')[] = [
-    'TOUS',
-    'EN_ATTENTE',
-    'CONFIRME',
-    'TERMINE',
-    'ANNULE'
-  ];
-  triColonne = signal<string>('dateCreation');
-  triOrdre = signal<'asc' | 'desc'>('desc');
-  generatingFacture = signal<{ id: number, type: TypeFacture } | null>(null);
-  ngOnInit(): void {
-    this.chargerReservations();
-  }
-  chargerReservations(): void {
-    this.isLoading.set(true);
-    this.errorMessage.set('');
-    this.reservationService.getAllReservations().subscribe({
-      next: (data) => {
-        this.reservations.set(data);
-        this.appliquerFiltres();
-        this.isLoading.set(false);
-      },
-      error: (error) => {
-        console.error('Erreur lors du chargement:', error);
-        this.errorMessage.set('Impossible de charger les réservations.');
-        this.isLoading.set(false);
-      }
-    });
-  }
-  /**
-   * Appliquer les filtres
-   */
-  appliquerFiltres(): void {
-    let result = [...this.reservations()];
-    // Filtre par statut
-    if (this.filtreStatut() !== 'TOUS') {
-      result = result.filter(r => r.statutReservation === this.filtreStatut());
-    }
-    if (this.rechercheReference()) {
-      const search = this.rechercheReference().toLowerCase();
-      result = result.filter(r =>
-        r.referenceReservation.toLowerCase().includes(search)
-      );
-    }
-    if (this.rechercheNom()) {
-      const search = this.rechercheNom().toLowerCase();
-      result = result.filter(r =>
-        r.nomClient.toLowerCase().includes(search) ||
-        r.prenomClient.toLowerCase().includes(search)
-      );
-    }
-    if (this.rechercheEmail()) {
-      const search = this.rechercheEmail().toLowerCase();
-      result = result.filter(r =>
-        r.emailClient.toLowerCase().includes(search)
-      );
-    }
-    if (this.filtreDateDebut()) {
-      result = result.filter(r =>
-        new Date(r.dateDebut) >= new Date(this.filtreDateDebut())
-      );
-    }
-    if (this.filtreDateFin()) {
-      result = result.filter(r =>
-        new Date(r.dateFin) <= new Date(this.filtreDateFin())
-      );
-    }
-    if (this.filtreMontantMin() !== null) {
-      result = result.filter(r => r.montantTotal >= this.filtreMontantMin()!);
-    }
-    if (this.filtreMontantMax() !== null) {
-      result = result.filter(r => r.montantTotal <= this.filtreMontantMax()!);
-    }
-    result = this.trierReservations(result);
-    this.reservationsFiltrees.set(result);
-  }
-  trierReservations(reservations: ReservationResponseDto[]): ReservationResponseDto[] {
-    const colonne = this.triColonne();
-    const ordre = this.triOrdre();
-    return reservations.sort((a, b) => {
-      let valA: any, valB: any;
-      switch (colonne) {
-        case 'dateCreation':
-          valA = new Date(a.dateCreation);
-          valB = new Date(b.dateCreation);
-          break;
-        case 'dateDebut':
-          valA = new Date(a.dateDebut);
-          valB = new Date(b.dateDebut);
-          break;
-        case 'client':
-          valA = `${a.prenomClient} ${a.nomClient}`;
-          valB = `${b.prenomClient} ${b.nomClient}`;
-          break;
-        case 'montant':
-          valA = a.montantTotal;
-          valB = b.montantTotal;
-          break;
-        case 'reference':
-          valA = a.referenceReservation;
-          valB = b.referenceReservation;
-          break;
-        default:
-          return 0;
-      }
-      if (valA < valB) return ordre === 'asc' ? -1 : 1;
-      if (valA > valB) return ordre === 'asc' ? 1 : -1;
-      return 0;
-    });
-  }
-  changerTri(colonne: string): void {
-    if (this.triColonne() === colonne) {
-      this.triOrdre.set(this.triOrdre() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.triColonne.set(colonne);
-      this.triOrdre.set('desc');
-    }
-    this.appliquerFiltres();
-  }
-  reinitialiserFiltres(): void {
-    this.filtreStatut.set('TOUS');
-    this.rechercheReference.set('');
-    this.rechercheNom.set('');
-    this.rechercheEmail.set('');
-    this.filtreDateDebut.set('');
-    this.filtreDateFin.set('');
-    this.filtreMontantMin.set(null);
-    this.filtreMontantMax.set(null);
-    this.appliquerFiltres();
-  }
-  /**
-   * Statistiques
-   */
-  get stats() {
-    const all = this.reservations();
-    return {
-      total: all.length,
-      enAttente: all.filter(r => r.statutReservation === 'EN_ATTENTE').length,
-      confirmees: all.filter(r => r.statutReservation === 'CONFIRME').length,
-      terminees: all.filter(r => r.statutReservation === 'TERMINE').length,
-      annulees: all.filter(r => r.statutReservation === 'ANNULE').length,
-      chiffreAffaires: all
-        .filter(r => r.statutReservation !== 'ANNULE')
-        .reduce((sum, r) => sum + r.montantTotal, 0)
-    };
-  }
-  voirDetails(idReservation: number): void {
-    this.router.navigate(['/admin/reservation-details', idReservation]);
-  }
-  ajouterPaiement(idReservation: number): void {
-    this.router.navigate(['/reservations', idReservation, 'ajouter-paiement']);
-  }
-  exporterCSV(): void {
-    const data = this.reservationsFiltrees();
-    let csv = 'Référence,Client,Email,Date début,Date fin,Statut,Montant\n';
-    data.forEach(r => {
-      csv += `${r.referenceReservation},${r.prenomClient} ${r.nomClient},${r.emailClient},${r.dateDebut},${r.dateFin},${r.statutReservation},${r.montantTotal}\n`;
-    });
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `reservations-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    window.URL.revokeObjectURL(url);
-  }
-  genererFacture(reservation: ReservationResponseDto, typeFacture: TypeFacture): void {
-    const typeLabels = {
-      'DEVIS': 'Devis',
-      'PRO_FORMA': 'Pro-forma',
-      'FINALE': 'Facture Finale'
-    };
-    const confirmation = confirm(
-      `Générer une facture ${typeLabels[typeFacture]} pour ${reservation.referenceReservation} ?\n` +
-      `Montant: ${reservation.montantTotal.toFixed(2)} DT`
-    );
-    if (!confirmation) return;
-    this.generatingFacture.set({
-      id: reservation.idReservation,
-      type: typeFacture
-    });
-    this.factureService.genererFactureAutomatique(
-      reservation.idReservation,
-      typeFacture
-    ).subscribe({
-      next: (facture) => {
-        this.successMessage.set(
-          `Facture ${typeLabels[typeFacture]} ${facture.numeroFacture} générée !`
-        );
-        this.generatingFacture.set(null);
-        setTimeout(() => {
-          this.factureService.downloadFacturePdf(
-            facture.idFacture,
-            facture.numeroFacture
-          );
-        }, 500);
-      },
-      error: (error) => {
-        this.errorMessage.set(error?.error?.message || 'Impossible de générer la facture');
-        this.generatingFacture.set(null);
-        setTimeout(() => this.errorMessage.set(''), 3000);
-      }
-    });
-  }
-  /**
-   * Vérifier quel type de facture peut être généré
-   */
-  peutGenererFacture(reservation: ReservationResponseDto, type: TypeFacture): boolean {
-    switch (type) {
-      case TypeFacture.DEVIS:
-        return reservation.statutReservation === 'EN_ATTENTE';
-      case TypeFacture.PRO_FORMA:
-        return reservation.statutReservation === 'CONFIRME';
-      case TypeFacture.FINALE:
-        return reservation.statutReservation === 'TERMINE' &&
-          reservation.paiementComplet;
-      default:
-        return false;
-    }
-  }
-  isGenerating(idReservation: number, type: TypeFacture): boolean {
-    const gen = this.generatingFacture();
-    return gen !== null && gen.id === idReservation && gen.type === type;
-  }
-  formatDate(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric'
-    });
-  }
-  formatDateTime(dateString: string): string {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('fr-FR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  }
-  getStatutBadgeClass(statut: string): string {
-    return this.reservationService.getStatutBadgeClass(statut as any);
-  }
-  getStatutLabel(statut: StatutReservation | 'TOUS'): string {
-    if (statut === 'TOUS') return 'Tous';
-    return this.statutLabels[statut];
-  }
-  protected readonly TypeFacture = TypeFacture;
-  protected readonly StatutLivraisonLabels = StatutLivraisonLabels;
-  protected readonly StatutLivraisonColors = StatutLivraisonColors;
-}
-</file>
-
 <file path="src/app/features/admin/pages/users-management/users-management.component.html">
 <div class="users-management-container">
   <header class="page-header">
@@ -45361,6 +44975,240 @@ export class MesCommandesComponent implements OnInit {
   relancerGuide(): void {
     this.afficherPulseGuide.set(false);
     this.onboardingTour.lancerGuideCommandes(true);
+  }
+}
+</file>
+
+<file path="src/app/features/client/mes-devis/mes-devis.component.ts">
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import {Router, RouterLink} from '@angular/router';
+import { ReservationService } from '../../../services/reservation.service';
+import { ReservationResponseDto, ValidationDevisDto } from '../../../core/models/reservation.model';
+import {FormsModule} from '@angular/forms';
+import { FactureService } from '../../../services/facture.service';
+import {NotificationPersistantService} from '../../../services/notification-persistant.service';
+import {OnboardingTourService} from '../../../services/onboarding-tour.service';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+@Component({
+  selector: 'app-mes-devis',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  templateUrl: './mes-devis.component.html',
+  styleUrls: ['./mes-devis.component.scss']
+})
+export class MesDevisComponent implements OnInit {
+  private reservationService = inject(ReservationService);
+  private router = inject(Router);
+  private factureService = inject(FactureService);
+  private notificationPersist = inject(NotificationPersistantService)
+  private onboardingTour = inject(OnboardingTourService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  devis = signal<ReservationResponseDto[]>([]);
+  isLoading = signal<boolean>(true);
+  errorMessage = signal<string>('');
+  successMessage = signal<string>('');
+  // Modals
+  showConfirmModal = signal<boolean>(false);
+  showRejectModal = signal<boolean>(false);
+  selectedDevis = signal<ReservationResponseDto | null>(null);
+  motifRefus = signal<string>('');
+  downloadingFacture = signal<number | null>(null);
+  afficherPulseGuide = signal<boolean>(false);
+  private guideDejaTente = false;
+  ngOnInit(): void {
+    this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideDevis());
+    this.chargerMesDevis();
+    this.realtimeSync
+      .onModuleUpdate(['DEVIS', 'RESERVATION'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.showConfirmModal() && !this.showRejectModal()) {
+          this.chargerMesDevis(true);
+        }
+        if (event.action === 'DEVIS_MODIFIE' && event.message) {
+          this.toastr.info(event.message, 'Devis mis à jour');
+        }
+      });
+  }
+  chargerMesDevis(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
+    this.errorMessage.set('');
+    this.reservationService.getMesDevisEnAttente().subscribe({
+      next: (data) => {
+        this.devis.set(data);
+        this.isLoading.set(false);
+        this.declencherGuideSiPremierUsage(data.length > 0);
+      },
+      error: (error) => {
+        console.error('Erreur lors du chargement des devis:', error);
+        this.errorMessage.set('Impossible de charger vos devis. Veuillez réessayer.');
+        this.isLoading.set(false);
+      }
+    });
+  }
+  getPrixIntermediaire(
+    montantTotal: number,
+    remisePourcentage?: number,
+    remiseMontant?: number
+  ): number {
+    if (remisePourcentage != null && remisePourcentage > 0) {
+      return montantTotal / (1 - remisePourcentage / 100);
+    }
+    if (remiseMontant != null  && remiseMontant > 0) {
+      return montantTotal + remiseMontant;
+    }
+    return montantTotal; // aucune remise
+  }
+  /**
+   * Voir les détails d'un devis
+   */
+  voirDetails(idReservation: number): void {
+    this.router.navigate(['/client/reservation-details', idReservation]);
+  }
+  ouvrirModalAccepter(devis: ReservationResponseDto): void {
+    this.selectedDevis.set(devis);
+    this.showConfirmModal.set(true);
+  }
+  ouvrirModalRefuser(devis: ReservationResponseDto): void {
+    this.selectedDevis.set(devis);
+    this.motifRefus.set('');
+    this.showRejectModal.set(true);
+  }
+  /**
+   * Accepter le devis
+   */
+  accepterDevis(): void {
+    const devis = this.selectedDevis();
+    if (!devis) return;
+    const validationDto: ValidationDevisDto = {
+      idReservation: devis.idReservation,
+      accepter: true
+    };
+    this.reservationService.validerDevisParClient(devis.idReservation, validationDto).subscribe({
+      next: () => {
+        this.successMessage.set('Devis accepté avec succès ! Votre réservation est maintenant confirmée.');
+        this.showConfirmModal.set(false);
+        this.chargerMesDevis(); // Recharger la liste
+        this.notificationPersist.refreshCount();
+        // Rediriger vers mes commandes après 2 secondes
+        setTimeout(() => {
+          this.router.navigate(['/client/mes-commandes']);
+        }, 2000);
+      },
+      error: (error) => {
+        console.error('Erreur lors de l\'acceptation du devis:', error);
+        this.errorMessage.set('Impossible d\'accepter le devis. Veuillez réessayer');
+        this.showConfirmModal.set(false);
+      }
+    });
+  }
+  refuserDevis(): void {
+    const devis = this.selectedDevis();
+    if (!devis) return;
+    if (!this.motifRefus().trim()) {
+      this.errorMessage.set('Veuillez indiquer un motif de refus.');
+      return;
+    }
+    const validationDto: ValidationDevisDto = {
+      idReservation: devis.idReservation,
+      accepter: false,
+      motifRefus: this.motifRefus()
+    };
+    this.reservationService.validerDevisParClient(devis.idReservation, validationDto).subscribe({
+      next: () => {
+        this.successMessage.set('Devis refusé. Vous pouvez créer un nouveau devis à tout moment.');
+        this.showRejectModal.set(false);
+        this.chargerMesDevis();
+      },
+      error: (error) => {
+        console.error('Erreur lors du refus du devis:', error);
+        this.errorMessage.set('Impossible de refuser le devis. Veuillez réessayer.');
+        this.showRejectModal.set(false);
+      }
+    });
+  }
+  telechargerFactureDevis(devis: ReservationResponseDto): void {
+    this.downloadingFacture.set(devis.idReservation);
+    this.factureService.getFacturesByReservation(devis.idReservation).subscribe({
+      next: (factures) => {
+        const factureDevis = factures.find(f => f.typeFacture === 'DEVIS');
+        if (factureDevis) {
+          this.factureService.downloadFacturePdf(
+            factureDevis.idFacture,
+            factureDevis.numeroFacture
+          );
+          this.downloadingFacture.set(null);
+        } else {
+          alert('Aucune facture disponible pour ce devis');
+          this.downloadingFacture.set(null);
+        }
+      },
+      error: (error) => {
+        console.error('Erreur téléchargement facture:', error);
+        this.downloadingFacture.set(null);
+      }
+    });
+  }
+  fermerModals(): void {
+    this.showConfirmModal.set(false);
+    this.showRejectModal.set(false);
+    this.selectedDevis.set(null);
+    this.motifRefus.set('');
+  }
+  /**
+   * Calculer les jours restants avant expiration du devis
+   */
+  joursRestants(dateCreation: string): number {
+    const creation = new Date(dateCreation);
+    const expiration = new Date(creation);
+    expiration.setDate(expiration.getDate() + 7); // Devis valable 7 jours
+    const today = new Date();
+    const diff = expiration.getTime() - today.getTime();
+    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+  }
+  /**
+   * Vérifier si un devis est proche de l'expiration
+   */
+  estProcheExpiration(dateCreation: string): boolean {
+    return this.joursRestants(dateCreation) <= 2;
+  }
+  formatDate(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    });
+  }
+  formatDateTime(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  private declencherGuideSiPremierUsage(aDesDevis: boolean): void {
+    if (!this.guideDejaTente && aDesDevis) {
+      this.guideDejaTente = true;
+      setTimeout(() => {
+        this.onboardingTour.lancerGuideDevis(false);
+        this.afficherPulseGuide.set(false);
+      }, 450);
+    }
+  }
+  relancerGuide(): void {
+    this.afficherPulseGuide.set(false);
+    this.onboardingTour.lancerGuideDevis(true);
   }
 }
 </file>
@@ -48093,6 +47941,347 @@ $transition-normal: 0.3s ease;
       }
     }
   }
+}
+</file>
+
+<file path="src/app/features/admin/pages/reservations-admin/reservations-admin.component.ts">
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { ReservationService } from '../../../../services/reservation.service';
+import {
+  ReservationResponseDto,
+  ReservationSearchDto, StatutLivraisonLabels,
+  StatutReservation,
+  StatutReservationLabels
+} from '../../../../core/models/reservation.model';
+import { FactureService } from '../../../../services/facture.service';
+import { TypeFacture } from '../../../../core/models/facture.model';
+import {StatutLivraisonColors} from '../../../../core/models/livraison.model';
+import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
+import {ToastrService} from 'ngx-toastr';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationConfig, ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
+@Component({
+  selector: 'app-reservations-admin',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './reservations-admin.component.html',
+  styleUrls: ['./reservations-admin.component.scss']
+})
+export class ReservationsAdminComponent implements OnInit {
+  private reservationService = inject(ReservationService);
+  private router = inject(Router);
+  private factureService = inject(FactureService);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  reservations = signal<ReservationResponseDto[]>([]);
+  reservationsFiltrees = signal<ReservationResponseDto[]>([]);
+  isLoading = signal<boolean>(true);
+  errorMessage = signal<string>('');
+  successMessage=signal<string>('');
+  // Filtres
+  filtreStatut = signal<StatutReservation | 'TOUS'>('TOUS');
+  rechercheReference = signal<string>('');
+  rechercheNom = signal<string>('');
+  rechercheEmail = signal<string>('');
+  filtreDateDebut = signal<string>('');
+  filtreDateFin = signal<string>('');
+  filtreMontantMin = signal<number | null>(null);
+  filtreMontantMax = signal<number | null>(null);
+  // Labels
+  readonly statutLabels = StatutReservationLabels;
+  readonly statuts: (StatutReservation | 'TOUS')[] = [
+    'TOUS',
+    'EN_ATTENTE',
+    'CONFIRME',
+    'TERMINE',
+    'ANNULE'
+  ];
+  triColonne = signal<string>('dateCreation');
+  triOrdre = signal<'asc' | 'desc'>('desc');
+  generatingFacture = signal<{ id: number, type: TypeFacture } | null>(null);
+  ngOnInit(): void {
+    this.chargerReservations();
+    this.realtimeSync
+      .onModuleUpdate(['RESERVATION', 'DEVIS', 'PAIEMENT', 'LIVRAISON'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        this.chargerReservations(true);
+        if (event.message) {
+          this.toastr.info(event.message, 'Mise à jour en direct');
+        }
+      });
+  }
+  chargerReservations(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
+    this.errorMessage.set('');
+    this.reservationService.getAllReservations().subscribe({
+      next: (data) => {
+        this.reservations.set(data);
+        this.appliquerFiltres();
+        this.isLoading.set(false);
+      },
+      error: (error) => {
+        console.error('Erreur lors du chargement:', error);
+        this.errorMessage.set('Impossible de charger les réservations.');
+        this.isLoading.set(false);
+      }
+    });
+  }
+  /**
+   * Appliquer les filtres
+   */
+  appliquerFiltres(): void {
+    let result = [...this.reservations()];
+    // Filtre par statut
+    if (this.filtreStatut() !== 'TOUS') {
+      result = result.filter(r => r.statutReservation === this.filtreStatut());
+    }
+    if (this.rechercheReference()) {
+      const search = this.rechercheReference().toLowerCase();
+      result = result.filter(r =>
+        r.referenceReservation.toLowerCase().includes(search)
+      );
+    }
+    if (this.rechercheNom()) {
+      const search = this.rechercheNom().toLowerCase();
+      result = result.filter(r =>
+        r.nomClient.toLowerCase().includes(search) ||
+        r.prenomClient.toLowerCase().includes(search)
+      );
+    }
+    if (this.rechercheEmail()) {
+      const search = this.rechercheEmail().toLowerCase();
+      result = result.filter(r =>
+        r.emailClient.toLowerCase().includes(search)
+      );
+    }
+    if (this.filtreDateDebut()) {
+      result = result.filter(r =>
+        new Date(r.dateDebut) >= new Date(this.filtreDateDebut())
+      );
+    }
+    if (this.filtreDateFin()) {
+      result = result.filter(r =>
+        new Date(r.dateFin) <= new Date(this.filtreDateFin())
+      );
+    }
+    if (this.filtreMontantMin() !== null) {
+      result = result.filter(r => r.montantTotal >= this.filtreMontantMin()!);
+    }
+    if (this.filtreMontantMax() !== null) {
+      result = result.filter(r => r.montantTotal <= this.filtreMontantMax()!);
+    }
+    result = this.trierReservations(result);
+    this.reservationsFiltrees.set(result);
+  }
+  trierReservations(reservations: ReservationResponseDto[]): ReservationResponseDto[] {
+    const colonne = this.triColonne();
+    const ordre = this.triOrdre();
+    return reservations.sort((a, b) => {
+      let valA: any, valB: any;
+      switch (colonne) {
+        case 'dateCreation':
+          valA = new Date(a.dateCreation);
+          valB = new Date(b.dateCreation);
+          break;
+        case 'dateDebut':
+          valA = new Date(a.dateDebut);
+          valB = new Date(b.dateDebut);
+          break;
+        case 'client':
+          valA = `${a.prenomClient} ${a.nomClient}`;
+          valB = `${b.prenomClient} ${b.nomClient}`;
+          break;
+        case 'montant':
+          valA = a.montantTotal;
+          valB = b.montantTotal;
+          break;
+        case 'reference':
+          valA = a.referenceReservation;
+          valB = b.referenceReservation;
+          break;
+        default:
+          return 0;
+      }
+      if (valA < valB) return ordre === 'asc' ? -1 : 1;
+      if (valA > valB) return ordre === 'asc' ? 1 : -1;
+      return 0;
+    });
+  }
+  changerTri(colonne: string): void {
+    if (this.triColonne() === colonne) {
+      this.triOrdre.set(this.triOrdre() === 'asc' ? 'desc' : 'asc');
+    } else {
+      this.triColonne.set(colonne);
+      this.triOrdre.set('desc');
+    }
+    this.appliquerFiltres();
+  }
+  reinitialiserFiltres(): void {
+    this.filtreStatut.set('TOUS');
+    this.rechercheReference.set('');
+    this.rechercheNom.set('');
+    this.rechercheEmail.set('');
+    this.filtreDateDebut.set('');
+    this.filtreDateFin.set('');
+    this.filtreMontantMin.set(null);
+    this.filtreMontantMax.set(null);
+    this.appliquerFiltres();
+  }
+  /**
+   * Statistiques
+   */
+  get stats() {
+    const all = this.reservations();
+    return {
+      total: all.length,
+      enAttente: all.filter(r => r.statutReservation === 'EN_ATTENTE').length,
+      confirmees: all.filter(r => r.statutReservation === 'CONFIRME').length,
+      terminees: all.filter(r => r.statutReservation === 'TERMINE').length,
+      annulees: all.filter(r => r.statutReservation === 'ANNULE').length,
+      chiffreAffaires: all
+        .filter(r => r.statutReservation !== 'ANNULE')
+        .reduce((sum, r) => sum + r.montantTotal, 0)
+    };
+  }
+  voirDetails(idReservation: number): void {
+    this.router.navigate(['/admin/reservation-details', idReservation]);
+  }
+  ajouterPaiement(idReservation: number): void {
+    this.router.navigate(['/reservations', idReservation, 'ajouter-paiement']);
+  }
+  exporterCSV(): void {
+    const data = this.reservationsFiltrees();
+    let csv = 'Référence,Client,Email,Date début,Date fin,Statut,Montant\n';
+    data.forEach(r => {
+      csv += `${r.referenceReservation},${r.prenomClient} ${r.nomClient},${r.emailClient},${r.dateDebut},${r.dateFin},${r.statutReservation},${r.montantTotal}\n`;
+    });
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reservations-${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    window.URL.revokeObjectURL(url);
+  }
+  async genererFacture(reservation: ReservationResponseDto, typeFacture: TypeFacture): Promise<void> {
+    const client = `${reservation.prenomClient} ${reservation.nomClient}`;
+    const montantTotal = reservation.montantTotal.toFixed(2);
+    const montantRestant = (reservation.montantRestant ?? 0).toFixed(2);
+    const configs: Record<TypeFacture, { label: string; confirm: ConfirmationConfig }> = {
+      [TypeFacture.DEVIS]: {
+        label: 'Devis',
+        confirm: {
+          title: 'Générer la facture Devis',
+          message: `Voulez-vous générer une facture Devis pour ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT`,
+          confirmText: 'Oui, générer',
+          cancelText: 'Annuler',
+          type: 'info'
+        }
+      },
+      [TypeFacture.PRO_FORMA]: {
+        label: 'Pro-forma',
+        confirm: {
+          title: 'Générer la facture Pro-forma',
+          message: `Confirmez-vous la génération de la facture Pro-forma pour la réservation ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT`,
+          confirmText: 'Oui, générer',
+          cancelText: 'Annuler',
+          type: 'info'
+        }
+      },
+      [TypeFacture.FINALE]: {
+        label: 'Facture Finale',
+        confirm: {
+          title: 'Générer la facture Finale',
+          message: `Voulez-vous générer la facture Finale définitive pour la réservation ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT — Reste à payer : ${montantRestant} DT`,
+          confirmText: 'Oui, générer',
+          cancelText: 'Annuler',
+          type: 'warning'
+        }
+      }
+    };
+    const config = configs[typeFacture];
+    const confirmed = await this.confirmationService.confirm(config.confirm);
+    if (!confirmed) return;
+    this.generatingFacture.set({
+      id: reservation.idReservation,
+      type: typeFacture
+    });
+    this.factureService.genererFactureAutomatique(
+      reservation.idReservation,
+      typeFacture
+    ).subscribe({
+      next: (facture) => {
+        this.generatingFacture.set(null);
+        this.notificationService.success(
+          `${config.label} n° ${facture.numeroFacture} générée avec succès pour ${reservation.referenceReservation}.`,
+          4000
+        );
+        this.factureService.downloadFacturePdf(facture.idFacture, facture.numeroFacture);
+      },
+      error: (error) => {
+        this.generatingFacture.set(null);
+        this.notificationService.error(
+          error.error?.message || `Erreur lors de la génération de la ${config.label.toLowerCase()}.`,
+          4000
+        );
+      }
+    });
+  }
+  peutGenererFacture(reservation: ReservationResponseDto, type: TypeFacture): boolean {
+    switch (type) {
+      case TypeFacture.DEVIS:
+        return reservation.statutReservation === 'EN_ATTENTE';
+      case TypeFacture.PRO_FORMA:
+        return reservation.statutReservation === 'CONFIRME';
+      case TypeFacture.FINALE:
+        return reservation.statutReservation === 'TERMINE' &&
+          reservation.paiementComplet;
+      default:
+        return false;
+    }
+  }
+  isGenerating(idReservation: number, type: TypeFacture): boolean {
+    const gen = this.generatingFacture();
+    return gen !== null && gen.id === idReservation && gen.type === type;
+  }
+  formatDate(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
+  formatDateTime(dateString: string): string {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+  getStatutBadgeClass(statut: string): string {
+    return this.reservationService.getStatutBadgeClass(statut as any);
+  }
+  getStatutLabel(statut: StatutReservation | 'TOUS'): string {
+    if (statut === 'TOUS') return 'Tous';
+    return this.statutLabels[statut];
+  }
+  protected readonly TypeFacture = TypeFacture;
+  protected readonly StatutLivraisonLabels = StatutLivraisonLabels;
+  protected readonly StatutLivraisonColors = StatutLivraisonColors;
 }
 </file>
 
@@ -53365,6 +53554,57 @@ $shadow-md: 0 4px 12px;
     box-shadow: 0 0 0 0 rgba(201, 163, 99, 0);
   }
 }
+.modal-error-alert,
+.modal-body .alert.alert-error,
+.alert.alert-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  margin-bottom: 1.25rem;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #dc2626;
+  border-radius: 8px;
+  color: #991b1b;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  animation: fadeInAlert 0.2s ease-out;
+  i.fa-exclamation-triangle {
+    color: #dc2626;
+    font-size: 1.1rem;
+    margin-top: 0.15rem;
+    flex-shrink: 0;
+  }
+  span {
+    flex: 1;
+    word-break: break-word;
+  }
+  .btn-close-alert {
+    background: transparent;
+    border: none;
+    color: #991b1b;
+    cursor: pointer;
+    padding: 0.1rem 0.25rem;
+    font-size: 0.95rem;
+    opacity: 0.7;
+    transition: opacity 0.2s ease;
+    flex-shrink: 0;
+    &:hover {
+      opacity: 1;
+    }
+  }
+}
+@keyframes fadeInAlert {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 </file>
 
 <file path="src/app/features/pages/catalogue-list/catalogue-list.component.scss">
@@ -56592,6 +56832,7 @@ export class ReservationDetailsComponent implements OnInit {
   idReservation?: number;
   afficherPulseGuide = signal<boolean>(false);
   private guideDejaTente = false;
+  modalErrorMessage = signal<string>('');
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
@@ -56768,7 +57009,7 @@ export class ReservationDetailsComponent implements OnInit {
       dateFin: ligne.dateFin,
       observations: ligne.observations || ''
     });
-    this.errorMessage.set('');
+    this.modalErrorMessage.set('');
     this.showEditerLigneModal.set(true);
   }
   /**
@@ -56778,16 +57019,13 @@ export class ReservationDetailsComponent implements OnInit {
     const ligne = this.ligneSelectionnee();
     const formulaire = this.formulaireLigne();
     if (!ligne) return;
+    this.modalErrorMessage.set('');
     if (!formulaire.dateDebut || !formulaire.dateFin) {
-      this.errorMessage.set('Les dates sont obligatoires.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Les dates sont obligatoires.');
       return;
     }
     if (formulaire.quantite < 1) {
-      this.errorMessage.set('La quantité doit être au moins 1.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('La quantité doit être au moins 1.');
       return;
     }
     // Appeler le service
@@ -56798,6 +57036,7 @@ export class ReservationDetailsComponent implements OnInit {
       next: (ligneModifiee) => {
         this.successMessage.set(` Ligne "${ligneModifiee.nomProduit}" modifiée avec succès !`);
         this.showEditerLigneModal.set(false);
+        this.modalErrorMessage.set('');
         // Recharger la réservation
         const res = this.reservation();
         if (res) this.chargerReservation(res.idReservation);
@@ -56805,8 +57044,8 @@ export class ReservationDetailsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Erreur lors de la modification:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible de modifier la ligne. Vérifiez la disponibilité.');
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        this.modalErrorMessage.set(
+          error.error?.message || 'Impossible de modifier la ligne. Vérifiez la disponibilité.');
       }
     });
   }
@@ -56955,17 +57194,18 @@ export class ReservationDetailsComponent implements OnInit {
   annulerReservation(): void {
     const reservation = this.reservation();
     if (!reservation) return;
-    this.reservationService.annulerReservationParClient(
-      reservation.idReservation,
-      this.motifAnnulation()
-    ).subscribe({
+    const motif = this.motifAnnulation().trim();
+    const requete$ = this.isAdminOuManager()
+      ? this.reservationService.annulerDevisParAdmin(reservation.idReservation, motif)
+      : this.reservationService.annulerReservationParClient(reservation.idReservation, motif);
+    requete$.subscribe({
       next: () => {
-        this.successMessage.set(' Réservation annulée avec succès.');
+        this.successMessage.set('Réservation annulée avec succès.');
         this.showAnnulerModal.set(false);
-        // Rediriger vers mes commandes après 2 secondes
+        // Redirige vers /admin/reservations pour l'admin ou /client/mes-commandes pour le client
         setTimeout(() => {
-          this.router.navigate(['/client/mes-commandes']);
-        }, 2000);
+          this.retourListeCommandes();
+        }, 1500);
       },
       error: (error) => {
         console.error('Erreur lors de l\'annulation:', error);
@@ -57005,18 +57245,31 @@ export class ReservationDetailsComponent implements OnInit {
     this.showAjouterLigneModal.set(false);
     this.showEditerLigneModal.set(false);
     this.showSupprimerLigneModal.set(false);
+    this.modalErrorMessage.set('')
   }
   peutModifier(): boolean {
     const res = this.reservation();
     if (!res) return false;
-    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE') &&
-      new Date(res.dateDebut) > new Date();
+    if (res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
+      return false;
+    }
+    if (this.isAdminOuManager()) {
+      return !this.estDejaLivreeOuRetournee(res);
+    }
+    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
+      && this.estAvantJourJ(res.dateDebut);
   }
   peutAnnuler(): boolean {
     const res = this.reservation();
     if (!res) return false;
-    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE') &&
-      new Date(res.dateDebut) > new Date();
+    if (res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
+      return false;
+    }
+    if (this.isAdminOuManager()) {
+      return !this.estDejaLivreeOuRetournee(res);
+    }
+    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
+      && this.estAvantJourJ(res.dateDebut);
   }
   formatDate(dateString: string): string {
     const date = new Date(dateString);
@@ -57041,6 +57294,12 @@ export class ReservationDetailsComponent implements OnInit {
   }
   getStatutBadgeClass(statut: string): string {
     return this.reservationService.getStatutBadgeClass(statut as any);
+  }
+  getNumerosSeriesTries(numeros?: string[]): string[] {
+    if (!numeros) return [];
+    return [...numeros].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    );
   }
   retourListeCommandes(): void {
     const res = this.reservation()
@@ -57087,6 +57346,20 @@ export class ReservationDetailsComponent implements OnInit {
         this.afficherPulseGuide.set(false);
       }, 450);
     }
+  }
+  private isAdminOuManager(): boolean {
+    return this.storage.isAdmin() || this.storage.hasRole('MANAGER');
+  }
+  private estDejaLivreeOuRetournee(res: ReservationResponseDto): boolean {
+    const statutsBloques = ['LIVREE', 'RETOUR', 'RETOUR_PARTIEL', 'RETOURNEE', 'ANNULEE'];
+    return !!res.statutLivraisonRes && statutsBloques.includes(res.statutLivraisonRes);
+  }
+  private estAvantJourJ(dateDebutStr: string): boolean {
+    const aujourdhui = new Date();
+    aujourdhui.setHours(0, 0, 0, 0);
+    const dateDebut = new Date(dateDebutStr);
+    dateDebut.setHours(0, 0, 0, 0);
+    return dateDebut > aujourdhui;
   }
   relancerGuide(): void {
     this.afficherPulseGuide.set(false);
@@ -57354,8 +57627,10 @@ export class ReservationDetailsComponent implements OnInit {
                     <div class="series-numbers">
                       <i class="fas fa-barcode"></i>
                       <div class="series-content">
-                      <span class="series-label">N° de série:</span>
-                      <span class="series-list">{{ ligne.numerosSeries.join('\n') }}</span>
+                        <span class="series-label">N° de série:</span>
+                    @for (numero of getNumerosSeriesTries(ligne.numerosSeries); track numero) {
+                      <span class="series-list">{{ numero }}</span>
+                    }
                       </div>
                     </div>
                   }
@@ -57784,10 +58059,17 @@ export class ReservationDetailsComponent implements OnInit {
         </button>
       </div>
       <div class="modal-body">
-        @if (errorMessage()) {
-          <div class="alert alert-danger">
+        @if (modalErrorMessage()) {
+          <div class="modal-error-alert" role="alert">
             <i class="fas fa-exclamation-triangle"></i>
-            {{ errorMessage() }}
+            <span>{{ modalErrorMessage() }}</span>
+            <button
+              type="button"
+              class="btn-close-alert"
+              (click)="modalErrorMessage.set('')"
+              aria-label="Fermer le message d'erreur">
+              <i class="fas fa-times"></i>
+            </button>
           </div>
         }
         <div class="current-info">

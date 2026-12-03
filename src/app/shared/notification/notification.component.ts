@@ -35,18 +35,6 @@ export class NotificationComponent implements OnInit {
     }, 300);
   }
 
-  getIcon(): string {
-    if (!this.config) return '';
-
-    const icons = {
-      success: '✅',
-      error: '❌',
-      warning: '⚠️',
-      info: 'ℹ️'
-    };
-    return icons[this.config.type];
-  }
-
   getNotificationClass(): string {
     if (!this.config) return '';
     return `notification-${this.config.type}`;

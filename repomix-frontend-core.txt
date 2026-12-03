@@ -176,90 +176,6 @@ package.json
 <files>
 This section contains the contents of the repository's files.
 
-<file path="src/app/core/models/SyncEvent.model.ts">
-export type SyncModule =
-  | 'RESERVATION'
-  | 'DEVIS'
-  | 'PAIEMENT'
-  | 'POINTAGE'
-  | 'LIVRAISON'
-  | 'RECLAMATION'
-  | 'NOTIFICATION';
-export interface SyncEvent {
-  module: SyncModule;
-  action: string;
-  entityId?: number;
-  message?: string;
-  timestamp: string;
-}
-</file>
-
-<file path="src/app/core/services/realtime-sync.service.ts">
-import {inject, Injectable, PLATFORM_ID, signal} from '@angular/core';
-import {filter, Observable, Subject} from 'rxjs';
-import {SyncEvent, SyncModule} from '../models/SyncEvent.model';
-import {isPlatformBrowser} from '@angular/common';
-import {variables} from '../environement/variables';
-import {Client, IMessage} from '@stomp/stompjs';
-@Injectable({
-  providedIn: 'root'
-})
-export class RealtimeSyncService {
-  private platformId = inject(PLATFORM_ID);
-  private stompClient: Client | null = null;
-  private eventsSubject = new Subject<SyncEvent>();
-  isConnected = signal<boolean>(false);
-  connect(): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
-    }
-    if (this.stompClient?.active) {
-      return;
-    }
-    this.stompClient = new Client({
-      brokerURL: variables.wsUrl,
-      reconnectDelay: 5000,
-      heartbeatIncoming: 10000,
-      heartbeatOutgoing: 10000,
-      onConnect: () => {
-        this.isConnected.set(true);
-        console.log('[WebSocket] Connecté au serveur Spring Boot');
-        this.stompClient?.subscribe('/topic/updates', (message: IMessage) => {
-          if (message.body) {
-            try {
-              const event: SyncEvent = JSON.parse(message.body);
-              this.eventsSubject.next(event);
-            } catch (err) {
-              console.error('[WebSocket] Erreur de parsing JSON :', err);
-            }
-          }
-        });
-      },
-      onDisconnect: () => {
-        this.isConnected.set(false);
-        console.log('[WebSocket] Déconnecté');
-      },
-      onStompError: (frame) => {
-        console.error('[WebSocket] Erreur STOMP :', frame.headers['message']);
-      }
-    });
-    this.stompClient.activate();
-  }
-  disconnect(): void {
-    if (this.stompClient?.active) {
-      this.stompClient.deactivate();
-      this.isConnected.set(false);
-    }
-  }
-  onModuleUpdate(modules: SyncModule | SyncModule[]): Observable<SyncEvent> {
-    const targetModules = Array.isArray(modules) ? modules : [modules];
-    return this.eventsSubject.asObservable().pipe(
-      filter((event) => targetModules.includes(event.module))
-    );
-  }
-}
-</file>
-
 <file path="src/app/core/models/auth.model.ts">
 export interface AuthRequest {
   identifiant: string;
@@ -494,6 +410,25 @@ export interface ReclamationStatistiques {
 }
 </file>
 
+<file path="src/app/core/models/SyncEvent.model.ts">
+export type SyncModule =
+  | 'RESERVATION'
+  | 'DEVIS'
+  | 'PAIEMENT'
+  | 'POINTAGE'
+  | 'LIVRAISON'
+  | 'RECLAMATION'
+  | 'AVIS'
+  | 'NOTIFICATION';
+export interface SyncEvent {
+  module: SyncModule;
+  action: string;
+  entityId?: number;
+  message?: string;
+  timestamp: string;
+}
+</file>
+
 <file path="src/app/core/models/utilisateur-role-response.model.ts">
 export interface UtilisateurRoleResponse {
   idUtilisateurRole: number;
@@ -545,6 +480,72 @@ export class ActionSensibleService {
         const headers = new HttpHeaders().set('X-Confirm-Password', password);
         return requeteHttpCallback(headers);
       })
+    );
+  }
+}
+</file>
+
+<file path="src/app/core/services/realtime-sync.service.ts">
+import {inject, Injectable, PLATFORM_ID, signal} from '@angular/core';
+import {filter, Observable, Subject} from 'rxjs';
+import {SyncEvent, SyncModule} from '../models/SyncEvent.model';
+import {isPlatformBrowser} from '@angular/common';
+import {variables} from '../environement/variables';
+import {Client, IMessage} from '@stomp/stompjs';
+@Injectable({
+  providedIn: 'root'
+})
+export class RealtimeSyncService {
+  private platformId = inject(PLATFORM_ID);
+  private stompClient: Client | null = null;
+  private eventsSubject = new Subject<SyncEvent>();
+  isConnected = signal<boolean>(false);
+  connect(): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    if (this.stompClient?.active) {
+      return;
+    }
+    this.stompClient = new Client({
+      brokerURL: variables.wsUrl,
+      reconnectDelay: 5000,
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 10000,
+      onConnect: () => {
+        this.isConnected.set(true);
+        console.log('[WebSocket] Connecté au serveur Spring Boot');
+        this.stompClient?.subscribe('/topic/updates', (message: IMessage) => {
+          if (message.body) {
+            try {
+              const event: SyncEvent = JSON.parse(message.body);
+              this.eventsSubject.next(event);
+            } catch (err) {
+              console.error('[WebSocket] Erreur de parsing JSON :', err);
+            }
+          }
+        });
+      },
+      onDisconnect: () => {
+        this.isConnected.set(false);
+        console.log('[WebSocket] Déconnecté');
+      },
+      onStompError: (frame) => {
+        console.error('[WebSocket] Erreur STOMP :', frame.headers['message']);
+      }
+    });
+    this.stompClient.activate();
+  }
+  disconnect(): void {
+    if (this.stompClient?.active) {
+      this.stompClient.deactivate();
+      this.isConnected.set(false);
+    }
+  }
+  onModuleUpdate(modules: SyncModule | SyncModule[]): Observable<SyncEvent> {
+    const targetModules = Array.isArray(modules) ? modules : [modules];
+    return this.eventsSubject.asObservable().pipe(
+      filter((event) => targetModules.includes(event.module))
     );
   }
 }
@@ -1807,9 +1808,6 @@ $transition: all 0.3s ease;
       class="notification-content"
       [class]="getNotificationClass()"
     >
-      <div class="notification-icon" *ngIf="config.showIcon !== false">
-        {{ getIcon() }}
-      </div>
       <div class="notification-message">
         {{ config.message }}
       </div>
@@ -2004,16 +2002,6 @@ export class NotificationComponent implements OnInit {
     setTimeout(() => {
       this.closed.emit();
     }, 300);
-  }
-  getIcon(): string {
-    if (!this.config) return '';
-    const icons = {
-      success: '✅',
-      error: '❌',
-      warning: '⚠️',
-      info: 'ℹ️'
-    };
-    return icons[this.config.type];
   }
   getNotificationClass(): string {
     if (!this.config) return '';
@@ -2735,79 +2723,6 @@ export class ImageService {
       };
       reader.onerror = () => reject('Erreur lecture fichier');
     });
-  }
-}
-</file>
-
-<file path="src/app/services/notification-persistant.service.ts">
-import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable, interval, switchMap, tap, catchError, of } from 'rxjs';
-import { NotificationResponse, NotificationCount } from '../core/models/notification.model';
-import{variables} from '../core/environement/variables';
-@Injectable({
-  providedIn: 'root'
-})
-export class NotificationPersistantService {
-  private http = inject(HttpClient);
-  private readonly API_URL = `${variables.apiUrl}/notifications`;
-  notificationsNonLues = signal<NotificationResponse[]>([]);
-  countNonLues = signal<number>(0);
-  isLoading = signal<boolean>(false);
-  private pollingInterval = 30000;
-  constructor() {
-    this.startAutoRefresh();
-  }
-  getNotifications(): Observable<NotificationResponse[]> {
-    return this.http.get<NotificationResponse[]>(this.API_URL);
-  }
-  getNotificationsNonLues(): Observable<NotificationResponse[]> {
-    return this.http.get<NotificationResponse[]>(`${this.API_URL}/non-lues`).pipe(
-      tap(notifications => this.notificationsNonLues.set(notifications))
-    );
-  }
-  getCount(): Observable<NotificationCount> {
-    return this.http.get<NotificationCount>(`${this.API_URL}/count`).pipe(
-      tap(result => this.countNonLues.set(result.count))
-    );
-  }
-  marquerCommeLue(id: number): Observable<NotificationResponse> {
-    return this.http.put<NotificationResponse>(`${this.API_URL}/${id}/lire`, {}).pipe(
-      tap(() => this.refreshCount())
-    );
-  }
-  marquerToutesCommeLues(): Observable<any> {
-    return this.http.put(`${this.API_URL}/lire-toutes`, {}).pipe(
-      tap(() => {
-        this.countNonLues.set(0);
-        this.refreshNotifications();
-      })
-    );
-  }
-  supprimerNotification(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.API_URL}/${id}`).pipe(
-      tap(() => this.refreshNotifications())
-    );
-  }
-  refreshCount(): void {
-    this.getCount().subscribe();
-  }
-  refreshNotifications(): void {
-    this.isLoading.set(true);
-    this.getNotificationsNonLues().subscribe({
-      next: () => this.isLoading.set(false),
-      error: () => this.isLoading.set(false)
-    });
-  }
-  private startAutoRefresh(): void {
-    this.refreshCount();
-    interval(this.pollingInterval).pipe(
-      switchMap(() => this.getCount()),
-      catchError(error => {
-        console.error('Erreur lors du polling des notifications:', error);
-        return of({ count: 0 });
-      })
-    ).subscribe();
   }
 }
 </file>
@@ -4290,6 +4205,92 @@ export class AvisService {
 }
 </file>
 
+<file path="src/app/services/notification-persistant.service.ts">
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, interval, switchMap, tap, catchError, of } from 'rxjs';
+import { NotificationResponse, NotificationCount } from '../core/models/notification.model';
+import{variables} from '../core/environement/variables';
+import {RealtimeSyncService} from '../core/services/realtime-sync.service';
+import {StorageService} from '../core/services/storage.service';
+@Injectable({
+  providedIn: 'root'
+})
+export class NotificationPersistantService {
+  private http = inject(HttpClient);
+  private readonly API_URL = `${variables.apiUrl}/notifications`;
+  private realtimeSync = inject(RealtimeSyncService);
+  private storage = inject(StorageService);
+  notificationsNonLues = signal<NotificationResponse[]>([]);
+  countNonLues = signal<number>(0);
+  isLoading = signal<boolean>(false);
+  constructor() {
+    this.initRealtimeNotifications();
+  }
+  private initRealtimeNotifications(): void {
+    if (this.storage.isLoggedIn()) {
+      this.refreshCount();
+    }
+    this.realtimeSync.onModuleUpdate('NOTIFICATION').subscribe((event) => {
+      const currentUser = this.storage.getUser();
+      if (!this.storage.isLoggedIn() || !currentUser) {
+        return;
+      }
+      if (!event.entityId || event.entityId === currentUser.idUtilisateur) {
+        this.refreshCount();
+        this.getNotificationsNonLues().subscribe();
+      }
+    });
+  }
+  getNotifications(): Observable<NotificationResponse[]> {
+    return this.http.get<NotificationResponse[]>(this.API_URL);
+  }
+  getNotificationsNonLues(): Observable<NotificationResponse[]> {
+    return this.http.get<NotificationResponse[]>(`${this.API_URL}/non-lues`).pipe(
+      tap(notifications => this.notificationsNonLues.set(notifications))
+    );
+  }
+  getCount(): Observable<NotificationCount> {
+    return this.http.get<NotificationCount>(`${this.API_URL}/count`).pipe(
+      tap(result => this.countNonLues.set(result.count))
+    );
+  }
+  marquerCommeLue(id: number): Observable<NotificationResponse> {
+    return this.http.put<NotificationResponse>(`${this.API_URL}/${id}/lire`, {}).pipe(
+      tap(() => this.refreshCount())
+    );
+  }
+  marquerToutesCommeLues(): Observable<any> {
+    return this.http.put(`${this.API_URL}/lire-toutes`, {}).pipe(
+      tap(() => {
+        this.countNonLues.set(0);
+        this.refreshNotifications();
+      })
+    );
+  }
+  supprimerNotification(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL}/${id}`).pipe(
+      tap(() => this.refreshNotifications())
+    );
+  }
+  refreshCount(): void {
+    this.getCount().subscribe();
+  }
+  refreshNotifications(): void {
+    this.isLoading.set(true);
+    this.getNotificationsNonLues().subscribe({
+      next: () => this.isLoading.set(false),
+      error: () => this.isLoading.set(false)
+    });
+  }
+  reset(): void {
+    this.notificationsNonLues.set([]);
+    this.countNonLues.set(0);
+    this.isLoading.set(false);
+  }
+}
+</file>
+
 <file path="src/app/services/paiement.service.ts">
 import { Injectable } from '@angular/core';
 import {HttpClient, HttpHeaders, HttpParams} from '@angular/common/http';
@@ -5086,7 +5087,7 @@ export class AccessDeniedComponent {
     border-top: 5px solid #ffc107;
   }
   &.info {
-    border-top: 5px solid #17a2b8;
+    border-top: 5px solid #C8A882;
   }
   .message-text {
     white-space: normal;
@@ -5130,6 +5131,9 @@ export class AccessDeniedComponent {
 .modal-icon {
   font-size: 60px;
   margin-bottom: 20px;
+}
+.modal.info .modal-icon {
+  color: #C8A882;
 }
 h2 {
   margin: 0 0 15px 0;
@@ -5182,7 +5186,12 @@ p {
   box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);
 }
 .modal.info .btn-confirm {
-  background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+  background: linear-gradient(135deg, #C8A882 0%, #b89872 100%);
+  color: white;
+  box-shadow: 0 4px 15px rgba(200, 168, 130, 0.35);
+  &:hover {
+    box-shadow: 0 6px 20px rgba(200, 168, 130, 0.45);
+  }
 }
 .prompt-input-wrapper {
   position: relative;
@@ -5912,14 +5921,6 @@ export class SidebarComponent implements OnInit, OnDestroy {
 }
 </file>
 
-<file path="src/app/core/environement/variables.ts">
-export const variables = {
- apiUrl : "http://192.168.1.166:8080/api",
- apiImg : "http://192.168.1.166:8080",
-  wsUrl : 'ws://localhost:8080/ws'
-}
-</file>
-
 <file path="src/app/core/models/user.model.ts">
 export enum StatutCompte {
   ACTIVE = 'ACTIVE',
@@ -6090,6 +6091,14 @@ export const appConfig: ApplicationConfig = {
     })
   ]
 };
+</file>
+
+<file path="src/app/core/environement/variables.ts">
+export const variables = {
+  wsUrl : 'ws://localhost:8080/ws',
+  apiUrl : "http://localhost:8080/api",
+  apiImg : "http://localhost:8080",
+}
 </file>
 
 <file path="src/app/core/models/instance-produit.model.ts">
@@ -6678,99 +6687,6 @@ export interface ProduitDisponibiliteDto {
 }
 </file>
 
-<file path="src/app/core/services/auth.service.ts">
-import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import {Observable, BehaviorSubject, tap, switchMap} from 'rxjs';
-import {
-  UserRegistration,
-  PasswordResetRequest,
-  PasswordReset,
-  UserResponse
-} from '../models';
-import { StorageService } from './storage.service';
-import { TokenMonitorService } from './token-monitor.service';
-import{variables} from '../environement/variables';
-@Injectable({
-  providedIn: 'root'
-})
-export class AuthService {
-  private http = inject(HttpClient);
-  private storage = inject(StorageService);
-  private tokenMonitor = inject(TokenMonitorService);
-  private readonly API_URL = `${variables.apiUrl}`;
-  private readonly AUTH_URL = `${variables.apiUrl}/auth`;
-  private readonly INSCRIPTION_URL = `${variables.apiUrl}/inscriptions`;
-  private isAuthenticatedSubject = new BehaviorSubject<boolean>(this.storage.isLoggedIn());
-  public isAuthenticated$ = this.isAuthenticatedSubject.asObservable();
-  private currentUserSubject = new BehaviorSubject<any>(this.storage.getUser());
-  public currentUser$ = this.currentUserSubject.asObservable();
-  register(data: UserRegistration): Observable<any> {
-    return this.http.post(`${this.INSCRIPTION_URL}/inscrire`, data);
-  }
-  activateAccount(token: string): Observable<any> {
-    return this.http.get(`${this.INSCRIPTION_URL}/activation`, {
-      params: { token }
-    });
-  }
-  login(credentials: any): Observable<UserResponse> {
-    return this.http.post<{token: string}>(`${this.AUTH_URL}/login`, credentials).pipe(
-      switchMap((response) => {
-        console.log('Réponse backend login:', response);
-        this.storage.saveToken(response.token);
-        this.isAuthenticatedSubject.next(true);
-        return this.loadCurrentUser().pipe(
-          tap((user)=>{
-            this.currentUserSubject.next(user);
-            console.log(' CurrentUser émis:', user);
-          })
-        );
-      })
-    );
-  }
-  logout(): Observable<any> {
-    return this.http.post(`${this.AUTH_URL}/logout`, {})
-      .pipe(
-        tap(() => {
-          this.tokenMonitor.stopMonitoring();
-          this.storage.clear();
-          this.isAuthenticatedSubject.next(false);
-          this.currentUserSubject.next(null);
-        })
-      );
-  }
-  loadCurrentUser(): Observable<UserResponse> {
-    return this.http.get<UserResponse>(`${this.API_URL}/utilisateurs/me`)
-      .pipe(
-        tap(user => {
-          this.storage.saveUser(user);
-          console.log(' Utilisateur sauvegardé dans le storage');
-        })
-      );
-  }
-  getCurrentUser(): UserResponse | null {
-    return this.storage.getUser();
-  }
-  requestPasswordReset(data: PasswordResetRequest): Observable<any> {
-    return this.http.post(`${this.AUTH_URL}/forgot-password`, data);
-  }
-  resetPassword(data: PasswordReset): Observable<any> {
-    return this.http.post(`${this.AUTH_URL}/reset-password`, data);
-  }
-  verifyPasswordResetToken(token: string): Observable<any> {
-    return this.http.get(`${this.AUTH_URL}/verifier-token-reset`, { params: { token } });
-  }
-  resendActivationEmail(email: string): Observable<any> {
-    return this.http.post(`${this.INSCRIPTION_URL}/resend-activation`, null, {
-      params: { email }
-    });
-  }
-  isLoggedIn(): boolean {
-    return this.storage.isLoggedIn();
-  }
-}
-</file>
-
 <file path="src/app/services/panier.service.ts">
 import { Injectable, signal, computed, inject, PLATFORM_ID, afterNextRender } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
@@ -7065,6 +6981,103 @@ export function formatDateHeureLivraison(date: string, heure: string): string {
     day: 'numeric'
   };
   return `${dateObj.toLocaleDateString('fr-FR', options)} à ${heure}`;
+}
+</file>
+
+<file path="src/app/core/services/auth.service.ts">
+import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import {Observable, BehaviorSubject, tap, switchMap} from 'rxjs';
+import {
+  UserRegistration,
+  PasswordResetRequest,
+  PasswordReset,
+  UserResponse
+} from '../models';
+import { StorageService } from './storage.service';
+import { TokenMonitorService } from './token-monitor.service';
+import{variables} from '../environement/variables';
+import {NotificationPersistantService} from '../../services/notification-persistant.service';
+@Injectable({
+  providedIn: 'root'
+})
+export class AuthService {
+  private http = inject(HttpClient);
+  private storage = inject(StorageService);
+  private tokenMonitor = inject(TokenMonitorService);
+  private readonly API_URL = `${variables.apiUrl}`;
+  private readonly AUTH_URL = `${variables.apiUrl}/auth`;
+  private readonly INSCRIPTION_URL = `${variables.apiUrl}/inscriptions`;
+  private isAuthenticatedSubject = new BehaviorSubject<boolean>(this.storage.isLoggedIn());
+  public isAuthenticated$ = this.isAuthenticatedSubject.asObservable();
+  private currentUserSubject = new BehaviorSubject<any>(this.storage.getUser());
+  public currentUser$ = this.currentUserSubject.asObservable();
+  private notificationPersist = inject(NotificationPersistantService);
+  register(data: UserRegistration): Observable<any> {
+    return this.http.post(`${this.INSCRIPTION_URL}/inscrire`, data);
+  }
+  activateAccount(token: string): Observable<any> {
+    return this.http.get(`${this.INSCRIPTION_URL}/activation`, {
+      params: { token }
+    });
+  }
+  login(credentials: any): Observable<UserResponse> {
+    return this.http.post<{token: string}>(`${this.AUTH_URL}/login`, credentials).pipe(
+      switchMap((response) => {
+        console.log('Réponse backend login:', response);
+        this.storage.saveToken(response.token);
+        this.isAuthenticatedSubject.next(true);
+        return this.loadCurrentUser().pipe(
+          tap((user)=>{
+            this.currentUserSubject.next(user);
+            console.log(' CurrentUser émis:', user);
+          })
+        );
+      })
+    );
+  }
+  logout(): Observable<any> {
+    return this.http.post(`${this.AUTH_URL}/logout`, {})
+      .pipe(
+        tap(() => {
+          this.tokenMonitor.stopMonitoring();
+          this.storage.clear();
+          this.isAuthenticatedSubject.next(false);
+          this.currentUserSubject.next(null);
+          this.notificationPersist.reset();
+        })
+      );
+  }
+  loadCurrentUser(): Observable<UserResponse> {
+    return this.http.get<UserResponse>(`${this.API_URL}/utilisateurs/me`)
+      .pipe(
+        tap(user => {
+          this.storage.saveUser(user);
+          this.notificationPersist.refreshCount();
+          console.log(' Utilisateur sauvegardé dans le storage');
+        })
+      );
+  }
+  getCurrentUser(): UserResponse | null {
+    return this.storage.getUser();
+  }
+  requestPasswordReset(data: PasswordResetRequest): Observable<any> {
+    return this.http.post(`${this.AUTH_URL}/forgot-password`, data);
+  }
+  resetPassword(data: PasswordReset): Observable<any> {
+    return this.http.post(`${this.AUTH_URL}/reset-password`, data);
+  }
+  verifyPasswordResetToken(token: string): Observable<any> {
+    return this.http.get(`${this.AUTH_URL}/verifier-token-reset`, { params: { token } });
+  }
+  resendActivationEmail(email: string): Observable<any> {
+    return this.http.post(`${this.INSCRIPTION_URL}/resend-activation`, null, {
+      params: { email }
+    });
+  }
+  isLoggedIn(): boolean {
+    return this.storage.isLoggedIn();
+  }
 }
 </file>
 
@@ -7397,56 +7410,6 @@ export const StatutLivraisonLabels: Record<StatutLivraison, string> = {
 };
 </file>
 
-<file path="src/app/app.component.ts">
-import {Component, inject, OnDestroy, OnInit} from '@angular/core';
-import {Router, RouterOutlet} from '@angular/router';
-import {TokenMonitorService} from './core/services/token-monitor.service';
-import {StorageService} from './core/services/storage.service';
-import {ConfirmationModalComponent} from './shared/confirmation-modal/confirmation-modal.component';
-import {NotificationWrapperComponent} from './shared/notification-wrapper/notification-wrapper.component';
-import {NavbarComponent} from './shared/navbar/navbar.component';
-import { ChatbotWidgetComponent } from './features/pages/chatbot/components/chatbot-widget/chatbot-widget.component';
-import {NgIf} from '@angular/common';
-import {RealtimeSyncService} from './core/services/realtime-sync.service';
-@Component({
-  selector: 'app-root',
-  imports: [RouterOutlet,
-    ConfirmationModalComponent,
-    NotificationWrapperComponent,
-    NavbarComponent,
-    ChatbotWidgetComponent,
-    NgIf],
-  templateUrl: './app.component.html',
-  standalone: true,
-  styleUrl: './app.component.scss'
-})
-export class AppComponent implements OnInit,OnDestroy{
-  title = 'elegant-hive';
-  private tokenMonitor = inject(TokenMonitorService);
-  private storage = inject(StorageService);
-  private router = inject(Router);
-  private realtimeSync = inject(RealtimeSyncService);
-  private hiddenNavbarRoutes = [
-    '/auth/first-login',
-    '/auth/change-password',
-  ];
-  ngOnInit(): void {
-    this.realtimeSync.connect();
-  }
-  ngOnDestroy(): void {
-    this.tokenMonitor.stopMonitoring();
-    this.realtimeSync.disconnect();
-  }
-  showNavbar(): boolean {
-    const currentUrl = this.router.url.split('?')[0];
-    return !this.hiddenNavbarRoutes.includes(currentUrl);
-  }
-  showChatbot(): boolean {
-    return this.storage.isLoggedIn() && this.storage.isClient() && this.showNavbar();
-  }
-}
-</file>
-
 <file path="src/app/services/reservation.service.ts">
 import { Injectable, inject } from '@angular/core';
 import {HttpClient, HttpParams} from '@angular/common/http';
@@ -7707,6 +7670,56 @@ export interface LigneReservationRequestDto {
 <app-notification-wrapper></app-notification-wrapper>
 </file>
 
+<file path="src/app/app.component.ts">
+import {Component, inject, OnDestroy, OnInit} from '@angular/core';
+import {Router, RouterOutlet} from '@angular/router';
+import {TokenMonitorService} from './core/services/token-monitor.service';
+import {StorageService} from './core/services/storage.service';
+import {ConfirmationModalComponent} from './shared/confirmation-modal/confirmation-modal.component';
+import {NotificationWrapperComponent} from './shared/notification-wrapper/notification-wrapper.component';
+import {NavbarComponent} from './shared/navbar/navbar.component';
+import { ChatbotWidgetComponent } from './features/pages/chatbot/components/chatbot-widget/chatbot-widget.component';
+import {NgIf} from '@angular/common';
+import {RealtimeSyncService} from './core/services/realtime-sync.service';
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet,
+    ConfirmationModalComponent,
+    NotificationWrapperComponent,
+    NavbarComponent,
+    ChatbotWidgetComponent,
+    NgIf],
+  templateUrl: './app.component.html',
+  standalone: true,
+  styleUrl: './app.component.scss'
+})
+export class AppComponent implements OnInit,OnDestroy{
+  title = 'elegant-hive';
+  private tokenMonitor = inject(TokenMonitorService);
+  private storage = inject(StorageService);
+  private router = inject(Router);
+  private realtimeSync = inject(RealtimeSyncService);
+  private hiddenNavbarRoutes = [
+    '/auth/first-login',
+    '/auth/change-password',
+  ];
+  ngOnInit(): void {
+    this.realtimeSync.connect();
+  }
+  ngOnDestroy(): void {
+    this.tokenMonitor.stopMonitoring();
+    this.realtimeSync.disconnect();
+  }
+  showNavbar(): boolean {
+    const currentUrl = this.router.url.split('?')[0];
+    return !this.hiddenNavbarRoutes.includes(currentUrl);
+  }
+  showChatbot(): boolean {
+    return this.storage.isLoggedIn() && this.storage.isClient() && this.showNavbar();
+  }
+}
+</file>
+
 <file path="angular.json">
 {
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
@@ -7854,82 +7867,6 @@ export interface LigneReservationRequestDto {
         }
       }
     }
-  }
-}
-</file>
-
-<file path="package.json">
-{
-  "name": "agence-evenementielle-front",
-  "version": "0.0.0",
-  "scripts": {
-    "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build --configuration production",
-    "build:docker": "ng build --configuration docker",
-    "build:ssr": "ng build && ng run elegant-hive:server:production",
-    "serve:ssr": "node dist/elegant-hive/server/server.mjs",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "serve:ssr:agenceEvenementielleFront": "node dist/agence-evenementielle-front/server/server.mjs"
-  },
-  "private": true,
-  "dependencies": {
-    "@angular/animations": "^19.2.15",
-    "@angular/cdk": "^19.2.19",
-    "@angular/common": "^19.2.0",
-    "@angular/compiler": "^19.2.0",
-    "@angular/core": "^19.2.0",
-    "@angular/forms": "^19.2.0",
-    "@angular/material": "^19.2.19",
-    "@angular/platform-browser": "^19.2.0",
-    "@angular/platform-browser-dynamic": "^19.2.0",
-    "@angular/platform-server": "^19.2.0",
-    "@angular/router": "^19.2.0",
-    "@angular/ssr": "^19.2.18",
-    "@fortawesome/fontawesome-free": "^7.1.0",
-    "@fullcalendar/angular": "^6.1.19",
-    "@fullcalendar/core": "^6.1.19",
-    "@fullcalendar/daygrid": "^6.1.19",
-    "@fullcalendar/interaction": "^6.1.19",
-    "@fullcalendar/list": "^6.1.19",
-    "@fullcalendar/timegrid": "^6.1.19",
-    "@ng-icons/core": "^29.0.0",
-    "@ng-icons/lucide": "^29.0.0",
-    "@stomp/stompjs": "^7.5.0",
-    "aos": "^2.3.4",
-    "bootstrap": "^5.3.8",
-    "bootstrap-icons": "^1.13.1",
-    "chart.js": "^4.5.1",
-    "driver.js": "^1.14.0",
-    "express": "^4.18.2",
-    "jwt-decode": "^4.0.0",
-    "lucide-angular": "^0.555.0",
-    "material-icons": "^1.13.14",
-    "ng2-charts": "^8.0.0",
-    "ngx-toastr": "^19.1.0",
-    "qrcode": "^1.5.4",
-    "rxjs": "~7.8.0",
-    "swiper": "^12.0.3",
-    "tslib": "^2.3.0",
-    "zone.js": "~0.15.0"
-  },
-  "devDependencies": {
-    "@angular-devkit/build-angular": "^19.2.18",
-    "@angular/cli": "^19.2.18",
-    "@angular/compiler-cli": "^19.2.0",
-    "@types/aos": "^3.0.7",
-    "@types/express": "^4.17.17",
-    "@types/jasmine": "~5.1.0",
-    "@types/node": "^18.18.0",
-    "@types/qrcode": "^1.5.6",
-    "jasmine-core": "~5.6.0",
-    "karma": "~6.4.0",
-    "karma-chrome-launcher": "~3.2.0",
-    "karma-coverage": "~2.2.0",
-    "karma-jasmine": "~5.1.0",
-    "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.7.2"
   }
 }
 </file>
@@ -8181,6 +8118,82 @@ userName : string | null = null;
         element.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
+  }
+}
+</file>
+
+<file path="package.json">
+{
+  "name": "agence-evenementielle-front",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build --configuration production",
+    "build:docker": "ng build --configuration docker",
+    "build:ssr": "ng build && ng run elegant-hive:server:production",
+    "serve:ssr": "node dist/elegant-hive/server/server.mjs",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "serve:ssr:agenceEvenementielleFront": "node dist/agence-evenementielle-front/server/server.mjs"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/animations": "^19.2.15",
+    "@angular/cdk": "^19.2.19",
+    "@angular/common": "^19.2.0",
+    "@angular/compiler": "^19.2.0",
+    "@angular/core": "^19.2.0",
+    "@angular/forms": "^19.2.0",
+    "@angular/material": "^19.2.19",
+    "@angular/platform-browser": "^19.2.0",
+    "@angular/platform-browser-dynamic": "^19.2.0",
+    "@angular/platform-server": "^19.2.0",
+    "@angular/router": "^19.2.0",
+    "@angular/ssr": "^19.2.18",
+    "@fortawesome/fontawesome-free": "^7.1.0",
+    "@fullcalendar/angular": "^6.1.19",
+    "@fullcalendar/core": "^6.1.19",
+    "@fullcalendar/daygrid": "^6.1.19",
+    "@fullcalendar/interaction": "^6.1.19",
+    "@fullcalendar/list": "^6.1.19",
+    "@fullcalendar/timegrid": "^6.1.19",
+    "@ng-icons/core": "^29.0.0",
+    "@ng-icons/lucide": "^29.0.0",
+    "@stomp/stompjs": "^7.5.0",
+    "aos": "^2.3.4",
+    "bootstrap": "^5.3.8",
+    "bootstrap-icons": "^1.13.1",
+    "chart.js": "^4.5.1",
+    "driver.js": "^1.14.0",
+    "express": "^4.18.2",
+    "jwt-decode": "^4.0.0",
+    "lucide-angular": "^0.555.0",
+    "material-icons": "^1.13.14",
+    "ng2-charts": "^8.0.0",
+    "ngx-toastr": "^19.1.0",
+    "qrcode": "^1.5.4",
+    "rxjs": "~7.8.0",
+    "swiper": "^12.0.3",
+    "tslib": "^2.3.0",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "^19.2.18",
+    "@angular/cli": "^19.2.18",
+    "@angular/compiler-cli": "^19.2.0",
+    "@types/aos": "^3.0.7",
+    "@types/express": "^4.17.17",
+    "@types/jasmine": "~5.1.0",
+    "@types/node": "^18.18.0",
+    "@types/qrcode": "^1.5.6",
+    "jasmine-core": "~5.6.0",
+    "karma": "~6.4.0",
+    "karma-chrome-launcher": "~3.2.0",
+    "karma-coverage": "~2.2.0",
+    "karma-jasmine": "~5.1.0",
+    "karma-jasmine-html-reporter": "~2.1.0",
+    "typescript": "~5.7.2"
   }
 }
 </file>

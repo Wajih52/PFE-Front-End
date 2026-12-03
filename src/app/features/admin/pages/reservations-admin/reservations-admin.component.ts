@@ -17,6 +17,8 @@ import {StatutLivraisonColors} from '../../../../core/models/livraison.model';
 import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
 import {ToastrService} from 'ngx-toastr';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationConfig, ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 
 
@@ -31,6 +33,8 @@ export class ReservationsAdminComponent implements OnInit {
   private reservationService = inject(ReservationService);
   private router = inject(Router);
   private factureService = inject(FactureService);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
   private realtimeSync = inject(RealtimeSyncService);
   private toastr = inject(ToastrService);
@@ -295,20 +299,52 @@ export class ReservationsAdminComponent implements OnInit {
   /**
    * Générer une facture selon le type
    */
-  genererFacture(reservation: ReservationResponseDto, typeFacture: TypeFacture): void {
-    const typeLabels = {
-      'DEVIS': 'Devis',
-      'PRO_FORMA': 'Pro-forma',
-      'FINALE': 'Facture Finale'
+  async genererFacture(reservation: ReservationResponseDto, typeFacture: TypeFacture): Promise<void> {
+    const client = `${reservation.prenomClient} ${reservation.nomClient}`;
+    const montantTotal = reservation.montantTotal.toFixed(2);
+    const montantRestant = (reservation.montantRestant ?? 0).toFixed(2);
+
+    // Configuration des messages de confirmation et de toast par type de facture
+    const configs: Record<TypeFacture, { label: string; confirm: ConfirmationConfig }> = {
+      [TypeFacture.DEVIS]: {
+        label: 'Devis',
+        confirm: {
+          title: 'Générer la facture Devis',
+          message: `Voulez-vous générer une facture Devis pour ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT`,
+          confirmText: 'Oui, générer',
+          cancelText: 'Annuler',
+          type: 'info'
+        }
+      },
+      [TypeFacture.PRO_FORMA]: {
+        label: 'Pro-forma',
+        confirm: {
+          title: 'Générer la facture Pro-forma',
+          message: `Confirmez-vous la génération de la facture Pro-forma pour la réservation ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT`,
+          confirmText: 'Oui, générer',
+          cancelText: 'Annuler',
+          type: 'info'
+        }
+      },
+      [TypeFacture.FINALE]: {
+        label: 'Facture Finale',
+        confirm: {
+          title: 'Générer la facture Finale',
+          message: `Voulez-vous générer la facture Finale définitive pour la réservation ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT — Reste à payer : ${montantRestant} DT`,
+          confirmText: 'Oui, générer',
+          cancelText: 'Annuler',
+          type: 'warning'
+        }
+      }
     };
 
-    const confirmation = confirm(
-      `Générer une facture ${typeLabels[typeFacture]} pour ${reservation.referenceReservation} ?\n` +
-      `Montant: ${reservation.montantTotal.toFixed(2)} DT`
-    );
+    const config = configs[typeFacture];
 
-    if (!confirmation) return;
+    // 1. Demande de confirmation via notre ConfirmationService
+    const confirmed = await this.confirmationService.confirm(config.confirm);
+    if (!confirmed) return;
 
+    // 2. Appel API + notifications toast
     this.generatingFacture.set({
       id: reservation.idReservation,
       type: typeFacture
@@ -319,23 +355,21 @@ export class ReservationsAdminComponent implements OnInit {
       typeFacture
     ).subscribe({
       next: (facture) => {
-        this.successMessage.set(
-          `Facture ${typeLabels[typeFacture]} ${facture.numeroFacture} générée !`
-        );
         this.generatingFacture.set(null);
+        this.notificationService.success(
+          `${config.label} n° ${facture.numeroFacture} générée avec succès pour ${reservation.referenceReservation}.`,
+          4000
+        );
 
-        // Télécharger automatiquement
-        setTimeout(() => {
-          this.factureService.downloadFacturePdf(
-            facture.idFacture,
-            facture.numeroFacture
-          );
-        }, 500);
+        // téléchargez automatiquement le PDF
+        this.factureService.downloadFacturePdf(facture.idFacture, facture.numeroFacture);
       },
       error: (error) => {
-        this.errorMessage.set(error?.error?.message || 'Impossible de générer la facture');
         this.generatingFacture.set(null);
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        this.notificationService.error(
+          error.error?.message || `Erreur lors de la génération de la ${config.label.toLowerCase()}.`,
+          4000
+        );
       }
     });
   }

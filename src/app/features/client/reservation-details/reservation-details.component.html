@@ -294,10 +294,13 @@
                     <div class="series-numbers">
                       <i class="fas fa-barcode"></i>
                       <div class="series-content">
-                      <span class="series-label">N° de série:</span>
-                      <span class="series-list">{{ ligne.numerosSeries.join('\n') }}</span>
+                        <span class="series-label">N° de série:</span>
+                    @for (numero of getNumerosSeriesTries(ligne.numerosSeries); track numero) {
+                      <span class="series-list">{{ numero }}</span>
+                    }
                       </div>
                     </div>
+
                   }
 
                   <div class="produit-montant">
@@ -638,10 +641,17 @@
       </div>
 
       <div class="modal-body">
-        @if (errorMessage()) {
-          <div class="alert alert-danger">
+        @if (modalErrorMessage()) {
+          <div class="modal-error-alert" role="alert">
             <i class="fas fa-exclamation-triangle"></i>
-            {{ errorMessage() }}
+            <span>{{ modalErrorMessage() }}</span>
+            <button
+              type="button"
+              class="btn-close-alert"
+              (click)="modalErrorMessage.set('')"
+              aria-label="Fermer le message d'erreur">
+              <i class="fas fa-times"></i>
+            </button>
           </div>
         }
 
@@ -778,10 +788,17 @@
       </div>
 
       <div class="modal-body">
-        @if (errorMessage()) {
-          <div class="alert alert-danger">
+        @if (modalErrorMessage()) {
+          <div class="modal-error-alert" role="alert">
             <i class="fas fa-exclamation-triangle"></i>
-            {{ errorMessage() }}
+            <span>{{ modalErrorMessage() }}</span>
+            <button
+              type="button"
+              class="btn-close-alert"
+              (click)="modalErrorMessage.set('')"
+              aria-label="Fermer le message d'erreur">
+              <i class="fas fa-times"></i>
+            </button>
           </div>
         }
 

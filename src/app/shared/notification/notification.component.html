@@ -13,9 +13,6 @@
       class="notification-content"
       [class]="getNotificationClass()"
     >
-      <div class="notification-icon" *ngIf="config.showIcon !== false">
-        {{ getIcon() }}
-      </div>
 
       <div class="notification-message">
         {{ config.message }}

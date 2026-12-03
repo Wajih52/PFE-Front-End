@@ -1,6 +1,6 @@
 // src/app/features/client/reservation-details/reservation-details.component.ts
 
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -23,6 +23,8 @@ import { FactureResponse } from '../../../core/models/facture.model';
 import {AvisService} from '../../../services/avis.service';
 import {ScrollService} from '../../../services/scroll.service';
 import {OnboardingTourService} from '../../../services/onboarding-tour.service';
+import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
 
 @Component({
@@ -44,6 +46,8 @@ export class ReservationDetailsComponent implements OnInit {
   private avisService = inject(AvisService);
   private scrollService =inject(ScrollService);
   private onboardingTour = inject(OnboardingTourService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private destroyRef = inject(DestroyRef);
 
   // Signals
   reservation = signal<ReservationResponseDto | null>(null);
@@ -95,6 +99,8 @@ export class ReservationDetailsComponent implements OnInit {
   afficherPulseGuide = signal<boolean>(false);
   private guideDejaTente = false;
 
+  modalErrorMessage = signal<string>('');
+
   ngOnInit(): void {
 
 
@@ -120,6 +126,21 @@ export class ReservationDetailsComponent implements OnInit {
       this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideReservationDetails());
     }
 
+    this.realtimeSync
+      .onModuleUpdate(['FACTURE', 'RESERVATION'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (!this.idReservation) return;
+        if (event.entityId && event.entityId !== this.idReservation) return;
+
+        if (event.module === 'FACTURE') {
+          this.chargerFactures(true);
+        } else if (event.module === 'RESERVATION') {
+          if (!this.showAjouterLigneModal() && !this.showEditerLigneModal()) {
+            this.chargerReservation(this.idReservation);
+          }
+        }
+      });
   }
 
   /**
@@ -149,11 +170,13 @@ export class ReservationDetailsComponent implements OnInit {
     });
   }
 
-  chargerFactures(): void {
+  chargerFactures(silent : boolean = false): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
 
-    this.loadingFactures.set(true);
+    if (!silent) {
+      this.loadingFactures.set(true);
+    }
 
     this.factureService.getFacturesByReservation(+id).subscribe({
       next: (factures) => {
@@ -212,13 +235,12 @@ export class ReservationDetailsComponent implements OnInit {
   }
 
   onDatesChange(): void {
-    const res = this.reservation();
     const formulaire = this.formulaireLigne();
 
-    if (formulaire.dateDebut > formulaire.dateFin) {
-      this.errorMessage.set('La date de début est supérieur à la date de fin'); // Recharge tout + recalcule disponibilités
-    }else {
-      this.errorMessage.set('')
+    if (formulaire.dateDebut && formulaire.dateFin && formulaire.dateDebut > formulaire.dateFin) {
+      this.modalErrorMessage.set('La date de début est supérieure à la date de fin.');
+    } else {
+      this.modalErrorMessage.set('');
     }
   }
   // ============================================
@@ -239,7 +261,7 @@ export class ReservationDetailsComponent implements OnInit {
       dateFin: res.dateFin,
       observations: ''
     });
-    this.errorMessage.set('');
+    this.modalErrorMessage.set('');
     this.showAjouterLigneModal.set(true);
   }
 
@@ -249,25 +271,25 @@ export class ReservationDetailsComponent implements OnInit {
   ajouterNouvelleLigne(): void {
     const res = this.reservation();
     const formulaire = this.formulaireLigne();
+    this.modalErrorMessage.set('');
 
     if (!res || !formulaire.idProduit) {
-      this.errorMessage.set('Veuillez sélectionner un produit.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Veuillez sélectionner un produit.');
       return;
     }
 
     if (!formulaire.dateDebut || !formulaire.dateFin) {
-      this.errorMessage.set('Les dates sont obligatoires.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Les dates sont obligatoires.');
+      return;
+    }
+
+    if (formulaire.dateDebut > formulaire.dateFin) {
+      this.modalErrorMessage.set('La date de début est supérieure à la date de fin.');
       return;
     }
 
     if (formulaire.quantite < 1) {
-      this.errorMessage.set('La quantité doit être au moins 1.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('La quantité doit être au moins 1.');
       return;
     }
 
@@ -277,16 +299,17 @@ export class ReservationDetailsComponent implements OnInit {
       formulaire
     ).subscribe({
       next: (ligneCree) => {
+        this.modalErrorMessage.set('');
         this.successMessage.set(` Ligne "${ligneCree.nomProduit}" ajoutée avec succès !`);
         this.showAjouterLigneModal.set(false);
         setTimeout(() => this.successMessage.set(''), 3000);
         // Recharger la réservation pour voir les changements
         this.chargerReservation(res.idReservation);
+        this.chargerFactures(true);
       },
       error: (error) => {
         console.error('Erreur lors de l\'ajout:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible d\'ajouter la ligne. Vérifiez la disponibilité.');
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        this.modalErrorMessage.set(error.error?.message || 'Impossible d\'ajouter la ligne. Vérifiez la disponibilité.');
       }
     });
   }
@@ -307,7 +330,7 @@ export class ReservationDetailsComponent implements OnInit {
       dateFin: ligne.dateFin,
       observations: ligne.observations || ''
     });
-    this.errorMessage.set('');
+    this.modalErrorMessage.set('');
     this.showEditerLigneModal.set(true);
   }
 
@@ -320,17 +343,15 @@ export class ReservationDetailsComponent implements OnInit {
 
     if (!ligne) return;
 
+    this.modalErrorMessage.set('');
+
     if (!formulaire.dateDebut || !formulaire.dateFin) {
-      this.errorMessage.set('Les dates sont obligatoires.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Les dates sont obligatoires.');
       return;
     }
 
     if (formulaire.quantite < 1) {
-      this.errorMessage.set('La quantité doit être au moins 1.');
-      this.scrollService.scrollToFirstError();
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('La quantité doit être au moins 1.');
       return;
     }
 
@@ -342,6 +363,7 @@ export class ReservationDetailsComponent implements OnInit {
       next: (ligneModifiee) => {
         this.successMessage.set(` Ligne "${ligneModifiee.nomProduit}" modifiée avec succès !`);
         this.showEditerLigneModal.set(false);
+        this.modalErrorMessage.set('');
         // Recharger la réservation
         const res = this.reservation();
         if (res) this.chargerReservation(res.idReservation);
@@ -349,8 +371,8 @@ export class ReservationDetailsComponent implements OnInit {
       },
       error: (error) => {
         console.error('Erreur lors de la modification:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible de modifier la ligne. Vérifiez la disponibilité.');
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        this.modalErrorMessage.set(
+          error.error?.message || 'Impossible de modifier la ligne. Vérifiez la disponibilité.');
       }
     });
   }
@@ -525,18 +547,21 @@ export class ReservationDetailsComponent implements OnInit {
     const reservation = this.reservation();
     if (!reservation) return;
 
-    this.reservationService.annulerReservationParClient(
-      reservation.idReservation,
-      this.motifAnnulation()
-    ).subscribe({
+    const motif = this.motifAnnulation().trim();
+
+    const requete$ = this.isAdminOuManager()
+      ? this.reservationService.annulerDevisParAdmin(reservation.idReservation, motif)
+      : this.reservationService.annulerReservationParClient(reservation.idReservation, motif);
+
+    requete$.subscribe({
       next: () => {
-        this.successMessage.set(' Réservation annulée avec succès.');
+        this.successMessage.set('Réservation annulée avec succès.');
         this.showAnnulerModal.set(false);
 
-        // Rediriger vers mes commandes après 2 secondes
+        // Redirige vers /admin/reservations pour l'admin ou /client/mes-commandes pour le client
         setTimeout(() => {
-          this.router.navigate(['/client/mes-commandes']);
-        }, 2000);
+          this.retourListeCommandes();
+        }, 1500);
       },
       error: (error) => {
         console.error('Erreur lors de l\'annulation:', error);
@@ -587,23 +612,46 @@ export class ReservationDetailsComponent implements OnInit {
     this.showAjouterLigneModal.set(false);
     this.showEditerLigneModal.set(false);
     this.showSupprimerLigneModal.set(false);
-
+    this.modalErrorMessage.set('')
 
   }
 
   peutModifier(): boolean {
     const res = this.reservation();
     if (!res) return false;
-    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE') &&
-      new Date(res.dateDebut) > new Date();
+
+    if (res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
+      return false;
+    }
+
+    // Admin / Manager : autorisé même aujourd'hui tant que non livrée
+    if (this.isAdminOuManager()) {
+      return !this.estDejaLivreeOuRetournee(res);
+    }
+
+    // Client : autorisé uniquement avant le jour J
+    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
+      && this.estAvantJourJ(res.dateDebut);
   }
 
   peutAnnuler(): boolean {
     const res = this.reservation();
     if (!res) return false;
-    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE') &&
-      new Date(res.dateDebut) > new Date();
+
+    if (res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
+      return false;
+    }
+
+    // Admin / Manager : autorisé même aujourd'hui tant que non livrée
+    if (this.isAdminOuManager()) {
+      return !this.estDejaLivreeOuRetournee(res);
+    }
+
+    // Client : autorisé uniquement avant le jour J
+    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
+      && this.estAvantJourJ(res.dateDebut);
   }
+
 
   formatDate(dateString: string): string {
     const date = new Date(dateString);
@@ -630,6 +678,13 @@ export class ReservationDetailsComponent implements OnInit {
 
   getStatutBadgeClass(statut: string): string {
     return this.reservationService.getStatutBadgeClass(statut as any);
+  }
+
+  getNumerosSeriesTries(numeros?: string[]): string[] {
+    if (!numeros) return [];
+    return [...numeros].sort((a, b) =>
+      a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    );
   }
 
   retourListeCommandes(): void {
@@ -693,6 +748,25 @@ export class ReservationDetailsComponent implements OnInit {
         this.afficherPulseGuide.set(false);
       }, 450);
     }
+  }
+
+  private isAdminOuManager(): boolean {
+    return this.storage.isAdmin() || this.storage.hasRole('MANAGER');
+  }
+
+  private estDejaLivreeOuRetournee(res: ReservationResponseDto): boolean {
+    const statutsBloques = ['LIVREE', 'RETOUR', 'RETOUR_PARTIEL', 'RETOURNEE', 'ANNULEE'];
+    return !!res.statutLivraisonRes && statutsBloques.includes(res.statutLivraisonRes);
+  }
+
+  private estAvantJourJ(dateDebutStr: string): boolean {
+    const aujourdhui = new Date();
+    aujourdhui.setHours(0, 0, 0, 0);
+
+    const dateDebut = new Date(dateDebutStr);
+    dateDebut.setHours(0, 0, 0, 0);
+
+    return dateDebut > aujourdhui;
   }
 
   relancerGuide(): void {

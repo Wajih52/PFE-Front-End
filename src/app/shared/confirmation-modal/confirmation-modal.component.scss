@@ -36,16 +36,16 @@
   }
 
   &.info {
-    border-top: 5px solid #17a2b8;
+    border-top: 5px solid #C8A882;
   }
 
   .message-text {
-    white-space: normal; // ✅ CHANGÉ de pre-line à normal
+    white-space: normal;
     line-height: 1.6;
     margin: 1rem 0;
     color: #666;
 
-    // ✅ AJOUTÉ: Styles pour le contenu HTML
+    // styles pour le contenu HTML
     strong {
       color: #333;
       font-weight: 600;
@@ -89,6 +89,10 @@
 .modal-icon {
   font-size: 60px;
   margin-bottom: 20px;
+}
+
+.modal.info .modal-icon {
+  color: #C8A882;
 }
 
 h2 {
@@ -151,7 +155,13 @@ p {
 }
 
 .modal.info .btn-confirm {
-  background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+  background: linear-gradient(135deg, #C8A882 0%, #b89872 100%);
+  color: white;
+  box-shadow: 0 4px 15px rgba(200, 168, 130, 0.35);
+
+  &:hover {
+    box-shadow: 0 6px 20px rgba(200, 168, 130, 0.45);
+  }
 }
 
 .prompt-input-wrapper {
