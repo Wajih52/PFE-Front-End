@@ -127,10 +127,14 @@ export class DetailFactureClientComponent implements OnInit {
         return 'fa-clock';
       case StatutFacture.EN_ATTENTE_LIVRAISON:
         return 'fa-truck';
+      case StatutFacture.LIVREE:
+        return 'fa-box-open';
       case StatutFacture.A_REGLER:
         return 'fa-exclamation-circle';
       case StatutFacture.PAYEE:
         return 'fa-check-circle';
+      case StatutFacture.REMPLACEE:
+        return 'fa-exchange-alt';
       case StatutFacture.ANNULEE:
         return 'fa-times-circle';
       default:

@@ -231,7 +231,7 @@
             @if (factures().has(reservation.idReservation)) {
               <div class="factures-list">
                 @for (facture of getFactures(reservation.idReservation); track facture.idFacture) {
-                  <div class="facture-item">
+                  <div class="facture-item" [class.facture-archivee]="isFactureInactive(facture.statutFacture)">
                     <div class="facture-info">
                       <i class="fas fa-file-pdf"></i>
                       <span class="facture-numero">{{ facture.numeroFacture }}</span>

@@ -14,7 +14,7 @@ import {
   StatutFactureLabels,
   StatutFactureBadgeClasses,
   formatMontantTND,
-  formatDateFacture
+  formatDateFacture, isFactureInactive
 } from '../../../core/models/facture.model';
 
 @Component({
@@ -49,14 +49,19 @@ export class MesFacturesComponent implements OnInit {
   readonly typeLabels = TypeFactureLabels;
   readonly statutLabels = StatutFactureLabels;
   readonly badgeClasses = StatutFactureBadgeClasses;
+  readonly isInactive = isFactureInactive;
 
   // Statistiques rapides
   get totalFactures(): number {
-    return this.factures.length;
+    return this.facturesActives.length;
+  }
+
+  get facturesActives(): FactureResponse[] {
+    return this.factures.filter(f => !isFactureInactive(f.statutFacture));
   }
 
   get montantTotal(): number {
-    return this.factures.reduce((sum, f) => sum + f.montantTTC, 0);
+    return this.facturesActives.reduce((sum, f) => sum + f.montantTTC, 0);
   }
 
   get facturesEnAttente(): number {
@@ -197,10 +202,14 @@ export class MesFacturesComponent implements OnInit {
         return 'fa-clock';
       case StatutFacture.EN_ATTENTE_LIVRAISON:
         return 'fa-truck';
+      case StatutFacture.LIVREE:
+        return 'fa-box-open';
       case StatutFacture.A_REGLER:
         return 'fa-exclamation-circle';
       case StatutFacture.PAYEE:
         return 'fa-check-circle';
+      case StatutFacture.REMPLACEE:
+        return 'fa-exchange-alt';
       case StatutFacture.ANNULEE:
         return 'fa-times-circle';
       default:

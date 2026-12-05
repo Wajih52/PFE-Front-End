@@ -83,6 +83,9 @@
           <option [value]="StatutFacture.PAYEE">
             {{ statutLabels[StatutFacture.PAYEE] }}
           </option>
+          <option [value]="StatutFacture.REMPLACEE">
+            {{ statutLabels[StatutFacture.REMPLACEE] }}
+          </option>
           <option [value]="StatutFacture.ANNULEE">
             {{ statutLabels[StatutFacture.ANNULEE] }}
           </option>
@@ -150,7 +153,7 @@
   @if (!loading && facturesFiltrees.length > 0) {
     <div class="factures-grid">
       @for (facture of facturesFiltrees; track facture.idFacture) {
-        <div class="facture-card">
+        <div class="facture-card" [class.facture-archivee]="isInactive(facture.statutFacture)">
           <!-- En-tête de la carte -->
           <div class="card-header">
             <div class="header-left">
@@ -205,7 +208,7 @@
                 <span class="material-symbols-outlined cl-secondary">payments</span>
                 Montant TTC
               </span>
-              <span class="value montant" >{{ formatMontant(facture.montantTTC-(facture.montantRemise ||0)) }}</span>
+              <span class="value montant" >{{ formatMontant(facture.montantTTC) }}</span>
             </div>
 
             <!-- Alerte si en attente de paiement -->

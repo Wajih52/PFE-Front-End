@@ -386,8 +386,7 @@ export class ReservationsAdminComponent implements OnInit {
         return reservation.statutReservation === 'CONFIRME';
 
       case TypeFacture.FINALE:
-        return reservation.statutReservation === 'TERMINE' &&
-          reservation.paiementComplet;
+        return reservation.statutReservation === 'TERMINE' ;
 
       default:
         return false;

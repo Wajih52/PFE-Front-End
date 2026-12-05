@@ -26,7 +26,7 @@
       <label>Statut :</label>
       <select [(ngModel)]="filtreStatut" (ngModelChange)="appliquerFiltres()" class="form-select">
         <option value="TOUS">Tous</option>
-        <option *ngFor="let statut of [StatutFacture.EN_ATTENTE_VALIDATION_CLIENT, StatutFacture.EN_ATTENTE_LIVRAISON, StatutFacture.A_REGLER, StatutFacture.PAYEE, StatutFacture.ANNULEE]" [value]="statut">
+        <option *ngFor="let statut of [StatutFacture.EN_ATTENTE_VALIDATION_CLIENT, StatutFacture.EN_ATTENTE_LIVRAISON, StatutFacture.LIVREE, StatutFacture.A_REGLER, StatutFacture.PAYEE, StatutFacture.REMPLACEE, StatutFacture.ANNULEE]" [value]="statut">
           {{ statutLabels[statut] }}
         </option>
       </select>

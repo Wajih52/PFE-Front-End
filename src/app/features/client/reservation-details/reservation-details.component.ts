@@ -19,7 +19,12 @@ import {LigneReservationService} from '../../../services/ligne-reservation.servi
 import {ProduitService} from '../../../services/produit.service';
 import {StorageService} from '../../../core/services/storage.service';
 import { FactureService } from '../../../services/facture.service';
-import { FactureResponse } from '../../../core/models/facture.model';
+import {
+  FactureResponse,
+  isFactureInactive,
+  StatutFactureBadgeClasses,
+  StatutFactureLabels, trierFacturesActivesEnPremier
+} from '../../../core/models/facture.model';
 import {AvisService} from '../../../services/avis.service';
 import {ScrollService} from '../../../services/scroll.service';
 import {OnboardingTourService} from '../../../services/onboarding-tour.service';
@@ -93,6 +98,9 @@ export class ReservationDetailsComponent implements OnInit {
 
   factures = signal<FactureResponse[]>([]);
   loadingFactures = signal<boolean>(false);
+  readonly factureStatutLabels = StatutFactureLabels;
+  readonly factureBadgeClasses = StatutFactureBadgeClasses;
+  readonly isFactureInactive = isFactureInactive;
 
   idReservation?: number;
 
@@ -180,7 +188,7 @@ export class ReservationDetailsComponent implements OnInit {
 
     this.factureService.getFacturesByReservation(+id).subscribe({
       next: (factures) => {
-        this.factures.set(factures);
+        this.factures.set(trierFacturesActivesEnPremier(factures));
         this.loadingFactures.set(false);
       },
       error: (error) => {

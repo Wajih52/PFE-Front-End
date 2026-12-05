@@ -45,32 +45,6 @@ export class DetailFactureComponent implements OnInit {
   readonly statutLabels = StatutFactureLabels;
   readonly badgeClasses = StatutFactureBadgeClasses;
 
-  // Statuts disponibles selon le type de facture
-  get statutsDisponibles(): StatutFacture[] {
-    if (!this.facture) return [];
-
-    switch (this.facture.typeFacture) {
-      case TypeFacture.DEVIS:
-        return [
-          StatutFacture.EN_ATTENTE_VALIDATION_CLIENT,
-          StatutFacture.ANNULEE
-        ];
-      case TypeFacture.PRO_FORMA:
-        return [
-          StatutFacture.EN_ATTENTE_LIVRAISON,
-          StatutFacture.ANNULEE
-        ];
-      case TypeFacture.FINALE:
-        return [
-          StatutFacture.A_REGLER,
-          StatutFacture.PAYEE,
-          StatutFacture.ANNULEE
-        ];
-      default:
-        return [];
-    }
-  }
-
   constructor(
     private factureService: FactureService,
     private reservationService: ReservationService,
@@ -123,48 +97,7 @@ export class DetailFactureComponent implements OnInit {
     );
   }
 
-  activerEditionStatut(): void {
-    if (!this.facture) return;
-    this.editingStatut = true;
-    this.nouveauStatut = this.facture.statutFacture;
-  }
 
-  annulerEditionStatut(): void {
-    this.editingStatut = false;
-    this.nouveauStatut = null;
-    this.erreur = null;
-  }
-
-  modifierStatut(): void {
-    if (!this.facture || !this.nouveauStatut) return;
-
-    if (this.nouveauStatut === this.facture.statutFacture) {
-      this.annulerEditionStatut();
-      return;
-    }
-
-    this.loading = true;
-    this.erreur = null;
-
-    this.factureService.updateStatutFacture(this.facture.idFacture, this.nouveauStatut)
-      .subscribe({
-        next: (data) => {
-          this.facture = data;
-          this.succes = 'Statut modifié avec succès';
-          this.editingStatut = false;
-          this.loading = false;
-
-          setTimeout(() => {
-            this.succes = null;
-          }, 3000);
-        },
-        error: (error) => {
-          console.error('Erreur modification statut:', error);
-          this.erreur = 'Erreur lors de la modification du statut';
-          this.loading = false;
-        }
-      });
-  }
 
   regenererPdf(): void {
     if (!this.facture) return;
@@ -231,14 +164,27 @@ export class DetailFactureComponent implements OnInit {
         return 'fa-clock';
       case StatutFacture.EN_ATTENTE_LIVRAISON:
         return 'fa-truck';
+      case StatutFacture.LIVREE:
+        return 'fa-box-open';
       case StatutFacture.A_REGLER:
         return 'fa-exclamation-circle';
       case StatutFacture.PAYEE:
         return 'fa-check-circle';
+      case StatutFacture.REMPLACEE:
+        return 'fa-exchange-alt';
       case StatutFacture.ANNULEE:
         return 'fa-times-circle';
       default:
         return 'fa-question-circle';
     }
   }
+
+  get peutModifierFacture(): boolean {
+    if (!this.facture) return false;
+    return this.facture.statutFacture !== StatutFacture.PAYEE
+      && this.facture.statutFacture !== StatutFacture.ANNULEE
+      && this.facture.statutFacture !== StatutFacture.REMPLACEE
+      && this.facture.statutFacture !== StatutFacture.LIVREE;
+  }
+
 }

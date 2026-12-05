@@ -12,7 +12,7 @@ import {
 } from '../../../core/models/reservation.model';
 import {FormsModule} from '@angular/forms';
 import { FactureService } from '../../../services/facture.service';
-import { FactureResponse } from '../../../core/models/facture.model';
+import {FactureResponse, isFactureInactive, trierFacturesActivesEnPremier} from '../../../core/models/facture.model';
 import {OnboardingTourService} from '../../../services/onboarding-tour.service';
 
 @Component({
@@ -165,7 +165,7 @@ export class MesCommandesComponent implements OnInit {
     this.factureService.getFacturesByReservation(idReservation).subscribe({
       next: (factures) => {
         const map = new Map(this.factures());
-        map.set(idReservation, factures);
+        map.set(idReservation, trierFacturesActivesEnPremier(factures));
         this.factures.set(map);
         this.loadingFactures.set(null);
       },
@@ -239,4 +239,6 @@ export class MesCommandesComponent implements OnInit {
     this.afficherPulseGuide.set(false);
     this.onboardingTour.lancerGuideCommandes(true);
   }
+
+  protected readonly isFactureInactive = isFactureInactive;
 }

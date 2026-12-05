@@ -368,7 +368,7 @@
     @if (!loadingFactures() && factures().length > 0) {
       <div class="factures-grid">
         @for (facture of factures(); track facture.idFacture) {
-          <div class="facture-card">
+          <div class="facture-card" [class.facture-archivee]="isFactureInactive(facture.statutFacture)">
             <div class="facture-header">
               <span class="facture-numero">{{ facture.numeroFacture }}</span>
               <span [class]="'badge badge-' + facture.typeFacture.toLowerCase()">

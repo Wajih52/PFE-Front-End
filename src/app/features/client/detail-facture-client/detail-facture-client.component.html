@@ -167,7 +167,7 @@
         </div>
 
         <!-- Paiement (pour factures finales uniquement) -->
-        @if (facture.typeFacture === TypeFacture.FINALE && reservation) {
+        @if ((facture.typeFacture === TypeFacture.FINALE || facture.typeFacture === TypeFacture.PRO_FORMA) && reservation) {
           <div class="detail-card paiement-card">
             <h2>
               <i class="fas fa-credit-card"></i>

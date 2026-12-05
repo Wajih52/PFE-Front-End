@@ -61,10 +61,12 @@
             <i class="fas fa-download"></i>
             Télécharger PDF
           </button>
+          @if (peutModifierFacture) {
           <button (click)="regenererPdf()" class="btn btn-secondary" [disabled]="loading">
             <i class="fas fa-sync-alt"></i>
             Régénérer PDF
           </button>
+          }
           <button (click)="retourListe()" class="btn btn-outline">
             <i class="fas fa-arrow-left"></i>
             Retour
@@ -113,38 +115,16 @@
             <i class="fas fa-flag"></i>
             Statut de la Facture
           </h2>
-
-          @if (!editingStatut) {
-            <div class="statut-display">
-              <div class="statut-badge-large" [class]="badgeClasses[facture.statutFacture]">
-                <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
-                {{ statutLabels[facture.statutFacture] }}
-              </div>
-              <button (click)="activerEditionStatut()" class="btn btn-sm btn-outline">
-                <i class="fas fa-edit"></i>
-                Modifier le statut
-              </button>
+          <div class="statut-display">
+            <div class="statut-badge-large" [class]="badgeClasses[facture.statutFacture]">
+              <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
+              {{ statutLabels[facture.statutFacture] }}
             </div>
-          } @else {
-            <div class="statut-edition">
-              <label>Nouveau statut :</label>
-              <select [(ngModel)]="nouveauStatut" class="form-select">
-                @for (statut of statutsDisponibles; track statut) {
-                  <option [value]="statut">{{ statutLabels[statut] }}</option>
-                }
-              </select>
-              <div class="edition-actions">
-                <button (click)="modifierStatut()" class="btn btn-success" [disabled]="loading">
-                  <i class="fas fa-check"></i>
-                  Valider
-                </button>
-                <button (click)="annulerEditionStatut()" class="btn btn-secondary">
-                  <i class="fas fa-times"></i>
-                  Annuler
-                </button>
-              </div>
-            </div>
-          }
+            <p class="statut-auto-hint">
+              <i class="fas fa-sync-alt"></i>
+              Mis à jour automatiquement selon l'état de la réservation, des livraisons et des paiements.
+            </p>
+          </div>
         </div>
 
         <!-- Client -->
@@ -243,7 +223,7 @@
         </div>
 
         <!-- Paiement (pour factures finales) -->
-        @if (facture.typeFacture === TypeFacture.FINALE && reservation) {
+        @if ((facture.typeFacture === TypeFacture.FINALE || facture.typeFacture === TypeFacture.PRO_FORMA) && reservation) {
           <div class="detail-card paiement-card">
             <h2>
               <i class="fas fa-credit-card"></i>
