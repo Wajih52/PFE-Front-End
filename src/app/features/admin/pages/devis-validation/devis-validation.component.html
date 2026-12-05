@@ -285,12 +285,8 @@
         <div class="section recap">
           <h3>Récapitulatif</h3>
           <div class="recap-content">
-            <div class="recap-row">
-              <span>Montant original</span>
-              <span>{{ devisEnCours()!.montantOriginal | number:'1.2-2' }} DT</span>
-            </div>
             <div class="recap-row" style="color: #4299e1; font-weight: 600;">
-              <span>Montant Total (après modification quantité ou prix unitaire)</span>
+              <span>Montant brut (avant remise)</span>
               <span>{{ calculerMontantAvantRemise() | number:'1.2-2' }} DT</span>
             </div>
             @if (remisePourcentage() || remiseMontant()) {

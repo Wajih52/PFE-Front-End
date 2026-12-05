@@ -127,14 +127,11 @@
             Récapitulatif financier
           </h2>
           <div class="montants-grid">
-            <div class="montant-row">
-              <span class="label">Montant Total</span>
-              <span class="value">
-                {{ getPrixIntermediaire(res.montantTotal,res.remisePourcentage,res.remiseMontant) | number:'1.2-2' }} DT
-              </span>
-            </div>
-
             @if (res.remisePourcentage || res.remiseMontant) {
+            <div class="montant-row">
+              <span class="label">Montant avant remise</span>
+              <span class="value">{{ res.montantOriginal | number:'1.2-2' }} DT</span>
+            </div>
               <div class="montant-row remise">
                 <span class="label">
                   <i class="fas fa-tag"></i>
@@ -553,6 +550,19 @@
           ></textarea>
         </div>
 
+        @if (modifDatesVaAnnulerRemise()) {
+          <div class="remise-warning-alert" role="alert">
+            <i class="fas fa-tags"></i>
+            <div>
+              <strong>Attention : perte de la remise commerciale</strong>
+              <p>
+                La réduction de la durée entraînera l'<strong>annulation automatique</strong>
+                de votre remise de <strong>{{ getLibelleRemise() }}</strong>.
+              </p>
+            </div>
+          </div>
+        }
+
         <div class="info-message">
           <i class="fas fa-info-circle"></i>
           <p>Le montant sera recalculé automatiquement selon la nouvelle durée.</p>
@@ -896,7 +906,19 @@
             class="form-textarea"
           ></textarea>
         </div>
-
+        @if (editionVaAnnulerRemise()) {
+          <div class="remise-warning-alert" role="alert">
+            <i class="fas fa-tags"></i>
+            <div>
+              <strong>Attention : perte de la remise commerciale</strong>
+              <p>
+                La diminution de la quantité ou de la durée réduira le montant brut de la commande.
+                La remise de <strong>{{ getLibelleRemise() }}</strong> sera
+                <strong>automatiquement annulée</strong> lors de l'enregistrement.
+              </p>
+            </div>
+          </div>
+        }
         <div class="info-message">
           <i class="fas fa-info-circle"></i>
           <p>
@@ -936,12 +958,24 @@
       </div>
 
       <div class="modal-body">
+        @if (modalErrorMessage()) {
+          <div class="modal-error-alert" role="alert">
+            <i class="fas fa-exclamation-triangle"></i>
+            <span>{{ modalErrorMessage() }}</span>
+            <button
+              type="button"
+              class="btn-close-alert"
+              (click)="modalErrorMessage.set('')"
+              aria-label="Fermer le message d'erreur">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        }
+
         <div class="warning-message">
           <i class="fas fa-exclamation-triangle"></i>
           <div>
-            <p>
-              Êtes-vous sûr de vouloir supprimer cette ligne ?
-            </p>
+            <p>Êtes-vous sûr de vouloir supprimer cette ligne ?</p>
             <div class="ligne-info">
               <strong>{{ ligneSelectionnee()?.nomProduit }}</strong>
               <div class="details">
@@ -951,6 +985,21 @@
             </div>
           </div>
         </div>
+
+        @if (aUneRemiseActive()) {
+          <div class="remise-warning-alert" role="alert">
+            <i class="fas fa-tags"></i>
+            <div>
+              <strong>Attention : perte de la remise commerciale</strong>
+              <p>
+                Cette réservation bénéficie d'une remise de
+                <strong>{{ getLibelleRemise() }}</strong> accordée sur le devis initial.
+                La suppression de ce produit <strong>annulera automatiquement cette remise</strong>
+                et la facture sera recalculée au tarif standard.
+              </p>
+            </div>
+          </div>
+        }
 
         <div class="info-message">
           <i class="fas fa-info-circle"></i>

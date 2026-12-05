@@ -205,20 +205,8 @@ export class ReservationDetailsComponent implements OnInit {
       this.router.navigate(['/admin/factures', facture.idFacture]);
     }
   }
-   getPrixIntermediaire(
-    montantTotal: number,
-    remisePourcentage?: number,
-    remiseMontant?: number
-  ): number {
-    if (remisePourcentage != null&& remisePourcentage > 0) {
-      return montantTotal / (1 - remisePourcentage / 100);
-    }
-    if (remiseMontant != null  && remiseMontant > 0) {
-      return montantTotal + remiseMontant;
 
-    }
-    return montantTotal; // aucune remise
-  }
+
 
   /**
    * Charger la liste des produits pour ajouter une ligne
@@ -367,6 +355,7 @@ export class ReservationDetailsComponent implements OnInit {
         // Recharger la réservation
         const res = this.reservation();
         if (res) this.chargerReservation(res.idReservation);
+        this.chargerFactures(true);
         setTimeout(() => this.successMessage.set(''), 3000);
       },
       error: (error) => {
@@ -387,6 +376,7 @@ export class ReservationDetailsComponent implements OnInit {
   ouvrirModalSupprimerLigne(ligne: LigneReservationResponseDto): void {
     this.ligneSelectionnee.set(ligne);
     this.errorMessage.set('');
+    this.modalErrorMessage.set('');
     this.showSupprimerLigneModal.set(true);
   }
 
@@ -396,21 +386,29 @@ export class ReservationDetailsComponent implements OnInit {
   confirmerSuppressionLigne(): void {
     const ligne = this.ligneSelectionnee();
     if (!ligne) return;
+    this.modalErrorMessage.set('');
 
     this.ligneReservationService.supprimerLigne(ligne.idLigneReservation).subscribe({
       next: (response) => {
-        this.successMessage.set(` Ligne "${ligne.nomProduit}" supprimée avec succès !`);
+        const avaitRemise = this.aUneRemiseActive();
+        this.successMessage.set(
+          avaitRemise
+            ? `Ligne "${ligne.nomProduit}" supprimée. La remise commerciale a été annulée suite à la baisse du montant.`
+            : `Ligne "${ligne.nomProduit}" supprimée avec succès !`
+        );
         this.showSupprimerLigneModal.set(false);
-        // Recharger la réservation
         const res = this.reservation();
-        if (res) this.chargerReservation(res.idReservation);
+        if (res) {
+          this.chargerReservation(res.idReservation);
+          this.chargerFactures(true);
+        }
         setTimeout(() => this.successMessage.set(''), 3000);
       },
       error: (error) => {
         console.error('Erreur lors de la suppression:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible de supprimer la ligne.');
-        this.showSupprimerLigneModal.set(false);
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        this.modalErrorMessage.set(
+          error.error?.message || 'Impossible de supprimer la ligne.'
+        );
       }
     });
   }
@@ -515,6 +513,7 @@ export class ReservationDetailsComponent implements OnInit {
         this.showModifierLigneModal.set(false);
         // Recharger les données
         this.chargerReservation(reservation.idReservation);
+        this.chargerFactures(true);
         this.scrollService.scrollToTop();
         setTimeout(() => this.successMessage.set(''), 3000);
       },
@@ -757,6 +756,69 @@ export class ReservationDetailsComponent implements OnInit {
   private estDejaLivreeOuRetournee(res: ReservationResponseDto): boolean {
     const statutsBloques = ['LIVREE', 'RETOUR', 'RETOUR_PARTIEL', 'RETOURNEE', 'ANNULEE'];
     return !!res.statutLivraisonRes && statutsBloques.includes(res.statutLivraisonRes);
+  }
+
+  /**
+   * Indique si la réservation bénéficie actuellement d'une remise globale
+   */
+  aUneRemiseActive(): boolean {
+    const res = this.reservation();
+    if (!res) return false;
+    return (res.remiseMontant != null && res.remiseMontant > 0)
+      || (res.remisePourcentage != null && res.remisePourcentage > 0);
+  }
+
+  /**
+   * Retourne le libellé lisible de la remise active (ex: "25.00 DT" ou "10%")
+   */
+  getLibelleRemise(): string {
+    const res = this.reservation();
+    if (!res) return '';
+    if (res.remiseMontant != null && res.remiseMontant > 0) {
+      return `${res.remiseMontant.toFixed(2)} DT`;
+    }
+    if (res.remisePourcentage != null && res.remisePourcentage > 0) {
+      return `${res.remisePourcentage}%`;
+    }
+    return '';
+  }
+
+  /**
+   * Détecte en direct dans la modale d'édition si la nouvelle quantité ou durée
+   * fait baisser le montant brut (ce qui déclenchera l'annulation de la remise)
+   */
+  editionVaAnnulerRemise(): boolean {
+    if (!this.aUneRemiseActive()) return false;
+    const ligne = this.ligneSelectionnee();
+    const form = this.formulaireLigne();
+    if (!ligne || !form.dateDebut || !form.dateFin || form.dateDebut > form.dateFin) {
+      return false;
+    }
+
+    const anciensJours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
+    const nouveauxJours = this.calculerJours(form.dateDebut, form.dateFin);
+
+    const ancienSousTotal = ligne.quantite * ligne.prixUnitaire * anciensJours;
+    const nouveauSousTotal = (form.quantite || 0) * ligne.prixUnitaire * nouveauxJours;
+
+    return nouveauSousTotal < (ancienSousTotal - 0.01);
+  }
+
+  /**
+   * Détecte en direct dans la modale de modification de dates si la durée diminue
+   */
+  modifDatesVaAnnulerRemise(): boolean {
+    if (!this.aUneRemiseActive()) return false;
+    const ligne = this.ligneSelectionnee();
+    const debut = this.nouvelleDateDebut();
+    const fin = this.nouvelleDateFin();
+    if (!ligne || !debut || !fin || debut > fin) {
+      return false;
+    }
+
+    const anciensJours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
+    const nouveauxJours = this.calculerJours(debut, fin);
+    return nouveauxJours < anciensJours;
   }
 
   private estAvantJourJ(dateDebutStr: string): boolean {

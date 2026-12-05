@@ -91,37 +91,27 @@
                 <span class="value">{{ d.nombreProduits }}</span>
               </div>
 
-              <div class="info-row">
-                <span class="label">
-                  <i class="fas fa-money-bill-wave"></i>
-                  Montant original
-                </span>
-                <span class="value">{{ d.montantOriginal | number:'1.2-2' }} DT</span>
-              </div>
-              <div class="info-row">
-                <span class="label">
-                <i class="fas fa-money-bill-wave"></i>
-               Montant Total
-                </span>
-                <span class="value">
-                {{ getPrixIntermediaire(d.montantTotal,d.remisePourcentage,d.remiseMontant) | number:'1.2-2' }} DT
-              </span>
-              </div>
-
               @if (d.remisePourcentage || d.remiseMontant) {
+                <div class="info-row">
+                    <span class="label">
+                    <i class="fas fa-money-bill-wave"></i>
+                     Montant avant remise
+                    </span>
+                  <span class="value">{{ d.montantOriginal | number:'1.2-2' }} DT</span>
+                </div>
                 <div class="info-row remise">
-                  <span class="label">
-                    <i class="fas fa-tag"></i>
-                    Remise appliquée
-                  </span>
-                  <span class="value">
+                     <span class="label">
+                       <i class="fas fa-tag"></i>
+                           Remise appliquée
+                     </span>
+                     <span class="value">
                     @if (d.remisePourcentage) {
                       -{{ d.remisePourcentage }}%
                     }
                     @if (d.remiseMontant) {
                       -{{ d.remiseMontant | number:'1.2-2' }} DT
                     }
-                  </span>
+                     </span>
                 </div>
               }
 

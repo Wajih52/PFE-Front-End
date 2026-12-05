@@ -214,6 +214,15 @@ export class DevisValidationComponent implements OnInit {
     const devis = this.devisEnCours();
     if (!devis) return;
 
+    const montantBrut = this.calculerMontantAvantRemise();
+    if (this.remiseMontant() && this.remiseMontant()! > montantBrut) {
+      this.toastr.error(
+        `La remise fixe (${this.remiseMontant()} DT) ne peut pas dépasser le montant brut (${montantBrut.toFixed(2)} DT).`,
+        'Remise invalide'
+      );
+      return;
+    }
+
     const modificationDto: DevisModificationDto = {
       idReservation: devis.idReservation,
       lignesModifiees: Array.from(this.lignesModifiees.values()).filter(
