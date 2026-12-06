@@ -7,6 +7,7 @@ import { UtilisateurService } from '../../../../services/utilisateur.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { DemandeCongeResponse, StatutDemandeConge, StatutDemandeCongeLabels } from '../../../../core/models/conge.model';
 import { UserResponse } from '../../../../core/models';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
 
 @Component({
   selector: 'app-conges-admin',
@@ -19,6 +20,7 @@ export class CongesAdminComponent implements OnInit {
   private congeService = inject(CongeService);
   private utilisateurService = inject(UtilisateurService);
   private notificationService = inject(NotificationService);
+  private confirmationService = inject(ConfirmationService);
 
   // Signals de données
   demandes = signal<DemandeCongeResponse[]>([]);
@@ -96,11 +98,16 @@ export class CongesAdminComponent implements OnInit {
     });
   }
 
-  traiterDemande(demande: DemandeCongeResponse, accepter: boolean): void {
-    const actionLabel = accepter ? 'accepter' : 'refuser';
-    if (!confirm(`Voulez-vous vraiment ${actionLabel} la demande de ${demande.nomCompletEmploye} ?`)) {
-      return;
-    }
+  async traiterDemande(demande: DemandeCongeResponse, accepter: boolean): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: accepter ? 'Accepter la demande de congé' : 'Refuser la demande de congé',
+      message: `Voulez-vous vraiment ${accepter ? 'accepter' : 'refuser'} la demande de <strong>${demande.nomCompletEmploye}</strong> ?`,
+      confirmText: accepter ? 'Accepter' : 'Refuser',
+      cancelText: 'Annuler',
+      type: accepter ? 'info' : 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.isLoading.set(true);
     this.congeService.traiterDemande(demande.idDemande, accepter).subscribe({

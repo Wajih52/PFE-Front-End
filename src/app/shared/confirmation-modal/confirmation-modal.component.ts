@@ -40,7 +40,7 @@ export class ConfirmationModalComponent implements OnInit {
 
   confirm(): void {
     if (this.config?.isPrompt) {
-      if (!this.inputValue.trim()) return;
+      if (!this.config?.allowEmpty && !this.inputValue.trim()) return;
       this.config?.onConfirm(this.inputValue);
     } else {
       this.config?.onConfirm();

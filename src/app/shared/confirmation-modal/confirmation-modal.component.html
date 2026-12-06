@@ -39,7 +39,7 @@
       </button>
       <button class="btn-confirm"
               (click)="confirm()"
-              [disabled]="config?.isPrompt && !inputValue.trim()">
+              [disabled]="config?.isPrompt && !config?.allowEmpty && !inputValue.trim()">
         {{ config?.confirmText || 'Confirmer' }}
       </button>
     </div>

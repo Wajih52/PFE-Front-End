@@ -9,6 +9,7 @@ import {Toast, ToastrService} from 'ngx-toastr';
 import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
 import {StorageService} from '../../../core/services/storage.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationService} from '../../../core/services/confirmation.service';
 
 // Interface pour le groupement
 interface NotificationGroup {
@@ -37,6 +38,7 @@ export class MesNotificationsComponent implements OnInit {
   private realtimeSync = inject(RealtimeSyncService);
   private storage = inject(StorageService);
   private destroyRef = inject(DestroyRef);
+  private confirmationService = inject(ConfirmationService);
 
   // État
   toutesNotifications = signal<NotificationResponse[]>([]);
@@ -208,15 +210,23 @@ export class MesNotificationsComponent implements OnInit {
   /**
    * Supprimer une notification
    */
-  supprimerNotification(event: Event, notification: NotificationResponse): void {
+  async supprimerNotification(event: Event, notification: NotificationResponse): Promise<void> {
     event.stopPropagation();
 
-    if (!confirm('Supprimer cette notification ?')) return;
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Supprimer la notification',
+      message: 'Voulez-vous vraiment supprimer cette notification ?',
+      confirmText: 'Supprimer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.notificationPersistService.supprimerNotification(notification.idNotification).subscribe({
       next: () => {
-        const notifications = this.toutesNotifications().filter(n =>
-          n.idNotification !== notification.idNotification
+        const notifications = this.toutesNotifications().filter(
+          n => n.idNotification !== notification.idNotification
         );
         this.toutesNotifications.set(notifications);
         this.notificationToast.success('Notification supprimée');
@@ -227,15 +237,21 @@ export class MesNotificationsComponent implements OnInit {
   /**
    * Marquer toutes comme lues
    */
-  marquerToutesCommeLues(): void {
+  async marquerToutesCommeLues(): Promise<void> {
     if (this.nombreNonLues() === 0) {
       this.notificationToast.info('Aucune notification non lue');
       return;
     }
 
-    if (!confirm(`Marquer les ${this.nombreNonLues()} notifications non lues comme lues ?`)) {
-      return;
-    }
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Tout marquer comme lu',
+      message: `Marquer les <strong>${this.nombreNonLues()}</strong> notifications non lues comme lues ?`,
+      confirmText: 'Confirmer',
+      cancelText: 'Annuler',
+      type: 'info'
+    });
+
+    if (!confirmed) return;
 
     this.notificationPersistService.marquerToutesCommeLues().subscribe({
       next: () => {
@@ -249,7 +265,6 @@ export class MesNotificationsComponent implements OnInit {
       }
     });
   }
-
   /**
    * Changer le filtre de statut
    */

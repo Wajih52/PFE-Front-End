@@ -12,6 +12,8 @@ import {RouterModule} from '@angular/router';
 import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
 import {ToastrService} from 'ngx-toastr';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 interface Utilisateur {
   idUtilisateur: number;
@@ -31,6 +33,8 @@ interface Utilisateur {
 export class PointageAdminComponent implements OnInit {
 
   private utilisateurService=inject(UtilisateurService)
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
   // Signals pour la vue globale
   pointagesAujourdhui = signal<PointageResponse[]>([]);
@@ -199,7 +203,7 @@ export class PointageAdminComponent implements OnInit {
   // ============ CHARGEMENT DES DONNÉES ============
 
   loadPointagesAujourdhui(silent : boolean = false): void {
-    if(silent) {
+    if(!silent) {
       this.isLoading.set(true);
     }
 
@@ -317,25 +321,23 @@ export class PointageAdminComponent implements OnInit {
 
   creerPointage(): void {
     const form = this.createForm();
-
     if (!form.idUtilisateur || !form.dateTravail) {
-      alert('Veuillez remplir tous les champs obligatoires');
+      this.notificationService.warning('Veuillez remplir tous les champs obligatoires.');
       return;
     }
 
     this.isLoading.set(true);
-
     this.pointageService.creerPointageManuel(form).subscribe({
       next: () => {
         this.closeCreateModal();
         this.loadPointagesAujourdhui();
         this.loadPointagesPeriode();
         this.isLoading.set(false);
-        alert('Pointage créé avec succès !');
+        this.notificationService.success('Pointage créé avec succès !');
       },
       error: (error) => {
         this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur lors de la création');
+        this.notificationService.error(error.error?.message || 'Erreur lors de la création');
       }
     });
   }
@@ -362,7 +364,6 @@ export class PointageAdminComponent implements OnInit {
     if (!pointage) return;
 
     this.isLoading.set(true);
-
     this.pointageService.modifierPointage(
       pointage.idPointage,
       this.editForm()
@@ -372,57 +373,66 @@ export class PointageAdminComponent implements OnInit {
         this.loadPointagesAujourdhui();
         this.loadPointagesPeriode();
         this.isLoading.set(false);
-        alert('Pointage modifié avec succès !');
+        this.notificationService.success('Pointage modifié avec succès !');
       },
       error: (error) => {
         this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur lors de la modification');
+        this.notificationService.error(error.error?.message || 'Erreur lors de la modification');
       }
     });
   }
 
-  supprimerPointage(idPointage: number): void {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer ce pointage ?')) {
-      return;
-    }
+  async supprimerPointage(idPointage: number): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Supprimer le pointage',
+      message: 'Êtes-vous sûr de vouloir supprimer ce pointage ? Cette action est irréversible.',
+      confirmText: 'Supprimer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.isLoading.set(true);
-
     this.pointageService.supprimerPointage(idPointage).subscribe({
       next: () => {
         this.loadPointagesAujourdhui();
         this.loadPointagesPeriode();
         this.isLoading.set(false);
-        alert('Pointage supprimé avec succès !');
+        this.notificationService.success('Pointage supprimé avec succès !');
       },
       error: (error) => {
         this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur lors de la suppression');
+        this.notificationService.error(error.error?.message || 'Erreur lors de la suppression');
       }
     });
   }
 
-  marquerAbsents(): void {
-    if (!confirm('Marquer tous les employés sans pointage comme absents ?')) {
-      return;
-    }
+  async marquerAbsents(): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Marquer les absents',
+      message: 'Marquer tous les employés sans pointage aujourd\'hui comme absents ?',
+      confirmText: 'Oui, marquer',
+      cancelText: 'Annuler',
+      type: 'warning'
+    });
+
+    if (!confirmed) return;
 
     this.isLoading.set(true);
-
     this.pointageService.marquerAbsents().subscribe({
       next: () => {
         this.loadPointagesAujourdhui();
         this.loadPointagesPeriode();
         this.isLoading.set(false);
-        alert('Absents marqués avec succès !');
+        this.notificationService.success('Absents marqués avec succès !');
       },
       error: (error) => {
         this.isLoading.set(false);
-        alert(error.error?.message || 'Erreur');
+        this.notificationService.error(error.error?.message || 'Erreur lors du marquage des absents');
       }
     });
   }
-
   // ============ NAVIGATION ============
 
   changerVue(vue: 'global' | 'employe' | 'stats'): void {

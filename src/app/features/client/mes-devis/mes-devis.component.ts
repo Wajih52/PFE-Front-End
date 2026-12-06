@@ -12,6 +12,7 @@ import {OnboardingTourService} from '../../../services/onboarding-tour.service';
 import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
 import {ToastrService} from 'ngx-toastr';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {NotificationService} from '../../../services/notification.service';
 
 @Component({
   selector: 'app-mes-devis',
@@ -26,6 +27,7 @@ export class MesDevisComponent implements OnInit {
   private factureService = inject(FactureService);
   private notificationPersist = inject(NotificationPersistantService)
   private onboardingTour = inject(OnboardingTourService);
+  private notificationService = inject(NotificationService);
 
   private realtimeSync = inject(RealtimeSyncService);
   private toastr = inject(ToastrService);
@@ -197,12 +199,20 @@ export class MesDevisComponent implements OnInit {
           );
           this.downloadingFacture.set(null);
         } else {
-          alert('Aucune facture disponible pour ce devis');
+          // Si aucune facture devis n'existe ou en cas d'erreur :
+          this.toastr.info(
+            'Le document PDF n\'a pas encore été généré par l\'agence pour ce devis.',
+            'Devis PDF indisponible'
+          );
           this.downloadingFacture.set(null);
         }
       },
       error: (error) => {
         console.error('Erreur téléchargement facture:', error);
+        this.toastr.error(
+          'Erreur lors du téléchargement du devis PDF.',
+          'Erreur'
+        );
         this.downloadingFacture.set(null);
       }
     });

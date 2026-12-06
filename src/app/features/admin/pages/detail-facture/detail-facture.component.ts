@@ -17,6 +17,8 @@ import {
   formatDateFacture
 } from '../../../../core/models/facture.model';
 import { ReservationResponseDto } from '../../../../core/models/reservation.model';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 @Component({
   selector: 'app-detail-facture',
@@ -49,7 +51,9 @@ export class DetailFactureComponent implements OnInit {
     private factureService: FactureService,
     private reservationService: ReservationService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private confirmationService: ConfirmationService,
+    private notificationService: NotificationService
   ) {}
 
   ngOnInit(): void {
@@ -99,31 +103,32 @@ export class DetailFactureComponent implements OnInit {
 
 
 
-  regenererPdf(): void {
+  async regenererPdf(): Promise<void> {
     if (!this.facture) return;
 
-    if (!confirm('Êtes-vous sûr de vouloir régénérer le PDF de cette facture ?')) {
-      return;
-    }
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Régénérer le PDF',
+      message: `Êtes-vous sûr de vouloir régénérer le PDF de la facture <strong>${this.facture.numeroFacture}</strong> ?`,
+      confirmText: 'Oui, régénérer',
+      cancelText: 'Annuler',
+      type: 'info'
+    });
+
+    if (!confirmed) return;
 
     this.loading = true;
     this.erreur = null;
-
     this.factureService.regenererPdfFacture(this.facture.idFacture).subscribe({
       next: (data) => {
         this.facture = data;
-        this.succes = 'PDF régénéré avec succès';
+        this.notificationService.success('PDF régénéré avec succès.');
         this.loading = false;
-
-        setTimeout(() => {
-          this.succes = null;
-        }, 3000);
       },
       error: (error) => {
-
-        this.erreur = error?.error.message || 'Erreur lors de la régénération du PDF';
+        this.notificationService.error(
+          error?.error?.message || 'Erreur lors de la régénération du PDF'
+        );
         this.loading = false;
-        setTimeout(() => this.erreur = '', 3000);
       }
     });
   }

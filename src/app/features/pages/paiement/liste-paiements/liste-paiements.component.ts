@@ -16,6 +16,8 @@ import {ActionSensibleService} from '../../../../core/services/action-sensible.s
 import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
 import {ToastrService} from 'ngx-toastr';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 type TriOption = 'date' | 'montant' | 'client' | 'reservation';
 
@@ -65,6 +67,8 @@ export class ListePaiementsComponent implements OnInit {
   private realtimeSync = inject(RealtimeSyncService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
   constructor(private paiementService: PaiementService,
               private actionSensibleService: ActionSensibleService) { }
@@ -261,10 +265,16 @@ export class ListePaiementsComponent implements OnInit {
   }
 
   // Actions
-  validerPaiement(paiement: PaiementResponseDto): void {
-    if (!confirm(`Confirmer la validation du paiement ${paiement.codePaiement} de ${formatMontantTND(paiement.montantPaiement)} ?`)) {
-      return;
-    }
+  async validerPaiement(paiement: PaiementResponseDto): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Validation du paiement',
+      message: `Confirmer la validation du paiement <strong>${paiement.codePaiement}</strong> de <strong>${formatMontantTND(paiement.montantPaiement)}</strong> ?`,
+      confirmText: 'Valider',
+      cancelText: 'Annuler',
+      type: 'info'
+    });
+
+    if (!confirmed) return;
 
     this.actionSensibleService.executer(
       'Vérification de sécurité',
@@ -272,12 +282,14 @@ export class ListePaiementsComponent implements OnInit {
       (headers) => this.paiementService.validerPaiement(paiement.idPaiement, headers)
     ).subscribe({
       next: () => {
-        alert('Paiement validé avec succès');
+        this.notificationService.success('Paiement validé avec succès.');
         this.chargerPaiements();
       },
       error: (error) => {
         console.error('Erreur lors de la validation:', error);
-        alert(error.error?.message || 'Erreur lors de la validation du paiement');
+        this.notificationService.error(
+          error.error?.message || 'Erreur lors de la validation du paiement'
+        );
       }
     });
   }
@@ -296,27 +308,33 @@ export class ListePaiementsComponent implements OnInit {
 
   confirmerRefus(): void {
     if (!this.motifRefus.trim()) {
-      alert('Veuillez saisir un motif de refus');
+      this.notificationService.show({
+        message: 'Veuillez saisir un motif de refus.',
+        type: 'warning'
+      });
       return;
     }
 
     if (!this.paiementARefuser) return;
 
     const paiement = this.paiementARefuser;
-    const motif = this.motifRefus;
+    const motif = this.motifRefus.trim();
 
     this.actionSensibleService.executer(
       'Vérification de sécurité',
       `Saisissez votre mot de passe pour refuser le paiement ${paiement.codePaiement} :`,
-      (headers) => this.paiementService.refuserPaiement(paiement.idPaiement, motif,headers)).subscribe({
+      (headers) => this.paiementService.refuserPaiement(paiement.idPaiement, motif, headers)
+    ).subscribe({
       next: () => {
-        alert('Paiement refusé');
+        this.notificationService.success('Paiement refusé avec succès.');
         this.fermerModalRefus();
         this.chargerPaiements();
       },
       error: (error) => {
         console.error('Erreur lors du refus:', error);
-        alert('Erreur lors du refus du paiement');
+        this.notificationService.error(
+          error.error?.message || 'Erreur lors du refus du paiement'
+        );
       }
     });
   }

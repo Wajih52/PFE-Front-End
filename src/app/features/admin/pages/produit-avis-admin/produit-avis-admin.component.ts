@@ -6,6 +6,8 @@ import { AvisService } from '../../../../services/avis.service';
 import { ProduitService } from '../../../../services/produit.service';
 import { AvisResponseDto, AvisModerationDto, StatutAvis, StatistiquesAvisDto } from '../../../../core/models/avis.model';
 import { ProduitResponse } from '../../../../core/models';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 @Component({
   selector: 'app-produit-avis-admin',
@@ -19,6 +21,8 @@ export class ProduitAvisAdminComponent implements OnInit {
   private router = inject(Router);
   private avisService = inject(AvisService);
   private produitService = inject(ProduitService);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
   produit = signal<ProduitResponse | null>(null);
   avisList = signal<AvisResponseDto[]>([]);
@@ -117,14 +121,14 @@ export class ProduitAvisAdminComponent implements OnInit {
       statut: StatutAvis.APPROUVE,
       commentaireModeration: this.commentairesModeration[avis.idAvis]
     };
-
     this.avisService.modererAvis(dto).subscribe({
       next: () => {
         this.chargerAvis();
         this.chargerStatistiques();
         delete this.commentairesModeration[avis.idAvis];
+        this.notificationService.success('Avis approuvé avec succès.');
       },
-      error: () => alert('Erreur lors de l\'approbation')
+      error: () => this.notificationService.error('Erreur lors de l\'approbation.')
     });
   }
 
@@ -134,26 +138,35 @@ export class ProduitAvisAdminComponent implements OnInit {
       statut: StatutAvis.REJETE,
       commentaireModeration: this.commentairesModeration[avis.idAvis] || 'Contenu inapproprié'
     };
-
     this.avisService.modererAvis(dto).subscribe({
       next: () => {
         this.chargerAvis();
         this.chargerStatistiques();
         delete this.commentairesModeration[avis.idAvis];
+        this.notificationService.info('Avis rejeté.');
       },
-      error: () => alert('Erreur lors du rejet')
+      error: () => this.notificationService.error('Erreur lors du rejet.')
     });
   }
 
-  supprimerDefinitivement(avis: AvisResponseDto): void {
-    if (!confirm('Supprimer définitivement cet avis ?')) return;
+  async supprimerDefinitivement(avis: AvisResponseDto): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Supprimer définitivement',
+      message: 'Êtes-vous sûr de vouloir supprimer définitivement cet avis ? Cette action est irréversible.',
+      confirmText: 'Supprimer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.avisService.supprimerAvisDefinitivement(avis.idAvis).subscribe({
       next: () => {
         this.chargerAvis();
         this.chargerStatistiques();
+        this.notificationService.success('Avis supprimé définitivement.');
       },
-      error: () => alert('Erreur lors de la suppression')
+      error: () => this.notificationService.error('Erreur lors de la suppression.')
     });
   }
 

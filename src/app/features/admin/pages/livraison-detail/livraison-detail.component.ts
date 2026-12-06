@@ -20,8 +20,8 @@ import {
 import {StatutLivraison} from '../../../../core/models/reservation.model';
 import {StatutCompte, UserResponse} from '../../../../core/models';
 import {NotificationPersistantService} from '../../../../services/notification-persistant.service';
-import {AuthService} from '../../../../core/services/auth.service';
 import {StorageService} from '../../../../core/services/storage.service';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
 
 @Component({
   selector: 'app-livraison-detail',
@@ -38,6 +38,7 @@ export class LivraisonDetailComponent implements OnInit {
   private fb = inject(FormBuilder);
   private notificationPersist = inject(NotificationPersistantService)
   private storage = inject(StorageService);
+  private confirmationService = inject(ConfirmationService);
 
   // Données
   livraison = signal<LivraisonResponseDto | null>(null);
@@ -118,14 +119,14 @@ export class LivraisonDetailComponent implements OnInit {
       next: (users) => {
         console.log(users);
         const employesFiltres = users.filter(u => {
-          // ✅ roles est un string[], pas un UserRole[]
+          // roles est un string[], pas un UserRole[]
           const hasEmployeRole = u.roles.some(role =>
             role === 'EMPLOYE' ||
             role === 'MANAGER' ||
             role === 'ADMIN'
           );
             console.log('has employe Role ? {}',hasEmployeRole)
-          // ✅ etatCompte est un StatutCompte enum
+          // etatCompte est un StatutCompte enum
           const isActif = u.etatCompte === StatutCompte.ACTIVE;
           console.log('isActif ? {}',isActif)
 
@@ -273,10 +274,16 @@ export class LivraisonDetailComponent implements OnInit {
   /**
    * Retirer une affectation
    */
-  retirerAffectation(idAffectation: number): void {
-    if (!confirm('Êtes-vous sûr de vouloir retirer cette affectation ?')) {
-      return;
-    }
+  async retirerAffectation(idAffectation: number): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Retirer l\'affectation',
+      message: 'Êtes-vous sûr de vouloir retirer cet employé de cette livraison ?',
+      confirmText: 'Oui, retirer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.actionEnCours.set(`retirer-${idAffectation}`);
     this.errorMessage.set('');
@@ -297,7 +304,6 @@ export class LivraisonDetailComponent implements OnInit {
       }
     });
   }
-
   /**
    * Retourner à la liste
    */
@@ -329,34 +335,37 @@ export class LivraisonDetailComponent implements OnInit {
   /**
    * Marquer une ligne spécifique comme livrée
    */
-  marquerLigneLivree(idLigne: number): void {
+  async marquerLigneLivree(idLigne: number): Promise<void> {
     const livraison = this.livraison();
     if (!livraison) return;
 
-    if (confirm('Confirmer la livraison de cette ligne ?')) {
-      this.actionEnCours.set(`ligne-${idLigne}`);
-      this.errorMessage.set('');
-      this.successMessage.set('');
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Confirmer la livraison',
+      message: 'Confirmer que cette ligne de matériel a bien été livrée au client ?',
+      confirmText: 'Oui, livrée',
+      cancelText: 'Annuler',
+      type: 'info'
+    });
 
-      this.livraisonService.marquerLigneLivree(idLigne).subscribe({
-        next: (ligneUpdated) => {
-          this.successMessage.set('Ligne marquée comme livrée avec succès !');
+    if (!confirmed) return;
 
-          // Recharger les détails de la livraison pour avoir les statuts à jour
-          this.chargerLivraison();
+    this.actionEnCours.set(`ligne-${idLigne}`);
+    this.errorMessage.set('');
+    this.successMessage.set('');
 
-          this.actionEnCours.set(null);
-
-          // Effacer le message après 3 secondes
-          setTimeout(() => this.successMessage.set(''), 3000);
-        },
-        error: (error) => {
-          console.error('Erreur:', error);
-          this.errorMessage.set(error.error?.message || 'Erreur lors du marquage de la ligne.');
-          this.actionEnCours.set(null);
-        }
-      });
-    }
+    this.livraisonService.marquerLigneLivree(idLigne).subscribe({
+      next: () => {
+        this.successMessage.set('Ligne marquée comme livrée avec succès !');
+        this.chargerLivraison();
+        this.actionEnCours.set(null);
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors du marquage de la ligne.');
+        this.actionEnCours.set(null);
+      }
+    });
   }
 
   /**
@@ -412,59 +421,75 @@ export class LivraisonDetailComponent implements OnInit {
   /**
    * Marquer une ligne comme "En retour"
    */
-  marquerLigneEnRetour(idLigne: number): void {
+  async marquerLigneEnRetour(idLigne: number): Promise<void> {
     const livraison = this.livraison();
     if (!livraison) return;
 
-    if (confirm('Confirmer le début du retour de cette ligne ?')) {
-      this.actionEnCours.set(`retour-${idLigne}`);
-      this.errorMessage.set('');
-      this.successMessage.set('');
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Début du retour',
+      message: 'Confirmer le début du retour de cette ligne de matériel ?',
+      confirmText: 'Confirmer',
+      cancelText: 'Annuler',
+      type: 'warning'
+    });
 
-      this.livraisonService.marquerLigneEnRetour(idLigne).subscribe({
-        next: (ligneUpdated) => {
-          this.successMessage.set('Ligne marquée en retour avec succès !');
-          this.chargerLivraison();
-          this.actionEnCours.set(null);
-          this.notificationPersist.refreshCount();
-          setTimeout(() => this.successMessage.set(''), 3000);
-        },
-        error: (error) => {
-          console.error('Erreur:', error);
-          this.errorMessage.set(error.error?.message || 'Erreur lors du marquage en retour.');
-          this.actionEnCours.set(null);
-        }
-      });
-    }
+    if (!confirmed) return;
+
+    this.actionEnCours.set(`retour-${idLigne}`);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.livraisonService.marquerLigneEnRetour(idLigne).subscribe({
+      next: () => {
+        this.successMessage.set('Ligne marquée en retour avec succès !');
+        this.chargerLivraison();
+        this.actionEnCours.set(null);
+        this.notificationPersist.refreshCount();
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors du marquage en retour.');
+        this.actionEnCours.set(null);
+      }
+    });
   }
 
   /**
    * Marquer une ligne comme "Retournée" (complète)
    */
-  marquerLigneRetournee(idLigne: number): void {
+  async marquerLigneRetournee(idLigne: number): Promise<void> {
     const livraison = this.livraison();
     if (!livraison) return;
 
-    if (confirm('Confirmer que cette ligne est complètement retournée ? Le stock sera réintégré.')) {
-      this.actionEnCours.set(`retournee-${idLigne}`);
-      this.errorMessage.set('');
-      this.successMessage.set('');
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Confirmer le retour complet',
+      message: 'Confirmer que cette ligne est complètement retournée ?<br><strong>Le stock sera réintégré automatiquement.</strong>',
+      confirmText: 'Oui, confirmer le retour',
+      cancelText: 'Annuler',
+      type: 'info'
+    });
 
-      this.livraisonService.marquerLigneRetournee(idLigne).subscribe({
-        next: (ligneUpdated) => {
-          this.successMessage.set(' Ligne retournée avec succès ! Stock réintégré.');
-          this.chargerLivraison();
-          this.actionEnCours.set(null);
-          this.notificationPersist.refreshCount();
-          setTimeout(() => this.successMessage.set(''), 3000);
-        },
-        error: (error) => {
-          console.error('Erreur:', error);
-          this.errorMessage.set(error.error?.message || 'Erreur lors du retour de la ligne.');
-          this.actionEnCours.set(null);
-        }
-      });
-    }
+    if (!confirmed) return;
+
+    this.actionEnCours.set(`retournee-${idLigne}`);
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.livraisonService.marquerLigneRetournee(idLigne).subscribe({
+      next: () => {
+        this.successMessage.set('Ligne retournée avec succès ! Stock réintégré.');
+        this.chargerLivraison();
+        this.actionEnCours.set(null);
+        this.notificationPersist.refreshCount();
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors du retour de la ligne.');
+        this.actionEnCours.set(null);
+      }
+    });
   }
 
   // Vérifier si l'utilisateur est employé

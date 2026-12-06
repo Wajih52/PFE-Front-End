@@ -10,6 +10,8 @@ export interface ConfirmationConfig {
   isPrompt?: boolean;
   inputType?: string;
   placeholder?: string;
+  allowEmpty?: boolean;
+
 }
 
 @Injectable({
@@ -45,6 +47,7 @@ export class ConfirmationService {
     confirmText?: string;
     cancelText?: string;
     type?: 'warning' | 'danger' | 'info';
+    allowEmpty?: boolean;
   }): Promise<string | null> {
     return new Promise((resolve) => {
       this.confirmationSubject.next({
@@ -56,6 +59,7 @@ export class ConfirmationService {
         cancelText: options.cancelText || 'Annuler',
         type: options.type || 'danger',
         isPrompt: true,
+        allowEmpty: options.allowEmpty ?? false,
         onConfirm: (value?: string) => resolve(value ?? null),
         onCancel: () => resolve(null)
       });

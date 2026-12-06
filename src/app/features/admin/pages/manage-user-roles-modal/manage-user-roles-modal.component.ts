@@ -1,11 +1,12 @@
 // src/app/components/manage-user-roles-modal/manage-user-roles-modal.component.ts
 
-import { Component, OnInit, Input, Output, EventEmitter } from '@angular/core';
+import {Component, OnInit, Input, Output, EventEmitter, inject} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { UtilisateurRoleService } from '../../../../services/utilisateur-role.service';
 import { UtilisateurRoleResponse } from '../../../../core/models/utilisateur-role-response.model';
 import { RoleResponse } from '../../../../core/models';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
 
 @Component({
   selector: 'app-manage-user-roles-modal',
@@ -34,6 +35,7 @@ export class ManageUserRolesModalComponent implements OnInit {
   // Messages
   errorMessage = '';
   successMessage = '';
+  private confirmationService = inject(ConfirmationService);
 
   constructor(private utilisateurRoleService: UtilisateurRoleService) {}
 
@@ -143,20 +145,24 @@ export class ManageUserRolesModalComponent implements OnInit {
   /**
    * Supprime un rôle de l'utilisateur (avec confirmation)
    */
-  deleteRole(utilisateurRole: UtilisateurRoleResponse): void {
-    // Vérifier qu'il reste au moins un rôle
+  async deleteRole(utilisateurRole: UtilisateurRoleResponse): Promise<void> {
     if (this.utilisateurRoles.length <= 1) {
       this.errorMessage = 'L\'utilisateur doit avoir au moins un rôle';
       return;
     }
 
-    if (!confirm(`Êtes-vous sûr de vouloir retirer le rôle "${utilisateurRole.nomRole}" ?`)) {
-      return;
-    }
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Retirer le rôle',
+      message: `Êtes-vous sûr de vouloir retirer le rôle <strong>"${utilisateurRole.nomRole}"</strong> ?`,
+      confirmText: 'Retirer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.isLoading = true;
     this.clearMessages();
-
     this.utilisateurRoleService
       .deleteUtilisateurRole(utilisateurRole.idUtilisateurRole)
       .subscribe({

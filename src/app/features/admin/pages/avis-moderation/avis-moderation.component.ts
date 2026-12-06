@@ -7,6 +7,8 @@ import { NotificationPersistantService } from '../../../../services/notification
 import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
 import {ToastrService} from 'ngx-toastr';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 @Component({
   selector: 'app-avis-moderation',
@@ -22,6 +24,8 @@ export class AvisModerationComponent implements OnInit {
   private realtimeSync = inject(RealtimeSyncService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
   // Données
   tousLesAvis = signal<AvisResponseDto[]>([]);
@@ -158,8 +162,9 @@ export class AvisModerationComponent implements OnInit {
         this.chargerAvis();
         delete this.commentairesModeration[avis.idAvis];
         this.notificationPersist.refreshCount();
+        this.notificationService.success('Avis approuvé avec succès.');
       },
-      error: () => alert('Erreur lors de l\'approbation')
+      error: () => this.notificationService.error('Erreur lors de l\'approbation de l\'avis.')
     });
   }
 
@@ -174,32 +179,54 @@ export class AvisModerationComponent implements OnInit {
         this.chargerAvis();
         delete this.commentairesModeration[avis.idAvis];
         this.notificationPersist.refreshCount();
+        this.notificationService.info('Avis rejeté.');
       },
-      error: () => alert('Erreur lors du rejet')
+      error: () => this.notificationService.error('Erreur lors du rejet de l\'avis.')
     });
   }
 
-  toggleVisibilite(avis: AvisResponseDto): void {
+  async toggleVisibilite(avis: AvisResponseDto): Promise<void> {
     const nouvelleVisibilite = !avis.visible;
-    const message = nouvelleVisibilite ?
-      'Voulez-vous rendre cet avis visible au public ?' :
-      'Voulez-vous masquer cet avis du public ?';
+    const confirmed = await this.confirmationService.confirm({
+      title: nouvelleVisibilite ? 'Afficher l\'avis' : 'Masquer l\'avis',
+      message: nouvelleVisibilite
+        ? 'Voulez-vous rendre cet avis visible au public ?'
+        : 'Voulez-vous masquer cet avis du public ?',
+      confirmText: nouvelleVisibilite ? 'Afficher' : 'Masquer',
+      cancelText: 'Annuler',
+      type: nouvelleVisibilite ? 'info' : 'warning'
+    });
 
-    if (!confirm(message)) return;
+    if (!confirmed) return;
 
     this.avisService.modifierVisibilite(avis.idAvis, nouvelleVisibilite).subscribe({
       next: () => {
         this.chargerAvis();
+        this.notificationService.success(
+          nouvelleVisibilite ? 'Avis rendu visible au public.' : 'Avis masqué du public.'
+        );
       },
-      error: () => alert('Erreur lors de la modification de la visibilité')
+      error: () => this.notificationService.error('Erreur lors de la modification de la visibilité.')
     });
   }
 
-  supprimerDefinitivement(avis: AvisResponseDto): void {
-    if (!confirm('Supprimer définitivement cet avis ?')) return;
+  async supprimerDefinitivement(avis: AvisResponseDto): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Supprimer définitivement',
+      message: 'Êtes-vous sûr de vouloir supprimer définitivement cet avis ? Cette action est irréversible.',
+      confirmText: 'Supprimer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
+
     this.avisService.supprimerAvisDefinitivement(avis.idAvis).subscribe({
-      next: () => this.chargerAvis(),
-      error: () => alert('Erreur lors de la suppression')
+      next: () => {
+        this.chargerAvis();
+        this.notificationService.success('Avis supprimé définitivement.');
+      },
+      error: () => this.notificationService.error('Erreur lors de la suppression de l\'avis.')
     });
   }
 

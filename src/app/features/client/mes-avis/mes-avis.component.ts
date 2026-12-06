@@ -5,6 +5,8 @@ import { AvisService } from '../../../services/avis.service';
 import { AvisResponseDto, StatutAvis } from '../../../core/models/avis.model';
 import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationService} from '../../../core/services/confirmation.service';
+import {NotificationService} from '../../../services/notification.service';
 
 @Component({
   selector: 'app-mes-avis',
@@ -16,6 +18,8 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 export class MesAvisComponent implements OnInit {
   private avisService = inject(AvisService);
   private router = inject(Router);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
   avisList = signal<AvisResponseDto[]>([]);
   loading = signal(false);
@@ -43,7 +47,7 @@ export class MesAvisComponent implements OnInit {
         this.avisList.set(avis);
         this.loading.set(false);
       },
-      error: (err) => {
+      error: () => {
         this.errorMessage.set('Erreur lors du chargement');
         this.loading.set(false);
       }
@@ -73,15 +77,24 @@ export class MesAvisComponent implements OnInit {
     this.router.navigate(['/client/avis/modifier', avis.idAvis]);
   }
 
-  supprimerAvis(avis: AvisResponseDto): void {
-    if (!confirm('Êtes-vous sûr de vouloir supprimer cet avis ?')) return;
+  async supprimerAvis(avis: AvisResponseDto): Promise<void> {
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Supprimer mon avis',
+      message: `Êtes-vous sûr de vouloir supprimer votre avis sur <strong>${avis.nomProduit}</strong> ?`,
+      confirmText: 'Supprimer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
+
+    if (!confirmed) return;
 
     this.avisService.supprimerAvis(avis.idAvis).subscribe({
       next: () => {
         this.avisList.update(list => list.filter(a => a.idAvis !== avis.idAvis));
+        this.notificationService.success('Votre avis a été supprimé.');
       },
-      error: (err) => {
-        alert('Erreur lors de la suppression');
+      error: () => {
+        this.notificationService.error('Erreur lors de la suppression de l\'avis.');
       }
     });
   }

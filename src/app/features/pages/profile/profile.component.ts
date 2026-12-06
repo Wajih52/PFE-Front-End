@@ -12,6 +12,7 @@ import {ConfirmationService} from '../../../core/services/confirmation.service';
 import {ScrollService} from '../../../services/scroll.service';
 import{variables} from '../../../core/environement/variables';
 import {ActionSensibleService} from '../../../core/services/action-sensible.service';
+import {NotificationService} from '../../../services/notification.service';
 
 @Component({
   selector: 'app-profile',
@@ -30,6 +31,7 @@ export class ProfileComponent implements OnInit {
   private confirmationService = inject(ConfirmationService);
   private scrollService =inject(ScrollService);
   private actionSensibleService = inject(ActionSensibleService);
+  private notificationService = inject(NotificationService);
 
 
   // Formulaires
@@ -356,7 +358,7 @@ export class ProfileComponent implements OnInit {
       (headers) => this.http.post(`${this.API_URL}/${this.user.idUtilisateur}/desactiver`, {}, { headers })
     ).subscribe({
       next: () => {
-        alert('Compte désactivé. Vous allez être déconnecté.');
+        this.notificationService.info('Compte désactivé. Vous allez être déconnecté.');
         this.authService.logout().subscribe({
           next: () => this.router.navigate(['/auth/login']),
           error: () => {
@@ -389,7 +391,7 @@ export class ProfileComponent implements OnInit {
       (headers) => this.http.post(`${this.API_URL}/${this.user.idUtilisateur}/archiver`, {}, { headers })
     ).subscribe({
       next: () => {
-        alert('Compte supprimé. Vous allez être déconnecté.');
+        this.notificationService.info('Compte supprimé. Vous allez être déconnecté.');
         this.authService.logout().subscribe({
           next: () => this.router.navigate(['/auth/login']),
           error: () => {

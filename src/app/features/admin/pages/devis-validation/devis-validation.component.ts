@@ -16,6 +16,8 @@ import { TypeFacture } from '../../../../core/models/facture.model';
 import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
 import {ToastrService} from 'ngx-toastr';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import {NotificationService} from '../../../../services/notification.service';
 
 
 @Component({
@@ -33,6 +35,8 @@ export class DevisValidationComponent implements OnInit {
   private realtimeSync = inject(RealtimeSyncService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
 
 
   // Signals
@@ -254,21 +258,34 @@ export class DevisValidationComponent implements OnInit {
   /**
    * Refuser/Annuler un devis
    */
-  annulerDevis(devis: ReservationResponseDto): void {
-    if (!confirm(`Êtes-vous sûr de vouloir annuler le devis ${devis.referenceReservation} ?`)) {
-      return;
-    }
+  async annulerDevis(devis: ReservationResponseDto): Promise<void> {
+    const motif = await this.confirmationService.prompt({
+      title: 'Annuler le devis',
+      message: `Êtes-vous sûr de vouloir annuler le devis <strong>${devis.referenceReservation}</strong> ?<br>Vous pouvez indiquer un motif ci-dessous (optionnel) :`,
+      placeholder: 'Ex : Client ne répond pas, matériel indisponible...',
+      inputType: 'text',
+      confirmText: 'Oui, annuler le devis',
+      cancelText: 'Non, garder',
+      type: 'danger',
+      allowEmpty: true
+    });
 
-    const motif = prompt('Motif de l\'annulation (optionnel):');
+    // null = l'admin a cliqué sur "Non, garder" ou fermé la modale
+    if (motif === null) return;
 
-    this.reservationService.annulerDevisParAdmin(devis.idReservation, motif || undefined).subscribe({
+    this.reservationService.annulerDevisParAdmin(
+      devis.idReservation,
+      motif.trim() || undefined
+    ).subscribe({
       next: () => {
-        this.successMessage.set(`Devis ${devis.referenceReservation} annulé.`);
+        this.notificationService.success(`Devis ${devis.referenceReservation} annulé.`);
         this.chargerDevisEnAttente();
       },
       error: (error) => {
         console.error('Erreur lors de l\'annulation:', error);
-        this.errorMessage.set('Impossible d\'annuler le devis.');
+        this.notificationService.error(
+          error.error?.message || 'Impossible d\'annuler le devis.'
+        );
       }
     });
   }
@@ -284,38 +301,41 @@ export class DevisValidationComponent implements OnInit {
  /**
   * Générer facture DEVIS après validation
 */
-  genererFactureDevis(reservation: ReservationResponseDto): void {
-    const confirmation = confirm(
-      `Générer une facture DEVIS pour ${reservation.referenceReservation} ?\n` +
-      `Montant: ${reservation.montantTotal.toFixed(2)} DT`
-    );
+ async genererFactureDevis(reservation: ReservationResponseDto): Promise<void> {
+   const confirmed = await this.confirmationService.confirm({
+     title: 'Générer le devis PDF',
+     message: `Générer une facture DEVIS pour <strong>${reservation.referenceReservation}</strong> ?<br>Montant : <strong>${reservation.montantTotal.toFixed(2)} DT</strong>`,
+     confirmText: 'Oui, générer',
+     cancelText: 'Annuler',
+     type: 'info'
+   });
 
-    if (!confirmation) return;
+   if (!confirmed) return;
 
-    this.generatingFacture.set(reservation.idReservation);
-
-    this.factureService.genererFactureAutomatique(
-      reservation.idReservation,
-      TypeFacture.DEVIS
-    ).subscribe({
-      next: (facture) => {
-        this.successMessage.set(`Facture ${facture.numeroFacture} générée !`);
-        this.generatingFacture.set(null);
-
-        // Télécharger automatiquement
-        setTimeout(() => {
-          this.factureService.downloadFacturePdf(
-            facture.idFacture,
-            facture.numeroFacture
-          );
-        }, 500);
-      },
-      error: (error) => {
-        this.errorMessage.set('Impossible de générer la facture');
-        this.generatingFacture.set(null);
-      }
-    });
-  }
+   this.generatingFacture.set(reservation.idReservation);
+   this.factureService.genererFactureAutomatique(
+     reservation.idReservation,
+     TypeFacture.DEVIS
+   ).subscribe({
+     next: (facture) => {
+       this.notificationService.success(`Facture ${facture.numeroFacture} générée !`);
+       this.generatingFacture.set(null);
+       setTimeout(() => {
+         this.factureService.downloadFacturePdf(
+           facture.idFacture,
+           facture.numeroFacture
+         );
+       }, 500);
+     },
+     error: (error) => {
+       console.error('Erreur génération facture devis:', error);
+       this.notificationService.error(
+         error.error?.message || 'Impossible de générer la facture.'
+       );
+       this.generatingFacture.set(null);
+     }
+   });
+ }
 
   // ============ HELPERS ============
 
