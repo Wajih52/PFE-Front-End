@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { NotificationPersistantService } from '../../../services/notification-persistant.service';
-import { NotificationResponse, TypeNotification } from '../../../core/models/notification.model';
+import {getNotificationIcon, NotificationResponse, TypeNotification} from '../../../core/models/notification.model';
 import { NotificationService } from '../../../services/notification.service';
 import {Toast, ToastrService} from 'ngx-toastr';
 import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
@@ -332,28 +332,36 @@ export class MesNotificationsComponent implements OnInit {
     });
   }
 
-  /**
-   * Obtenir la classe CSS selon le type
-   */
-  getNotificationClass(type: string): string {
-    const typeMap: { [key: string]: string } = {
-      'RESERVATION_CONFIRMEE': 'notif-success',
-      'DEVIS_VALIDE': 'notif-info',
-      'DEVIS_EXPIRE': 'notif-warning',
-      'PAIEMENT_RECU': 'notif-success',
-      'PAIEMENT_EN_ATTENTE': 'notif-info',
-      'PAIEMENT_RETARD': 'notif-danger',
-      'PAIEMENT_REFUSE': 'notif-danger',
-      'LIVRAISON_PREVUE': 'notif-info',
-      'LIVRAISON_EN_COURS': 'notif-primary',
-      'LIVRAISON_EFFECTUEE': 'notif-success',
-      'STOCK_CRITIQUE': 'notif-danger',
-      'NOUVELLE_RESERVATION': 'notif-primary',
-      'NOUVEAU_PAIEMENT': 'notif-primary',
-      'NOUVELLE_RECLAMATION': 'notif-warning',
-      'RETOUR_EN_RETARD': 'notif-danger'
-    };
+  getIcon(type: string): string {
+    return getNotificationIcon(type);
+  }
 
+  getNotificationClass(type: string): string {
+    const typeMap: Record<string, string> = {
+      PAIEMENT_RECU: 'notif-success',
+      PAIEMENT_VALIDE: 'notif-success',
+      NOUVEAU_PAIEMENT: 'notif-success',
+      DEVIS_VALIDE: 'notif-success',
+      RESERVATION_CONFIRMEE: 'notif-success',
+      CONGE_ACCEPTE: 'notif-success',
+
+      STOCK_CRITIQUE: 'notif-danger',
+      RETOUR_EN_RETARD: 'notif-danger',
+      CONGE_REFUSE: 'notif-danger',
+      PAIEMENT_REFUSE: 'notif-danger',
+      RESERVATION_ANNULEE: 'notif-danger',
+
+      NOUVELLE_RECLAMATION: 'notif-warning',
+      SYSTEME_ALERTE: 'notif-warning',
+
+      LIVRAISON_PREVUE: 'notif-info',
+      LIVRAISON_A_EFFECTUER: 'notif-info',
+      SYSTEME_INFO: 'notif-info',
+      NOUVELLE_DEMANDE_CONGE: 'notif-info',
+
+      NOUVELLE_RESERVATION: 'notif-primary',
+      NOUVEAU_DEVIS: 'notif-primary'
+    };
     return typeMap[type] || 'notif-default';
   }
 

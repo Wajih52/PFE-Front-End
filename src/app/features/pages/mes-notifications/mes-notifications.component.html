@@ -3,8 +3,10 @@
   <div class="page-header">
     <div class="header-content">
       <h1>
-        <span class="icon"><span class="material-symbols-outlined md-48 cl-white">notifications</span></span>
-       Centre Notifications
+        <span class="icon">
+          <span class="material-symbols-outlined md-48">notifications</span>
+        </span>
+        Centre Notifications
       </h1>
       <p class="subtitle">Consultez toutes vos notifications</p>
     </div>
@@ -77,7 +79,8 @@
           (click)="changerTri('date_desc')"
           title="Plus récent d'abord"
         >
-          <span class="material-symbols-outlined md-18  cl-white">arrow_downward_alt</span> Récent
+          <span class="material-symbols-outlined">arrow_downward_alt</span>
+          Récent
         </button>
         <button
           class="filter-btn icon-btn"
@@ -85,7 +88,8 @@
           (click)="changerTri('date_asc')"
           title="Plus ancien d'abord"
         >
-          <span class="material-symbols-outlined md-18  cl-white">arrow_upward_alt</span> Ancien
+          <span class="material-symbols-outlined">arrow_upward_alt</span>
+          Ancien
         </button>
       </div>
 
@@ -96,7 +100,8 @@
         (click)="toggleAffichageGroupe()"
         title="Grouper par type"
       >
-        <span class="material-symbols-outlined md-18  cl-white">folder</span> {{ affichageGroupe() ? 'Liste' : 'Grouper' }}
+        <span class="material-symbols-outlined">folder</span>
+        {{ affichageGroupe() ? 'Liste' : 'Grouper' }}
       </button>
 
       <!-- Action globale -->
@@ -105,7 +110,8 @@
           class="btn-action primary"
           (click)="marquerToutesCommeLues()"
         >
-          <span class="material-symbols-outlined md-18  cl-white">check</span> Tout marquer comme lu
+          <span class="material-symbols-outlined">check</span>
+          Tout marquer comme lu
         </button>
       }
     </div>
@@ -122,7 +128,9 @@
     } @else if (notificationsFiltrees().length === 0) {
       <!-- État vide -->
       <div class="empty-state">
-        <div class="empty-icon">🔕</div>
+        <div class="empty-icon">
+          <span class="material-symbols-outlined">notifications_off</span>
+        </div>
         <h3>Aucune notification</h3>
         <p>
           @if (filtreStatut() !== 'TOUTES' || filtreType() !== 'TOUS') {
@@ -139,7 +147,7 @@
           @for (groupe of notificationsGroupees(); track groupe.type) {
             <div class="notification-group">
               <div class="group-header">
-                <span class="group-icon">{{ groupe.typeIcone }}</span>
+                <span class="group-icon material-symbols-outlined">{{ getIcon(groupe.type) }}</span>
                 <h3 class="group-title">{{ groupe.typeLibelle }}</h3>
                 <span class="group-count">{{ groupe.count }}</span>
               </div>
@@ -163,9 +171,15 @@
                       <h4 class="notification-title">{{ notification.titre }}</h4>
                       <p class="notification-message">{{ notification.message }}</p>
                       <div class="notification-meta">
-                        <span class="notification-time">{{ getTempsRelatif(notification.dateCreation) }}</span>
+                        <span class="notification-time">
+                          <span class="material-symbols-outlined time-icon">schedule</span>
+                          {{ getTempsRelatif(notification.dateCreation) }}
+                        </span>
                         @if (notification.lue) {
-                          <span class="read-indicator">✓ Lu</span>
+                          <span class="read-indicator">
+                            <span class="material-symbols-outlined read-icon">check</span>
+                            Lu
+                          </span>
                         }
                       </div>
                     </div>
@@ -217,7 +231,7 @@
 
               <!-- Icône de type -->
               <div class="notification-icon">
-                <span class="icon-emoji">{{ notification.typeIcone }}</span>
+                <span class="material-symbols-outlined icon-symbol">{{ getIcon(notification.typeNotification) }}</span>
               </div>
 
               <!-- Contenu -->
@@ -228,9 +242,15 @@
                 </div>
                 <p class="notification-message">{{ notification.message }}</p>
                 <div class="notification-meta">
-                  <span class="notification-time">{{ getTempsRelatif(notification.dateCreation) }}</span>
+                  <span class="notification-time">
+                    <span class="material-symbols-outlined time-icon">schedule</span>
+                    {{ getTempsRelatif(notification.dateCreation) }}
+                  </span>
                   @if (notification.lue && notification.dateLecture) {
-                    <span class="read-indicator">✓ Lu le {{ getDateComplete(notification.dateLecture!) }}</span>
+                    <span class="read-indicator">
+                      <span class="material-symbols-outlined read-icon">check</span>
+                      Lu le {{ getDateComplete(notification.dateLecture!) }}
+                    </span>
                   }
                 </div>
               </div>

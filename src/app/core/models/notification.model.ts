@@ -55,3 +55,48 @@ export enum TypeNotification {
 export interface NotificationCount {
   count: number;
 }
+
+export const NOTIFICATION_ICON_MAP: Record<string, string> = {
+  // Devis & Réservations
+  NOUVEAU_DEVIS: 'description',
+  DEVIS_VALIDE: 'task_alt',
+  DEVIS_REFUSE: 'cancel',
+  DEVIS_MODIFIE: 'edit_note',
+  NOUVELLE_RESERVATION: 'event_available',
+  RESERVATION_CONFIRMEE: 'event_available',
+  RESERVATION_ANNULEE: 'event_busy',
+
+  // Paiements & Factures
+  PAIEMENT_RECU: 'payments',
+  NOUVEAU_PAIEMENT: 'payments',
+  PAIEMENT_VALIDE: 'payments',
+  PAIEMENT_REFUSE: 'credit_card_off',
+  FACTURE_GENEREE: 'receipt_long',
+
+  // Livraisons & Stock
+  LIVRAISON_A_EFFECTUER: 'local_shipping',
+  LIVRAISON_PREVUE: 'local_shipping',
+  LIVRAISON_EN_COURS: 'local_shipping',
+  LIVRAISON_EFFECTUEE: 'inventory_2',
+  RETOUR_EN_RETARD: 'schedule',
+  STOCK_CRITIQUE: 'warning',
+
+  // Réclamations & Avis
+  NOUVELLE_RECLAMATION: 'feedback',
+  RECLAMATION_REPONDUE: 'mark_chat_read',
+  NOUVEL_AVIS: 'rate_review',
+
+  // Congés
+  NOUVELLE_DEMANDE_CONGE: 'beach_access',
+  CONGE_ACCEPTE: 'task_alt',
+  CONGE_REFUSE: 'cancel',
+
+  // Système
+  SYSTEME_INFO: 'info',
+  SYSTEME_ALERTE: 'warning'
+};
+
+export function getNotificationIcon(type?: string): string {
+  if (!type) return 'notifications';
+  return NOTIFICATION_ICON_MAP[type] || 'notifications';
+}
