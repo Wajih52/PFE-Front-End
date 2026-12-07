@@ -304,15 +304,16 @@
                   <!-- Bouton DEVIS pour EN_ATTENTE -->
                   @if (reservation.statutReservation === 'EN_ATTENTE') {
                     <button
-                      class="btn-generate-facture btn-devis"
+                      class="btn-action btn-devis"
                       (click)="genererFacture(reservation, TypeFacture.DEVIS)"
                       [disabled]="isGenerating(reservation.idReservation, TypeFacture.DEVIS)"
+                      title="Générer la facture Devis"
+                      aria-label="Générer la facture Devis"
                     >
-                      <i class="fas fa-file-invoice"></i>
                       @if (isGenerating(reservation.idReservation, TypeFacture.DEVIS)) {
-                        <span>Génération...</span>
+                        <i class="fas fa-spinner fa-spin"></i>
                       } @else {
-                        <span>Fac Devis</span>
+                        <i class="fas fa-file-invoice"></i>
                       }
                     </button>
                   }
@@ -320,15 +321,16 @@
                   <!-- Bouton PRO_FORMA pour CONFIRME -->
                   @if (reservation.statutReservation === 'CONFIRME') {
                     <button
-                      class="btn-generate-facture btn-proforma"
+                      class="btn-action btn-proforma"
                       (click)="genererFacture(reservation, TypeFacture.PRO_FORMA)"
                       [disabled]="isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA)"
+                      title="Générer la facture Pro-forma"
+                      aria-label="Générer la facture Pro-forma"
                     >
-                      <i class="fas fa-file-invoice-dollar"></i>
                       @if (isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA)) {
-                        <span>Génération...</span>
+                        <i class="fas fa-spinner fa-spin"></i>
                       } @else {
-                        <span>Pro-forma</span>
+                        <i class="fas fa-file-invoice-dollar"></i>
                       }
                     </button>
                   }
@@ -336,15 +338,16 @@
                   <!-- Bouton FINALE pour TERMINE avec paiement complet -->
                   @if (reservation.statutReservation === 'TERMINE') {
                     <button
-                      class="btn-generate-facture btn-finale"
+                      class="btn-action btn-finale"
                       (click)="genererFacture(reservation, TypeFacture.FINALE)"
                       [disabled]="isGenerating(reservation.idReservation, TypeFacture.FINALE)"
+                      title="Générer la facture Finale"
+                      aria-label="Générer la facture Finale"
                     >
-                      <i class="fas fa-file-contract"></i>
                       @if (isGenerating(reservation.idReservation, TypeFacture.FINALE)) {
-                        <span>Génération...</span>
+                        <i class="fas fa-spinner fa-spin"></i>
                       } @else {
-                        <span>Fac Finale</span>
+                        <i class="fas fa-file-contract"></i>
                       }
                     </button>
                   }

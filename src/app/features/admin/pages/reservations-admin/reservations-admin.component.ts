@@ -333,7 +333,7 @@ export class ReservationsAdminComponent implements OnInit {
           message: `Voulez-vous générer la facture Finale définitive pour la réservation ${reservation.referenceReservation} (${client}) ?\nMontant total : ${montantTotal} DT — Reste à payer : ${montantRestant} DT`,
           confirmText: 'Oui, générer',
           cancelText: 'Annuler',
-          type: 'warning'
+          type: 'info'
         }
       }
     };

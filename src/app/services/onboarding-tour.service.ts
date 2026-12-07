@@ -394,7 +394,7 @@ export class OnboardingTourService {
           popover: {
             title: '6. Consulter et télécharger vos factures',
             description:
-              'Cliquez sur « Voir les factures » pour afficher les documents déjà générés pour cette réservation (Devis, Pro-forma ou Facture Finale), puis téléchargez-les directement en PDF.',
+              'Cliquez sur « Factures disponibles » pour afficher les documents déjà générés pour cette réservation (Devis, Pro-forma ou Facture Finale), puis téléchargez-les directement en PDF.',
             side: 'top',
             align: 'center'
           }

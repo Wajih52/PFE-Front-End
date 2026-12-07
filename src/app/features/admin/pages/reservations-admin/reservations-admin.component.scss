@@ -426,25 +426,6 @@
               color: white;
             }
           }
-
-          .btn-action {
-            padding: 0.5rem 0.75rem;
-            background-color: #edf2f7;
-            border: none;
-            border-radius: 6px;
-            color: #2d3748;
-            cursor: pointer;
-            transition: all 0.2s;
-
-            &:hover {
-              background-color: #c9a363;
-              color: white;
-            }
-
-            i {
-              font-size: 1rem;
-            }
-          }
         }
       }
     }
@@ -557,136 +538,107 @@
   justify-content: center;
 }
 
-// Bouton d'action de base
+// Bouton d'action de base (taille fixe identique pour tous les boutons)
 .btn-action {
-  padding: 8px 12px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
-  transition: all 0.3s ease;
+  color: white;
+  transition: all 0.25s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 
+  // Harmonisation des icônes Font Awesome et Material Symbols
   i {
-    font-size: 16px;
+    font-size: 18px;
+    line-height: 1;
   }
 
-  &:hover:not(.disabled) {
+  .material-symbols-outlined {
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  &:hover:not(.disabled):not(:disabled) {
     transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.18);
   }
 
-  &:active:not(.disabled) {
+  &:active:not(.disabled):not(:disabled) {
     transform: translateY(0);
+  }
+
+  &.disabled,
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
   }
 }
 
-// Bouton détails (bleu)
-.btn-details {
+// Bouton détails (bleu clair)
+.btn-action.btn-details {
   background: linear-gradient(135deg, #3498db, #2980b9);
   color: white;
 
-  &:hover:not(.disabled) {
+  &:hover:not(.disabled):not(:disabled) {
     background: linear-gradient(135deg, #2980b9, #21618c);
   }
 }
 
-// Bouton paiement (vert)
-.btn-paiement {
-  background: linear-gradient(135deg, #c3a37d, #c3a37d);
+// Bouton paiement (doré / beige)
+.btn-action.btn-paiement {
+  background: linear-gradient(135deg, #c3a37d, #b59268);
   color: white;
 
-  &:hover:not(.disabled) {
-    background: linear-gradient(135deg, #c3a37d, #c3a37d);
+  &:hover:not(.disabled):not(:disabled) {
+    background: linear-gradient(135deg, #b59268, #a38056);
   }
 
-  // État désactivé
   &.disabled,
   &:disabled {
     background: #95a5a6;
-    cursor: not-allowed;
-    opacity: 0.6;
-
-    &:hover {
-      transform: none;
-      box-shadow: none;
-    }
   }
 }
 
-// ===== 1. BOUTONS DE GÉNÉRATION DE FACTURES =====
+// ===== VARIANTES BOUTONS DE FACTURES =====
 
-.btn-generate-facture {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  padding: 0.6rem 1.2rem;
-  border-radius: 8px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  border: none;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+// Devis (orange)
+.btn-action.btn-devis {
+  background: linear-gradient(135deg, #f4b466 0%, #eb8836 100%);
+  color: white;
 
-  i {
-    font-size: 1rem;
+  &:hover:not(:disabled) {
+    background: linear-gradient(135deg, #eb8836 0%, #d46f1c 100%);
+    box-shadow: 0 4px 10px rgba(235, 136, 54, 0.35);
   }
+}
 
-  // Variantes selon le type de facture
-  &.btn-devis {
-    background: linear-gradient(90deg, #f4b466 0%, #eb8836 100%);
-    color: white;
+// Pro-forma (vert)
+.btn-action.btn-proforma {
+  background: linear-gradient(135deg, #48ba77 0%, #239d57 100%);
+  color: white;
 
-    &:hover {
-      background: linear-gradient(135deg, #000000 0%, #000000 100%);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(140, 142, 140, 0.3);
-    }
+  &:hover:not(:disabled) {
+    background: linear-gradient(135deg, #239d57 0%, #1a7a42 100%);
+    box-shadow: 0 4px 10px rgba(35, 157, 87, 0.35);
   }
+}
 
-  &.btn-proforma {
-    background: linear-gradient(135deg, #48ba77 0%, #239d57 100%);
-    color: white;
+// Facture Finale (bleu foncé, bien distinct du bleu clair de Détails)
+.btn-action.btn-finale {
+  background: linear-gradient(135deg, #0056b3 0%, #003d82 100%);
+  color: white;
 
-    &:hover {
-      background: linear-gradient(135deg, #000000 0%, #000000 100%);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(112, 115, 115, 0.3);
-    }
-  }
-
-  &.btn-finale {
-    background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
-    color: white;
-
-    &:hover {
-      background: linear-gradient(135deg, #0056b3 0%, #003d82 100%);
-      transform: translateY(-2px);
-      box-shadow: 0 4px 8px rgba(0, 123, 255, 0.3);
-    }
-  }
-
-  &:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none !important;
-    box-shadow: none !important;
-
-    .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255, 255, 255, 0.3);
-      border-top-color: white;
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-    }
-  }
-
-  &:active:not(:disabled) {
-    transform: translateY(0);
+  &:hover:not(:disabled) {
+    background: linear-gradient(135deg, #003d82 0%, #002752 100%);
+    box-shadow: 0 4px 10px rgba(0, 61, 130, 0.35);
   }
 }

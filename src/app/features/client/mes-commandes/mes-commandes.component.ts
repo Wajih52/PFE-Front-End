@@ -45,6 +45,8 @@ export class MesCommandesComponent implements OnInit {
   factures = signal<Map<number, FactureResponse[]>>(new Map());
   loadingFactures = signal<number | null>(null);
 
+  facturesOuvertes = signal<Set<number>>(new Set());
+
   afficherPulseGuide = signal<boolean>(false);
   private guideDejaTente = false;
 
@@ -241,4 +243,31 @@ export class MesCommandesComponent implements OnInit {
   }
 
   protected readonly isFactureInactive = isFactureInactive;
+
+  isFacturesOuvertes(idReservation: number): boolean {
+    return this.facturesOuvertes().has(idReservation);
+  }
+
+  toggleFactures(idReservation: number): void {
+    const ouvertes = new Set(this.facturesOuvertes());
+
+    if (ouvertes.has(idReservation)) {
+      ouvertes.delete(idReservation);
+      this.facturesOuvertes.set(ouvertes);
+      return;
+    }
+
+    ouvertes.add(idReservation);
+    this.facturesOuvertes.set(ouvertes);
+
+    // Charge depuis le back-end uniquement si pas encore en cache
+    if (!this.factures().has(idReservation)) {
+      this.chargerFactures(idReservation);
+    }
+  }
+
+  voirDetailFacture(facture: FactureResponse): void {
+    this.router.navigate(['/client/mes-factures', facture.idFacture]);
+  }
+
 }

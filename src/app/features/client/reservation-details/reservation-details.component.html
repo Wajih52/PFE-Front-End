@@ -32,42 +32,45 @@
         Retour
       </button>
 
-      <div class="header-content">
-        <div>
-          <div class="titre-avec-aide">
-            <h1>{{ res.referenceReservation }}</h1>
-            @if (isClient()) {
-              <button
-                type="button"
-                class="btn-guide-aide"
-                [class.pulse-aide]="afficherPulseGuide()"
-                (click)="relancerGuide()"
-                title="Guide des détails de réservation"
-                aria-label="Ouvrir le guide des détails de réservation"
-              >
-                <i class="fas fa-question"></i>
-              </button>
-            }
-          </div>
-          <p class="date-creation">Créée le {{ formatDateTime(res.dateCreation) }}</p>
+    <div class="header-content">
+      <div>
+        <div class="titre-avec-aide">
+          <h1>{{ res.referenceReservation }}</h1>
+          @if (isClient()) {
+            <button
+              type="button"
+              class="btn-guide-aide"
+              [class.pulse-aide]="afficherPulseGuide()"
+              (click)="relancerGuide()"
+              title="Guide des détails de réservation"
+              aria-label="Ouvrir le guide des détails de réservation"
+            >
+              <i class="fas fa-question"></i>
+            </button>
+          }
         </div>
-        <span
-          class="badge"
-          [ngClass]="getStatutBadgeClass(res.statutReservation)"
-        >
-          {{ statutLabels[res.statutReservation] }}
-        </span>
-        <!-- Statut Livraison -->
+        <p class="date-creation">Créée le {{ formatDateTime(res.dateCreation) }}</p>
+      </div>
+
+      <div class="badges-container">
+    <span
+      class="badge"
+      [ngClass]="getStatutBadgeClass(res.statutReservation)"
+    >
+      {{ statutLabels[res.statutReservation] }}
+    </span>
+
         @if (res.statutLivraisonRes) {
           <span
             class="badge badge-livraison"
             [ngClass]="getStatutLivraisonBadgeClass(res.statutLivraisonRes)"
           >
-                  <i class="fas fa-truck"></i>
+        <i class="fas fa-truck"></i>
             {{ statutLivraisonLabels[res.statutLivraisonRes] }}
-                </span>
+      </span>
         }
       </div>
+    </div>
     </div>
 
     <div class="details-content">
@@ -237,6 +240,7 @@
       <!-- Colonne droite: Liste des produits -->
       <div class="right-column">
         <div class="produits-card">
+          <div class="produits-header">
           <h2>
             <i class="fas fa-box"></i>
             Produits réservés ({{ res.nombreProduits }})
@@ -247,7 +251,7 @@
               Ajouter un produit
             </button>
           }
-          <br>
+        </div>
           <div class="produits-list">
             @for (ligne of res.lignesReservation; track ligne.idLigneReservation) {
               <div class="produit-item">
