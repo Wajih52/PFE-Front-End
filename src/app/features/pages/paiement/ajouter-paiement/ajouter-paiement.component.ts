@@ -82,16 +82,17 @@ export class AjouterPaiementComponent implements OnInit {
   onModePaiementChange(mode: ModePaiement): void {
     const referenceControl = this.paiementForm.get('referenceExterne');
 
-    if (mode === ModePaiement.D17 || mode === ModePaiement.VIREMENT) {
-      // Rendre la référence obligatoire
+    if (
+      mode === ModePaiement.D17 ||
+      mode === ModePaiement.FLOUCI ||
+      mode === ModePaiement.VIREMENT
+    ) {
       referenceControl?.setValidators([Validators.required]);
-      this.showQRCode = (mode === ModePaiement.D17);
     } else {
-      // Référence non obligatoire pour ESPECES
       referenceControl?.clearValidators();
-      this.showQRCode = false;
     }
 
+    this.showQRCode = (mode === ModePaiement.D17 || mode === ModePaiement.FLOUCI);
     referenceControl?.updateValueAndValidity();
   }
 
@@ -207,10 +208,6 @@ export class AjouterPaiementComponent implements OnInit {
     return this.paiementForm.get('montantPaiement');
   }
 
-  get modePaiementControl():AbstractControl |null {
-    return this.paiementForm.get('modePaiement');
-  }
-
   /**
    * Retourne la route de retour selon le rôle de l'utilisateur
    */
@@ -233,6 +230,36 @@ export class AjouterPaiementComponent implements OnInit {
     }
     return '/home'; // Fallback vers l'accueil
   }
+
+  // Configuration des paiements mobiles (D17 & Flouci)
+  readonly qrCodeConfigs: Partial<Record<ModePaiement, {
+    titre: string;
+    application: string;
+    imagePath: string;
+    numero: string;
+    exempleRef: string;
+  }>> = {
+    [ModePaiement.D17]: {
+      titre: 'Scanner pour payer via D17',
+      application: 'D17',
+      imagePath: 'assets/images/d17-qr-code.jpg',
+      numero: '54 496 597',
+      exempleRef: 'D17-123456'
+    },
+    [ModePaiement.FLOUCI]: {
+      titre: 'Scanner pour payer via Flouci',
+      application: 'Flouci',
+      imagePath: 'assets/images/flouci-qr-code.jpg',
+      numero: '52 240 470',
+      exempleRef: 'FLOUCI-123456'
+    }
+  };
+
+  get activeQrConfig() {
+    const mode = this.paiementForm?.get('modePaiement')?.value as ModePaiement;
+    return this.qrCodeConfigs[mode] ?? null;
+  }
+
   /**
    * Retourne l'icône Font Awesome pour chaque mode de paiement
    */
@@ -240,9 +267,18 @@ export class AjouterPaiementComponent implements OnInit {
     const icons: { [key in ModePaiement]: string } = {
       [ModePaiement.ESPECES]: 'fas fa-money-bill-wave',
       [ModePaiement.VIREMENT]: 'fas fa-exchange-alt',
-      [ModePaiement.D17]: 'fas fa-credit-card'
+      [ModePaiement.D17]: 'fas fa-credit-card',
+      [ModePaiement.FLOUCI]: 'fas fa-mobile-alt'
     };
     return icons[mode as ModePaiement] || 'fas fa-wallet';
+  }
+
+  getModePaiementLogo(mode: string): string | null {
+    const logos: Partial<Record<ModePaiement, string>> = {
+      [ModePaiement.D17]: 'assets/images/logo-d17.png',
+      [ModePaiement.FLOUCI]: 'assets/images/logo-flouci.png'
+    };
+    return logos[mode as ModePaiement] ?? null;
   }
 
   get isClient(): boolean {

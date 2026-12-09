@@ -153,7 +153,14 @@ export function canSupprimerLivraison(livraison: LivraisonResponseDto): boolean 
  * Vérifier si on peut marquer la livraison en cours
  */
 export function canMarquerEnCours(livraison: LivraisonResponseDto): boolean {
-  return livraison.statutLivraison === 'EN_ATTENTE';
+  if (livraison.statutLivraison === 'EN_ATTENTE') {
+    return true;
+  }
+  if (livraison.statutLivraison === 'NOT_TODAY' && livraison.dateLivraison) {
+    const today = new Date().toISOString().split('T')[0];
+    return livraison.dateLivraison <= today;
+  }
+  return false;
 }
 
 /**
@@ -161,6 +168,13 @@ export function canMarquerEnCours(livraison: LivraisonResponseDto): boolean {
  */
 export function canMarquerLivree(livraison: LivraisonResponseDto): boolean {
   return livraison.statutLivraison === 'EN_COURS';
+}
+
+export function canMarquerEnRetour(livraison: LivraisonResponseDto): boolean {
+  return (
+    (livraison.statutLivraison === 'LIVREE' || livraison.statutLivraison === 'RETOUR_PARTIEL') &&
+    (livraison.lignesReservation || []).some(l => l.statutLivraisonLigne === 'LIVREE')
+  );
 }
 
 /**

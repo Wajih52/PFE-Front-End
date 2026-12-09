@@ -191,6 +191,26 @@ $transition-normal: 0.3s ease;
         transform: translateY(-2px);
       }
     }
+    &.btn-warning {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: $white;
+
+      &:hover:not(:disabled) {
+        background: linear-gradient(135deg, #d97706, #b45309);
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(217, 119, 6, 0.35);
+      }
+    }
+
+    &.btn-secondary {
+      background: #5a6268;
+      color: $white;
+
+      &:hover:not(:disabled) {
+        background: #495057;
+        transform: translateY(-2px);
+      }
+    }
   }
 }
 
@@ -585,6 +605,18 @@ $transition-normal: 0.3s ease;
     &:hover:not(:disabled) {
       background: color.adjust($info-color, $lightness: -10%);
       transform: translateY(-1px);
+    }
+  }
+
+  &.btn-secondary {
+    background-color: #ffffff;
+    color: #334155;
+    border: 1.5px solid #cbd5e1;
+
+    &:hover:not(:disabled) {
+      background-color: #f1f5f9;
+      border-color: #94a3b8;
+      color: #0f172a;
     }
   }
 

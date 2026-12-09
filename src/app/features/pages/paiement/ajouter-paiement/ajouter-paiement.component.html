@@ -173,29 +173,49 @@
                   formControlName="modePaiement"
                 />
                 <label [for]="'mode-' + mode">
-                  <i [class]="getModePaiementIcon(mode)"></i>
+                  @if (getModePaiementLogo(mode); as logoUrl) {
+                    <img
+                      [src]="logoUrl"
+                      [alt]="getModePaiementLabel(mode)"
+                      class="mode-logo"
+                    />
+                  } @else {
+                    <i [class]="getModePaiementIcon(mode)"></i>
+                  }
                   <span>{{ getModePaiementLabel(mode) }}</span>
                 </label>
               </div>
             </div>
           </div>
           <!--  QR Code D17 -->
-          @if (showQRCode) {
+          @if (activeQrConfig; as qrConfig) {
             <div class="qr-code-container">
               <div class="qr-code-card">
                 <div class="qr-code-header">
                   <i class="fas fa-qrcode"></i>
-                  <h3>Scanner pour payer via D17</h3>
+                  <h3>{{ qrConfig.titre }}</h3>
                 </div>
+
                 <div class="qr-code-image">
                   <img
-                    [src]="qrCodeImagePath"
-                    alt="QR Code D17"
+                    [src]="qrConfig.imagePath"
+                    [alt]="'QR Code ' + qrConfig.application"
                     onerror="this.src='assets/images/placeholder-qr.png'"
                   />
                 </div>
+
+                <!-- Indice de secours avec le numéro si le scan QR échoue -->
+                <div class="qr-fallback-hint">
+                  <i class="fas fa-phone-alt"></i>
+                  <span>
+          Si le code QR ne fonctionne pas, vous pouvez envoyer le montant directement via
+          <strong>{{ qrConfig.application }}</strong> au numéro :
+          <strong class="numero-transfert">{{ qrConfig.numero }}</strong>
+        </span>
+                </div>
+
                 <div class="qr-code-info">
-                  <p><i class="fas fa-info-circle"></i> Scannez ce code avec votre application D17</p>
+                  <p><i class="fas fa-info-circle"></i> Scannez ce code avec votre application {{ qrConfig.application }}</p>
                   <p><strong>N'oubliez pas de saisir la référence de transaction ci-dessous !</strong></p>
                 </div>
               </div>
@@ -214,12 +234,14 @@
               type="text"
               formControlName="referenceExterne"
               class="form-control"
-              [class.error]="paiementForm.get('referenceExterne')?.invalid &&
-                  paiementForm.get('referenceExterne')?.touched"
-              placeholder="Ex: D17-123456, VIREMENT-789"
+              [class.error]="paiementForm.get('referenceExterne')?.invalid && paiementForm.get('referenceExterne')?.touched"
+              placeholder="Ex: D17-123456, FLOUCI-789, VIREMENT-456"
             />
-            @if (paiementForm.get('modePaiementControl')?.value === ModePaiement.D17) {
+            @if (paiementForm.get('modePaiement')?.value === ModePaiement.D17) {
               <span class="form-hint">Saisissez le numéro de transaction D17</span>
+            }
+            @if (paiementForm.get('modePaiement')?.value === ModePaiement.FLOUCI) {
+              <span class="form-hint">Saisissez l'identifiant / référence de transaction Flouci</span>
             }
             @if (paiementForm.get('modePaiement')?.value === ModePaiement.VIREMENT) {
               <span class="form-hint">Saisissez la référence du virement bancaire</span>

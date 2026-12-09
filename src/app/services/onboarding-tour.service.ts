@@ -382,9 +382,9 @@ export class OnboardingTourService {
         {
           element: '.reservation-card .card-footer',
           popover: {
-            title: '5. Détails, suivi par produit et avis',
+            title: '5. Détails, paiement et modification des dates',
             description:
-              'Ouvrez les détails de la commande pour suivre chaque produit individuellement, régler le solde ou laisser une évaluation après votre événement.',
+              'Cliquez sur « Voir détails » pour suivre chaque produit, effectuer un paiement (D17, Compte Flouci, virement bancaire ou espèces) ou modifier les dates si autorisé.',
             side: 'top',
             align: 'center'
           }
@@ -468,7 +468,7 @@ export class OnboardingTourService {
         popover: {
           title: '2. Effectuer un paiement',
           description:
-            'Cliquez sur ce bouton pour enregistrer un paiement total ou partiel (acompte) par D17, virement bancaire ou espèces. Ce bouton disparaît automatiquement une fois le solde réglé.',
+            'Cliquez sur ce bouton pour enregistrer un paiement total ou partiel (acompte) par D17, Compte Flouci, virement bancaire ou espèces. Ce bouton disparaît automatiquement une fois le solde réglé.',
           side: 'right',
           align: 'center'
         }
@@ -605,7 +605,7 @@ export class OnboardingTourService {
         popover: {
           title: '3. Choisissez votre mode de paiement',
           description:
-            'Sélectionnez Espèces, Virement bancaire ou D17. Si vous choisissez D17, le QR Code à scanner avec votre application s’affichera automatiquement juste en dessous.',
+            'Sélectionnez Espèces, Virement bancaire, D17 ou Compte Flouci. Si vous choisissez D17 ou Compte Flouci, le QR Code à scanner (ainsi que le numéro de transfert en cas d’échec du scan) s’affichera automatiquement juste en dessous.',
           side: 'top',
           align: 'center'
         }
@@ -615,7 +615,7 @@ export class OnboardingTourService {
         popover: {
           title: '4. Référence de transaction',
           description:
-            'Indiquez ici le numéro de transaction D17 ou la référence de votre virement (obligatoire pour ces deux modes, optionnel pour les espèces).',
+            'Indiquez ici le numéro de transaction D17, la référence Flouci ou la référence de votre virement (obligatoire pour ces trois modes, optionnel pour les espèces).',
           side: 'top',
           align: 'center'
         }

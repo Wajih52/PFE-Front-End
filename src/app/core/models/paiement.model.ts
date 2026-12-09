@@ -9,7 +9,8 @@ export enum StatutPaiement {
 export enum ModePaiement {
   ESPECES = 'ESPECES',
   VIREMENT = 'VIREMENT',
-  D17 = 'D17'
+  D17 = 'D17',
+  FLOUCI = 'FLOUCI'
 }
 
 export interface PaiementRequestDto {
@@ -76,7 +77,8 @@ export const StatutPaiementLabels: Record<StatutPaiement, string> = {
 export const ModePaiementLabels: Record<ModePaiement, string> = {
   [ModePaiement.ESPECES]: 'Espèces',
   [ModePaiement.VIREMENT]: 'Virement bancaire',
-  [ModePaiement.D17]: 'D17'
+  [ModePaiement.D17]: 'D17',
+  [ModePaiement.FLOUCI]: 'Compte Flouci'
 };
 
 export const StatutPaiementBadgeClasses: Record<StatutPaiement, string> = {

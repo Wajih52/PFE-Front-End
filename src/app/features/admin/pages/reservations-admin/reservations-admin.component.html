@@ -333,6 +333,19 @@
                         <i class="fas fa-file-invoice-dollar"></i>
                       }
                     </button>
+
+                    <!-- Bouton Planifier Livraison (si CONFIRME avec lignes restantes à livrer) -->
+                    @if (peutPlanifierLivraison(reservation)) {
+                      <button
+                        type="button"
+                        class="btn-action btn-livraison"
+                        (click)="planifierLivraison(reservation.idReservation)"
+                        title="Planifier une livraison"
+                        aria-label="Planifier une livraison"
+                      >
+                        <span class="material-symbols-outlined">local_shipping</span>
+                      </button>
+                    }
                   }
 
                   <!-- Bouton FINALE pour TERMINE avec paiement complet -->

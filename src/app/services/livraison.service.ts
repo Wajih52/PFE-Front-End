@@ -139,6 +139,34 @@ export class LivraisonService {
     return this.http.patch<LigneReservationResponseDto>(`${this.apiUrl}/lignes/${idLigne}/livree`, {})
   }
 
+  marquerPlusieursLignesLivrees(idLignes: number[]): Observable<LigneReservationResponseDto[]> {
+    return this.http.patch<LigneReservationResponseDto[]>(
+      `${this.apiUrl}/lignes/livrees`,
+      idLignes
+    );
+  }
+
+  marquerEnRetour(idLivraison: number): Observable<LivraisonResponseDto> {
+    return this.http.patch<LivraisonResponseDto>(
+      `${this.apiUrl}/${idLivraison}/en-retour`,
+      {}
+    );
+  }
+
+  marquerPlusieursLignesEnRetour(idLignes: number[]): Observable<LigneReservationResponseDto[]> {
+    return this.http.patch<LigneReservationResponseDto[]>(
+      `${this.apiUrl}/lignes/en-retour`,
+      idLignes
+    );
+  }
+
+  marquerPlusieursLignesRetournees(idLignes: number[]): Observable<LigneReservationResponseDto[]> {
+    return this.http.patch<LigneReservationResponseDto[]>(
+      `${this.apiUrl}/lignes/retournees`,
+      idLignes
+    );
+  }
+
   /**
    * Obtenir les lignes d'une livraison
    */

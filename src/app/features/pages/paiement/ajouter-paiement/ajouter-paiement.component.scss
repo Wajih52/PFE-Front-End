@@ -27,6 +27,12 @@ $border-radius: 12px;
   min-height: 100vh;
   background: $background-light;
 
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   @media (max-width: 768px) {
     padding-top: 100px;
   }
@@ -47,18 +53,56 @@ $border-radius: 12px;
     flex-wrap: wrap;
     gap: 1rem;
 
-    h1 {
-      font-size: 2rem;
-      font-weight: 700;
-      color: $dark-color;
-      margin: 0;
-      display: flex;
+    .titre-avec-aide {
+      display: inline-flex;
       align-items: center;
-      gap: 0.75rem;
+      gap: 12px;
 
-      i {
+      h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: $dark-color;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+
+        i {
+          color: $primary-color;
+          font-size: 1.8rem;
+        }
+      }
+
+      .btn-guide-aide {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1.5px solid $primary-color;
+        background: $white;
         color: $primary-color;
-        font-size: 1.8rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: $transition;
+        padding: 0;
+        font-size: 0.9rem;
+        box-shadow: 0 2px 6px rgba($primary-color, 0.25);
+
+        &.pulse-aide {
+          animation: pulseGuidePaiement 2.2s ease-out infinite;
+
+          &:hover {
+            animation: none;
+          }
+        }
+
+        &:hover {
+          background: $primary-color;
+          color: $white;
+          transform: scale(1.1);
+          box-shadow: 0 4px 10px rgba($primary-color, 0.4);
+        }
       }
     }
 
@@ -82,6 +126,18 @@ $border-radius: 12px;
         color: $primary-color;
       }
     }
+  }
+}
+
+@keyframes pulseGuidePaiement {
+  0% {
+    box-shadow: 0 0 0 0 rgba($primary-color, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba($primary-color, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba($primary-color, 0);
   }
 }
 
@@ -115,361 +171,67 @@ $border-radius: 12px;
 
 // ==================== ALERTS ====================
 .alert {
-  padding: 1rem 1.5rem;
-  border-radius: 8px;
-  margin-bottom: 1rem;
+  padding: 1.5rem;
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: flex-start;
+  gap: 1rem;
+  margin-bottom: 2rem;
   font-weight: 500;
 
   i {
-    font-size: 1.2rem;
-  }
-
-  &.alert-success {
-    background: color.adjust($success-color, $lightness: 45%);
-    color: $success-color;
-    border: 2px solid $success-color;
+    font-size: 1.5rem;
+    margin-top: 0.1rem;
   }
 
   &.alert-danger {
     background: color.adjust($danger-color, $lightness: 45%);
-    color: $danger-color;
-    border: 2px solid $danger-color;
-  }
-}
-
-// ==================== INFORMATION RÉSERVATION ====================
-.reservation-info {
-  background: linear-gradient(135deg, $primary-color 0%, color.adjust($primary-color, $lightness: -10%) 100%);
-  color: $white;
-  padding: 2rem;
-  border-radius: $border-radius;
-  box-shadow: $box-shadow;
-  margin-bottom: 2rem;
-
-  h2 {
-    margin: 0 0 1.5rem 0;
-    font-size: 1.3rem;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    border-left: 4px solid $danger-color;
+    color: color.adjust($danger-color, $lightness: -30%);
 
     i {
-      font-size: 1.2rem;
-    }
-  }
-
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1rem;
-
-    @media (max-width: 768px) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .info-item {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-
-    .label {
-      font-size: 0.85rem;
-      opacity: 0.9;
-    }
-
-    .value {
-      font-size: 1.1rem;
-      font-weight: 600;
-
-      &.montant-total {
-        font-size: 1.5rem;
-        font-weight: 700;
-      }
-    }
-  }
-
-  .montant-restant {
-    background: rgba(255, 255, 255, 0.15);
-    padding: 1rem;
-    border-radius: 8px;
-    margin-top: 1rem;
-    text-align: center;
-
-    .label {
-      font-size: 0.9rem;
-      margin-bottom: 0.5rem;
-    }
-
-    .value {
-      font-size: 2rem;
-      font-weight: 700;
-    }
-  }
-}
-
-// ==================== FORMULAIRE ====================
-.formulaire-section {
-  background: $white;
-  padding: 2rem;
-  border-radius: $border-radius;
-  box-shadow: $box-shadow;
-}
-
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.5rem;
-
-  @media (max-width: 768px) {
-    grid-template-columns: 1fr;
-  }
-
-  .form-group {
-    &.full-width {
-      grid-column: span 2;
-
-      @media (max-width: 768px) {
-        grid-column: span 1;
-      }
-    }
-  }
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-
-  label {
-    font-weight: 600;
-    color: $text-dark;
-    font-size: 0.95rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-
-    i {
-      color: $primary-color;
-    }
-
-    .required {
       color: $danger-color;
     }
   }
 
-  .form-hint {
-    font-size: 0.85rem;
-    color: $text-muted;
-  }
-
-  &.error {
-    .form-control {
-      border-color: $danger-color;
-    }
-
-    .error-message {
-      color: $danger-color;
-      font-size: 0.85rem;
-      font-weight: 500;
-    }
-  }
-}
-
-.form-control {
-  padding: 0.75rem 1rem;
-  border: 2px solid $border-color;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  transition: $transition;
-  background: $white;
-  color: $text-dark;
-  font-family: inherit;
-
-  &:focus {
-    outline: none;
-    border-color: $primary-color;
-    box-shadow: 0 0 0 3px rgba(200, 168, 130, 0.1);
-  }
-
-  &:disabled {
-    background: $background-light;
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-}
-
-textarea.form-control {
-  resize: vertical;
-  min-height: 100px;
-}
-
-// ==================== MODE PAIEMENT ====================
-.modes-paiement {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 1rem;
-}
-
-.mode-option {
-  position: relative;
-
-  input[type="radio"] {
-    position: absolute;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  label {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-    border: 2px solid $border-color;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: $transition;
-    background: $white;
-    min-height: 100px;
+  &.alert-success {
+    background: color.adjust($success-color, $lightness: 50%);
+    border-left: 4px solid $success-color;
+    color: color.adjust($success-color, $lightness: -35%);
+    flex-wrap: wrap;
 
     i {
-      font-size: 2rem;
-      color: $primary-color;
-      margin-bottom: 0.5rem;
+      color: $success-color;
     }
 
-    span {
-      font-weight: 600;
-      color: $text-dark;
-      text-align: center;
+    h3 {
+      margin: 0 0 0.5rem 0;
+      font-size: 1.25rem;
+      color: color.adjust($success-color, $lightness: -35%);
     }
 
-    &:hover {
-      border-color: $primary-color;
-      background: color.adjust($primary-color, $lightness: 48%);
-    }
-  }
-
-  input[type="radio"]:checked + label {
-    border-color: $primary-color;
-    background: color.adjust($primary-color, $lightness: 45%);
-    box-shadow: 0 0 0 3px rgba(200, 168, 130, 0.2);
-
-    i,
-    span {
-      color: $primary-color;
+    p {
+      margin: 0 0 1rem 0;
     }
   }
 }
-
-// ==================== ACTIONS ====================
-.form-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 2rem;
-  border-top: 2px solid $background-light;
-
-  @media (max-width: 768px) {
-    flex-direction: column-reverse;
-  }
-}
-
-.btn {
-  padding: 0.875rem 2rem;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: $transition;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  font-size: 1rem;
-
-  i {
-    font-size: 1.1rem;
-  }
-
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
-.btn-secondary {
-  background: $background-light;
-  color: $dark-color;
-  border: 2px solid $border-color;
-
-  &:hover:not(:disabled) {
-    background: $white;
-    border-color: $primary-color;
-    color: $primary-color;
-  }
-}
-
-.btn-primary {
-  background: $primary-color;
-  color: $white;
-
-  &:hover:not(:disabled) {
-    background: color.adjust($primary-color, $lightness: -10%);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(200, 168, 130, 0.4);
-  }
-}
-
-// ==================== HELPER TEXT ====================
-.helper-text {
-  background: color.adjust($info-color, $lightness: 45%);
-  border-left: 4px solid $info-color;
-  padding: 1rem;
-  border-radius: 4px;
-  color: color.adjust($info-color, $lightness: -30%);
-  margin-bottom: 1.5rem;
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-
-  i {
-    font-size: 1.2rem;
-    margin-top: 0.1rem;
-  }
-
-  p {
-    margin: 0;
-    line-height: 1.6;
-  }
-}
-
 
 // ==================== CONTENT GRID ====================
 .content-grid {
   display: grid;
-  grid-template-columns:  1fr;
+  grid-template-columns: 1fr;
   gap: 2rem;
   align-items: start;
-
-  @media (max-width: 1024px) {
-    grid-template-columns: 1fr;
-  }
 }
 
-// ==================== SECTION INFO ====================
+// ==================== SECTION INFO RÉSERVATION ====================
 .info-section {
   h2 {
     font-size: 1.25rem;
     font-weight: 700;
     color: $dark-color;
-    margin: 0 0 1.5rem 0;
+    margin: 0 0 1.25rem 0;
     display: flex;
     align-items: center;
     gap: 0.75rem;
@@ -578,11 +340,118 @@ textarea.form-control {
   }
 }
 
+// ==================== FORMULAIRE ====================
+.formulaire-section {
+  background: $white;
+  padding: 2rem;
+  border-radius: $border-radius;
+  box-shadow: $box-shadow;
+
+  h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: $dark-color;
+    margin: 0 0 1.5rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    i {
+      color: $primary-color;
+      font-size: 1.2rem;
+    }
+  }
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.5rem;
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+
+  .form-group.full-width {
+    grid-column: 1 / -1;
+  }
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+
+  > label {
+    font-weight: 600;
+    color: $text-dark;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+
+    i {
+      color: $primary-color;
+    }
+
+    .required {
+      color: $danger-color;
+    }
+  }
+
+  .form-hint {
+    font-size: 0.85rem;
+    color: $text-muted;
+  }
+
+  .error-message {
+    color: $danger-color;
+    font-size: 0.85rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 2px solid $border-color;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  transition: $transition;
+  background: $white;
+  color: $text-dark;
+  font-family: inherit;
+
+  &:focus {
+    outline: none;
+    border-color: $primary-color;
+    box-shadow: 0 0 0 3px rgba(200, 168, 130, 0.15);
+  }
+
+  &.error {
+    border-color: $danger-color;
+  }
+
+  &:disabled {
+    background: $background-light;
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+textarea.form-control {
+  resize: vertical;
+  min-height: 100px;
+}
+
 // ==================== QUICK ACTIONS ====================
 .quick-actions {
   display: flex;
   gap: 0.75rem;
-  margin-top: 1rem;
+  margin-top: 0.5rem;
   flex-wrap: wrap;
 
   .btn-quick {
@@ -612,60 +481,97 @@ textarea.form-control {
   }
 }
 
-// ==================== ALERT ====================
-.alert {
-  padding: 1.5rem;
-  border-radius: $border-radius;
-  box-shadow: $box-shadow;
+// ==================== MODE PAIEMENT (4 CARTES ALIGNÉES) ====================
+.modes-paiement {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  align-items: stretch;
+  margin-bottom: 0.25rem;
+
+  @media (max-width: 992px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media (max-width: 576px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mode-option {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 1rem;
-  margin-bottom: 2rem;
 
-  i {
-    font-size: 1.5rem;
-    margin-top: 0.1rem;
+  input[type="radio"] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
   }
 
-  &.alert-danger {
-    background: color.adjust($danger-color, $lightness: 45%);
-    border-left: 4px solid $danger-color;
-    color: color.adjust($danger-color, $lightness: -30%);
+  label {
+    width: 100%;
+    min-height: 105px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 8px;
+    padding: 14px 10px;
+    border: 2px solid $border-color;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: $transition;
+    background: $white;
+    box-sizing: border-box;
 
     i {
-      color: $danger-color;
+      font-size: 1.85rem;
+      color: $primary-color;
+      transition: $transition;
+    }
+
+    .mode-logo {
+      height: 34px;
+      width: auto;
+      max-width: 90px;
+      object-fit: contain;
+      display: block;
+    }
+
+    span {
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: $text-dark;
+      line-height: 1.3;
+    }
+
+    &:hover {
+      border-color: $primary-color;
+      background: color.adjust($primary-color, $lightness: 48%);
     }
   }
 
-  &.alert-success {
-    background: color.adjust($success-color, $lightness: 50%);
-    border-left: 4px solid $success-color;
-    color: color.adjust($success-color, $lightness: -35%);
+  input[type="radio"]:checked + label {
+    border-color: $primary-color;
+    background: color.adjust($primary-color, $lightness: 45%);
+    box-shadow: 0 0 0 3px rgba(200, 168, 130, 0.2);
 
-    i {
-      color: $success-color;
-    }
-
-    h3 {
-      margin: 0 0 0.5rem 0;
-      font-size: 1.25rem;
-      color: color.adjust($success-color, $lightness: -35%);
-    }
-
-    p {
-      margin: 0 0 1rem 0;
+    i,
+    span {
+      color: $primary-color;
     }
   }
 }
 
-
-// QR Code container
+// ==================== QR CODE (D17 & FLOUCI) ====================
 .qr-code-container {
-  margin: 1.5rem 0;
+  grid-column: 1 / -1;
+  margin: 0.5rem 0;
 
   .qr-code-card {
     background: linear-gradient(135deg, #f8f9fa 0%, #ffffff 100%);
-    border: 2px solid #C8A882;
+    border: 2px solid $primary-color;
     border-radius: 12px;
     padding: 2rem;
     text-align: center;
@@ -676,11 +582,11 @@ textarea.form-control {
       align-items: center;
       justify-content: center;
       gap: 0.5rem;
-      margin-bottom: 1.5rem;
+      margin-bottom: 1.25rem;
 
       i {
         font-size: 1.5rem;
-        color: #C8A882;
+        color: $primary-color;
       }
 
       h3 {
@@ -691,25 +597,59 @@ textarea.form-control {
     }
 
     .qr-code-image {
-      margin: 1.5rem auto;
+      margin: 1rem auto;
       padding: 1rem;
-      background: white;
+      background: $white;
       border-radius: 8px;
       display: inline-block;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 
       img {
-        max-width: 250px;
+        max-width: 240px;
         height: auto;
         display: block;
       }
     }
 
+    .qr-fallback-hint {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin: 12px auto 14px;
+      padding: 10px 14px;
+      max-width: 440px;
+      background-color: #fdf8f2;
+      border: 1px dashed $primary-color;
+      border-radius: 8px;
+      color: $text-dark;
+      font-size: 0.88rem;
+      line-height: 1.45;
+      text-align: left;
+
+      i {
+        color: $primary-color;
+        margin-top: 3px;
+        flex-shrink: 0;
+      }
+
+      .numero-transfert {
+        display: inline-block;
+        padding: 1px 7px;
+        margin-left: 3px;
+        background: rgba($primary-color, 0.18);
+        border-radius: 4px;
+        color: $dark-color;
+        font-family: monospace;
+        font-size: 0.95rem;
+        letter-spacing: 0.5px;
+      }
+    }
+
     .qr-code-info {
-      margin-top: 1.5rem;
+      margin-top: 1.25rem;
 
       p {
-        margin: 0.5rem 0;
+        margin: 0.4rem 0;
         color: #7f8c8d;
 
         i {
@@ -725,56 +665,85 @@ textarea.form-control {
   }
 }
 
-.titre-avec-aide {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
+// ==================== HELPER TEXT ====================
+.helper-text {
+  background: color.adjust($info-color, $lightness: 45%);
+  border-left: 4px solid $info-color;
+  padding: 1rem;
+  border-radius: 6px;
+  color: color.adjust($info-color, $lightness: -30%);
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
 
-  h1 {
-    margin: 0;
+  i {
+    font-size: 1.2rem;
+    margin-top: 0.1rem;
   }
 
-  .btn-guide-aide {
-    width: 32px;
-    height: 32px;
-    border-radius: 50%;
-    border: 1.5px solid $primary-color;
-    background: $white;
-    color: $primary-color;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transition: $transition;
-    padding: 0;
-    font-size: 0.9rem;
-    box-shadow: 0 2px 6px rgba($primary-color, 0.25);
-
-    &.pulse-aide {
-      animation: pulseGuidePaiement 2.2s ease-out infinite;
-
-      &:hover {
-        animation: none;
-      }
-    }
-
-    &:hover {
-      background: $primary-color;
-      color: $white;
-      transform: scale(1.1);
-      box-shadow: 0 4px 10px rgba($primary-color, 0.4);
-    }
+  p {
+    margin: 0;
+    line-height: 1.6;
   }
 }
 
-@keyframes pulseGuidePaiement {
-  0% {
-    box-shadow: 0 0 0 0 rgba($primary-color, 0.55);
+// ==================== ACTIONS ====================
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 2px solid $background-light;
+
+  @media (max-width: 768px) {
+    flex-direction: column-reverse;
   }
-  70% {
-    box-shadow: 0 0 0 10px rgba($primary-color, 0);
+}
+
+.btn {
+  padding: 0.875rem 2rem;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: $transition;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+
+  i {
+    font-size: 1.1rem;
   }
-  100% {
-    box-shadow: 0 0 0 0 rgba($primary-color, 0);
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.btn-secondary {
+  background: $background-light;
+  color: $dark-color;
+  border: 2px solid $border-color;
+
+  &:hover:not(:disabled) {
+    background: $white;
+    border-color: $primary-color;
+    color: $primary-color;
+  }
+}
+
+.btn-primary {
+  background: $primary-color;
+  color: $white;
+
+  &:hover:not(:disabled) {
+    background: color.adjust($primary-color, $lightness: -10%);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(200, 168, 130, 0.4);
   }
 }

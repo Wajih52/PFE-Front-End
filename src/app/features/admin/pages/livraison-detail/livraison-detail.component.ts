@@ -9,7 +9,7 @@ import {LivraisonService} from '../../../../services/livraison.service';
 import {UtilisateurService} from '../../../../services/utilisateur.service';
 import {
   AffectationLivraisonRequestDto,
-  canMarquerEnCours,
+  canMarquerEnCours, canMarquerEnRetour,
   canMarquerLivree,
   canModifierLivraison,
   formatDateHeureLivraison,
@@ -17,7 +17,6 @@ import {
   StatutLivraisonColors,
   StatutLivraisonLabels
 } from '../../../../core/models/livraison.model';
-import {StatutLivraison} from '../../../../core/models/reservation.model';
 import {StatutCompte, UserResponse} from '../../../../core/models';
 import {NotificationPersistantService} from '../../../../services/notification-persistant.service';
 import {StorageService} from '../../../../core/services/storage.service';
@@ -54,6 +53,7 @@ export class LivraisonDetailComponent implements OnInit {
   showAffectationModal = signal<boolean>(false);
   affectationForm!: FormGroup;
   submittedAffectation = signal<boolean>(false);
+  lignesSelectionnees = signal<Set<number>>(new Set());
 
   // Labels
   readonly statutLabels = StatutLivraisonLabels;
@@ -65,6 +65,8 @@ export class LivraisonDetailComponent implements OnInit {
   canMarquerLivreeFunc = canMarquerLivree;
   formatDateHeure = formatDateHeureLivraison;
 
+  canMarquerEnRetourFunc = canMarquerEnRetour;
+
   ngOnInit(): void {
     this.initAffectationForm();
     this.chargerLivraison();
@@ -75,7 +77,6 @@ export class LivraisonDetailComponent implements OnInit {
    * Initialiser le formulaire d'affectation
    */
   initAffectationForm(): void {
-    const today = new Date().toISOString().split('T')[0];
 
     this.affectationForm = this.fb.group({
       idEmploye: ['', Validators.required],
@@ -101,6 +102,7 @@ export class LivraisonDetailComponent implements OnInit {
     this.livraisonService.getLivraisonById(id).subscribe({
       next: (data) => {
         this.livraison.set(data);
+        this.lignesSelectionnees.set(new Set())
         this.isLoading.set(false);
       },
       error: (error) => {
@@ -141,11 +143,21 @@ export class LivraisonDetailComponent implements OnInit {
   /**
    * Marquer la livraison en cours
    */
-  marquerEnCours(): void {
+  async marquerEnCours(): Promise<void> {
     const livraison = this.livraison();
     if (!livraison || !this.canMarquerEnCoursFunc(livraison)) {
       return;
     }
+
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Démarrer la livraison',
+      message: 'Confirmer le départ de cette livraison (statut <strong>EN COURS</strong>) ?',
+      confirmText: 'Oui, démarrer',
+      cancelText: 'Annuler',
+      type: 'warning'
+    });
+
+    if (!confirmed) return;
 
     this.actionEnCours.set('marquer-en-cours');
     this.errorMessage.set('');
@@ -170,11 +182,21 @@ export class LivraisonDetailComponent implements OnInit {
   /**
    * Marquer la livraison comme livrée
    */
-  marquerLivree(): void {
+  async marquerLivree(): Promise<void> {
     const livraison = this.livraison();
     if (!livraison || !this.canMarquerLivreeFunc(livraison)) {
       return;
     }
+
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Confirmer la livraison complète',
+      message: 'Voulez-vous vraiment marquer toute cette livraison comme <strong>LIVRÉE</strong> ?<br>Toutes les lignes associées passeront automatiquement au statut livrée.',
+      confirmText: 'Oui, tout est livré',
+      cancelText: 'Annuler',
+      type: 'info'
+    });
+
+    if (!confirmed) return;
 
     this.actionEnCours.set('marquer-livree');
     this.errorMessage.set('');
@@ -184,6 +206,7 @@ export class LivraisonDetailComponent implements OnInit {
       next: (updated) => {
         this.successMessage.set('Livraison marquée comme livrée !');
         this.livraison.set(updated);
+        this.annulerSelection();
         this.actionEnCours.set(null);
         this.notificationPersist.refreshCount();
         setTimeout(() => this.successMessage.set(''), 3000);
@@ -255,7 +278,7 @@ export class LivraisonDetailComponent implements OnInit {
     };
 
     this.livraisonService.affecterEmploye(request).subscribe({
-      next: (affectation) => {
+      next: () => {
         this.successMessage.set('Employé affecté avec succès !');
         this.fermerModalAffectation();
         this.chargerLivraison(); // Recharger pour avoir les affectations à jour
@@ -311,12 +334,6 @@ export class LivraisonDetailComponent implements OnInit {
     this.router.navigate(['/admin/livraisons']);
   }
 
-  /**
-   * Obtenir la classe du badge de statut
-   */
-  getStatutBadgeClass(statut: StatutLivraison): string {
-    return `badge bg-${this.statutColors[statut]}`;
-  }
 
   /**
    * Vérifier si une action est en cours
@@ -382,30 +399,6 @@ export class LivraisonDetailComponent implements OnInit {
       ligne.statutLivraisonLigne !== 'LIVREE';
   }
 
-  /**
-   * Obtenir le label du statut d'une ligne
-   */
-  getStatutLigneLabel(statut: StatutLivraison): string {
-    return this.statutLabels[statut] || statut;
-  }
-
-  /**
-   * Obtenir la classe CSS du badge de statut d'une ligne
-   */
-  getStatutLigneBadgeClass(statut: StatutLivraison): string {
-    const colorMap: Record<StatutLivraison, string> = {
-      'NOT_TODAY': 'secondary',
-      'EN_ATTENTE': 'warning',
-      'EN_COURS': 'info',
-      'LIVREE': 'success',
-      'RETOUR': 'primary',
-      'RETOUR_PARTIEL': 'warning',
-      'RETOURNEE': 'success',
-      'ANNULEE': 'danger'
-    };
-
-    return `badge bg-${colorMap[statut] || 'secondary'}`;
-  }
 
   /**
    * Vérifier si une action est en cours pour une ligne spécifique
@@ -492,6 +485,158 @@ export class LivraisonDetailComponent implements OnInit {
     });
   }
 
+  /**
+   * démarrer le retour de toute la livraison
+   */
+  async marquerEnRetour(): Promise<void> {
+    const livraison = this.livraison();
+    if (!livraison || !this.canMarquerEnRetourFunc(livraison)) {
+      return;
+    }
+
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Commencer le retour du matériel',
+      message: 'Confirmer le début du retour pour <strong>tous les articles livrés</strong> de cette livraison ?',
+      confirmText: 'Oui, commencer le retour',
+      cancelText: 'Annuler',
+      type: 'warning'
+    });
+
+    if (!confirmed) return;
+
+    this.actionEnCours.set('marquer-en-retour');
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.livraisonService.marquerEnRetour(livraison.idLivraison).subscribe({
+      next: (updated) => {
+        this.successMessage.set('Retour du matériel démarré avec succès !');
+        this.livraison.set(updated);
+        this.annulerSelection();
+        this.actionEnCours.set(null);
+        this.notificationPersist.refreshCount();
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors du démarrage du retour.');
+        this.actionEnCours.set(null);
+      }
+    });
+  }
+
+  /**
+   * Lignes éligibles à une action selon l'étape actuelle de la livraison
+   */
+  getLignesActionnables(): any[] {
+    const livraison = this.livraison();
+    if (!livraison) return [];
+
+    const lignes = livraison.lignesReservation || [];
+    switch (livraison.statutLivraison) {
+      case 'EN_COURS':
+        return lignes.filter((l: any) => l.statutLivraisonLigne !== 'LIVREE');
+      case 'LIVREE':
+        return lignes.filter((l: any) => l.statutLivraisonLigne === 'LIVREE');
+      case 'RETOUR':
+      case 'RETOUR_PARTIEL':
+        return lignes.filter(
+          (l: any) => l.statutLivraisonLigne === 'RETOUR' || l.statutLivraisonLigne === 'LIVREE'
+        );
+      default:
+        return [];
+    }
+  }
+
+  isLigneActionnable(ligne: any): boolean {
+    return this.getLignesActionnables().some((l: any) => l.idLigne === ligne.idLigne);
+  }
+
+  toggleToutesLignes(): void {
+    const actionnables = this.getLignesActionnables();
+    if (actionnables.length > 0 && this.lignesSelectionnees().size === actionnables.length) {
+      this.lignesSelectionnees.set(new Set());
+    } else {
+      this.lignesSelectionnees.set(new Set(actionnables.map((l: any) => l.idLigne)));
+    }
+  }
+
+  /**
+   * Multi-sélection : passer les lignes cochées en RETOUR
+   */
+  async marquerSelectionEnRetour(): Promise<void> {
+    const ids = Array.from(this.lignesSelectionnees());
+    if (ids.length === 0) return;
+
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Début du retour groupé',
+      message: `Confirmer le début du retour pour les <strong>${ids.length}</strong> ligne(s) sélectionnée(s) ?`,
+      confirmText: `Oui, mettre en retour (${ids.length})`,
+      cancelText: 'Annuler',
+      type: 'warning'
+    });
+
+    if (!confirmed) return;
+
+    this.actionEnCours.set('lignes-retour-batch');
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.livraisonService.marquerPlusieursLignesEnRetour(ids).subscribe({
+      next: () => {
+        this.successMessage.set(`${ids.length} ligne(s) passée(s) en retour avec succès !`);
+        this.lignesSelectionnees.set(new Set());
+        this.chargerLivraison();
+        this.actionEnCours.set(null);
+        this.notificationPersist.refreshCount();
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors du marquage en retour.');
+        this.actionEnCours.set(null);
+      }
+    });
+  }
+
+  /**
+   * Multi-sélection : confirmer le retour au stock des lignes cochées (RETOURNEE)
+   */
+  async marquerSelectionRetournee(): Promise<void> {
+    const ids = Array.from(this.lignesSelectionnees());
+    if (ids.length === 0) return;
+
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Confirmer le retour au stock',
+      message: `Confirmer le retour complet des <strong>${ids.length}</strong> ligne(s) sélectionnée(s) ?<br><strong>Le stock sera réintégré automatiquement.</strong>`,
+      confirmText: `Oui, réintégrer au stock (${ids.length})`,
+      cancelText: 'Annuler',
+      type: 'info'
+    });
+
+    if (!confirmed) return;
+
+    this.actionEnCours.set('lignes-retournees-batch');
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.livraisonService.marquerPlusieursLignesRetournees(ids).subscribe({
+      next: () => {
+        this.successMessage.set(`${ids.length} ligne(s) retournée(s) et stock réintégré !`);
+        this.lignesSelectionnees.set(new Set());
+        this.chargerLivraison();
+        this.actionEnCours.set(null);
+        this.notificationPersist.refreshCount();
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors de la réintégration au stock.');
+        this.actionEnCours.set(null);
+      }
+    });
+  }
+
   // Vérifier si l'utilisateur est employé
   isEmploye(): boolean {
     return this.storage.hasRole('EMPLOYE') &&
@@ -504,77 +649,75 @@ export class LivraisonDetailComponent implements OnInit {
     return !this.isEmploye();
   }
 
-  /**
-   * Vérifier si une ligne peut être marquée en retour
-   */
-  canMarquerLigneEnRetour(ligne: any): boolean {
+  getLignesLivrables(): any[] {
     const livraison = this.livraison();
-    if (!livraison) return false;
-
-    // La ligne peut être marquée en retour si:
-    // - La livraison est LIVREE, RETOUR ou RETOUR_PARTIEL
-    // - La ligne est LIVREE
-    return (livraison.statutLivraison === 'LIVREE' ||
-        livraison.statutLivraison === 'RETOUR' ||
-        livraison.statutLivraison === 'RETOUR_PARTIEL') &&
-      ligne.statutLivraisonLigne === 'LIVREE';
+    if (!livraison || livraison.statutLivraison !== 'EN_COURS') {
+      return [];
+    }
+    return (livraison.lignesReservation || []).filter(
+      (l: any) => l.statutLivraisonLigne !== 'LIVREE'
+    );
   }
 
-  /**
-   * Vérifier si une ligne peut être marquée retournée
-   */
-  canMarquerLigneRetournee(ligne: any): boolean {
-    const livraison = this.livraison();
-    if (!livraison) return false;
-
-    // La ligne peut être marquée retournée si:
-    // - La ligne est en RETOUR ou LIVREE
-    return ligne.statutLivraisonLigne === 'RETOUR' ||
-      ligne.statutLivraisonLigne === 'LIVREE';
+  toggleSelectionLigne(idLigne: number): void {
+    const copie = new Set(this.lignesSelectionnees());
+    if (copie.has(idLigne)) {
+      copie.delete(idLigne);
+    } else {
+      copie.add(idLigne);
+    }
+    this.lignesSelectionnees.set(copie);
   }
 
-  /**
-   * Obtenir le texte du bouton d'action pour une ligne
-   */
-  getLigneActionText(ligne: any): string {
-    switch (ligne.statutLivraisonLigne) {
-      case 'EN_ATTENTE':
-      case 'EN_COURS':
-        return '🚚 Marquer livrée';
-      case 'LIVREE':
-        return '🔙 Début retour';
-      case 'RETOUR':
-        return '✅ Confirmer retour';
-      case 'RETOURNEE':
-        return '✅ Retournée';
-      default:
-        return '';
+  isLigneSelectionnee(idLigne: number): boolean {
+    return this.lignesSelectionnees().has(idLigne);
+  }
+
+  toggleToutesLignesLivrables(): void {
+    const livrables = this.getLignesLivrables();
+    if (livrables.length > 0 && this.lignesSelectionnees().size === livrables.length) {
+      this.lignesSelectionnees.set(new Set());
+    } else {
+      this.lignesSelectionnees.set(new Set(livrables.map((l: any) => l.idLigne)));
     }
   }
 
-  /**
-   * Gérer l'action d'une ligne selon son statut
-   */
-  handleLigneAction(ligne: any): void {
-    switch (ligne.statutLivraisonLigne) {
-      case 'EN_COURS':
-        this.marquerLigneLivree(ligne.idLigneReservation);
-        break;
-      case 'LIVREE':
-        this.marquerLigneEnRetour(ligne.idLigneReservation);
-        break;
-      case 'RETOUR':
-        this.marquerLigneRetournee(ligne.idLigneReservation);
-        break;
-    }
+  async marquerSelectionLivree(): Promise<void> {
+    const ids = Array.from(this.lignesSelectionnees());
+    if (ids.length === 0) return;
+
+    const confirmed = await this.confirmationService.confirm({
+      title: 'Confirmer la livraison groupée',
+      message: `Confirmer que les <strong>${ids.length}</strong> ligne(s) sélectionnée(s) ont bien été livrées au client ?`,
+      confirmText: `Oui, livrer (${ids.length})`,
+      cancelText: 'Annuler',
+      type: 'info'
+    });
+
+    if (!confirmed) return;
+
+    this.actionEnCours.set('lignes-batch');
+    this.errorMessage.set('');
+    this.successMessage.set('');
+
+    this.livraisonService.marquerPlusieursLignesLivrees(ids).subscribe({
+      next: () => {
+        this.successMessage.set(`${ids.length} ligne(s) marquée(s) comme livrée(s) avec succès !`);
+        this.lignesSelectionnees.set(new Set());
+        this.chargerLivraison();
+        this.actionEnCours.set(null);
+        setTimeout(() => this.successMessage.set(''), 3000);
+      },
+      error: (error) => {
+        console.error('Erreur:', error);
+        this.errorMessage.set(error.error?.message || 'Erreur lors de la livraison groupée.');
+        this.actionEnCours.set(null);
+      }
+    });
   }
 
-  /**
-   * Vérifier si le bouton d'action doit être affiché pour une ligne
-   */
-  shouldShowLigneAction(ligne: any): boolean {
-    return ligne.statutLivraisonLigne !== 'RETOURNEE' &&
-      ligne.statutLivraisonLigne !== 'ANNULEE';
+  annulerSelection(): void {
+    this.lignesSelectionnees.set(new Set<number>());
   }
 
   /**

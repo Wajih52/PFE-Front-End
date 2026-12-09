@@ -632,7 +632,7 @@
   }
 }
 
-// Facture Finale (bleu foncé, bien distinct du bleu clair de Détails)
+// Facture Finale
 .btn-action.btn-finale {
   background: linear-gradient(135deg, #0056b3 0%, #003d82 100%);
   color: white;
@@ -640,5 +640,16 @@
   &:hover:not(:disabled) {
     background: linear-gradient(135deg, #003d82 0%, #002752 100%);
     box-shadow: 0 4px 10px rgba(0, 61, 130, 0.35);
+  }
+}
+
+
+// Bouton planifier livraison
+.btn-action.btn-livraison {
+  background: linear-gradient(135deg, #16a085, #117864);
+  color: white;
+
+  &:hover:not(.disabled):not(:disabled) {
+    background: linear-gradient(135deg, #117864, #0e6251);
   }
 }

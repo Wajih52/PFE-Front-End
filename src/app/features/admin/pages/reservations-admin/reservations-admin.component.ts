@@ -75,6 +75,10 @@ export class ReservationsAdminComponent implements OnInit {
 
   generatingFacture = signal<{ id: number, type: TypeFacture } | null>(null);
 
+  protected readonly TypeFacture = TypeFacture;
+  protected readonly StatutLivraisonLabels = StatutLivraisonLabels;
+  protected readonly StatutLivraisonColors = StatutLivraisonColors;
+
   ngOnInit(): void {
     this.chargerReservations();
 
@@ -431,7 +435,24 @@ export class ReservationsAdminComponent implements OnInit {
     return this.statutLabels[statut];
   }
 
-  protected readonly TypeFacture = TypeFacture;
-  protected readonly StatutLivraisonLabels = StatutLivraisonLabels;
-  protected readonly StatutLivraisonColors = StatutLivraisonColors;
+
+
+  /**
+   * Vérifie si la réservation est confirmée et a encore au moins une ligne non livrée
+   */
+  peutPlanifierLivraison(reservation: ReservationResponseDto): boolean {
+    if (reservation.statutReservation !== 'CONFIRME') {
+      return false;
+    }
+    return (reservation.lignesReservation || []).some(ligne => !ligne.idLivraison);
+  }
+
+  /**
+   * Redirige vers la création de livraison avec la réservation pré-sélectionnée
+   */
+  planifierLivraison(idReservation: number): void {
+    this.router.navigate(['/admin/livraisons/create'], {
+      queryParams: { idReservation }
+    });
+  }
 }
