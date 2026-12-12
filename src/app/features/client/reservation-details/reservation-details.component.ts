@@ -757,6 +757,12 @@ export class ReservationDetailsComponent implements OnInit {
     }
   }
 
+  peutModifierLigne(ligne: LigneReservationResponseDto): boolean {
+    if (!this.peutModifier()) return false;
+    const statutsLigneBloques = ['EN_COURS', 'LIVREE', 'RETOUR', 'RETOUR_PARTIEL', 'RETOURNEE'];
+    return !ligne.statutLivraisonLigne || !statutsLigneBloques.includes(ligne.statutLivraisonLigne);
+  }
+
   private isAdminOuManager(): boolean {
     return this.storage.isAdmin() || this.storage.hasRole('MANAGER');
   }

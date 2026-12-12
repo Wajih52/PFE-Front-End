@@ -321,7 +321,7 @@
                       </button>
                     }
                   }
-                  @if (peutModifier()) {
+                  @if (peutModifierLigne(ligne)) {
                     <div class="actions-ligne">
                     <button
                       class="btn-modifier-ligne"
@@ -330,13 +330,6 @@
                       <i class="fas fa-edit"></i>
                       Modifier
                     </button>
-                   <!-- <button
-                      class="btn-modifier-ligne"
-                      (click)="ouvrirModalModifierLigne(ligne)"
-                    >
-                      <i class="fas fa-edit"></i>
-                      Modifier les dates
-                    </button>-->
                     <button
                       class="btn btn-icon btn-delete"
                       (click)="ouvrirModalSupprimerLigne(ligne)"
