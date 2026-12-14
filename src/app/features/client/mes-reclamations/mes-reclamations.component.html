@@ -1,131 +1,626 @@
-<!-- mes-reclamations.component.html - SANS BOOTSTRAP -->
+<!-- src/app/features/client/mes-reclamations/mes-reclamations.component.html -->
+<div class="mes-reclamations-container">
 
-<div class="reclamations-container">
-  <!-- Header -->
+  <!-- HEADER -->
   <div class="page-header">
     <div class="header-content">
-      <h1 class="page-title"><span class="material-symbols-outlined md-48 cl-dark">assignment</span> Mes Réclamations</h1>
-      <p class="page-description">Consultez l'état de toutes vos réclamations</p>
+      <div class="titre-avec-aide">
+        <h1>
+          <i class="fas fa-headset"></i>
+          Mes Réclamations
+        </h1>
+        <button
+          type="button"
+          class="btn-guide-aide"
+          [class.pulse-aide]="afficherPulseGuide()"
+          (click)="relancerGuide()"
+          title="Guide de suivi des réclamations"
+          aria-label="Ouvrir le guide de suivi des réclamations"
+        >
+          <i class="fas fa-question"></i>
+        </button>
+      </div>
+      <p class="subtitle">Suivez en temps réel le traitement de vos demandes et les réponses de notre équipe</p>
     </div>
-    <button class="btn-nouvelle-reclamation" (click)="nouvelleReclamation()">
-      <span class="material-symbols-outlined  cl-white">add</span> Nouvelle réclamation
-    </button>
 
+    <button type="button" class="btn-nouvelle-reclamation" (click)="nouvelleReclamation()">
+      <i class="fas fa-plus"></i>
+      <span>Nouvelle réclamation</span>
+    </button>
   </div>
-  <!-- Loading -->
+
+  <!-- STATISTIQUES KPI CLIQUABLES -->
+  @if (!isLoading() && !error()) {
+    <div class="stats-grid">
+      <div
+        class="stat-card stat-total"
+        [class.active-filter]="filtreStatut() === 'TOUS'"
+        (click)="filtrerParKpi('TOUS')"
+        role="button"
+        tabindex="0"
+        title="Afficher toutes les réclamations"
+      >
+        <div class="stat-icon">
+          <i class="fas fa-clipboard-list"></i>
+        </div>
+        <div class="stat-content">
+          <h3>Total</h3>
+          <p class="stat-value">{{ totalReclamations() }}</p>
+          <span class="stat-label">Réclamation(s) soumise(s)</span>
+        </div>
+      </div>
+
+      <div
+        class="stat-card stat-attente"
+        [class.active-filter]="filtreStatut() === StatutReclamation.EN_ATTENTE"
+        (click)="filtrerParKpi(StatutReclamation.EN_ATTENTE)"
+        role="button"
+        tabindex="0"
+        title="Filtrer : En attente"
+      >
+        <div class="stat-icon">
+          <i class="fas fa-hourglass-half"></i>
+        </div>
+        <div class="stat-content">
+          <h3>En attente</h3>
+          <p class="stat-value">{{ nombreEnAttente() }}</p>
+          <span class="stat-label">À prendre en charge</span>
+        </div>
+      </div>
+
+      <div
+        class="stat-card stat-encours"
+        [class.active-filter]="filtreStatut() === StatutReclamation.EN_COURS"
+        (click)="filtrerParKpi(StatutReclamation.EN_COURS)"
+        role="button"
+        tabindex="0"
+        title="Filtrer : En cours"
+      >
+        <div class="stat-icon">
+          <i class="fas fa-sync-alt"></i>
+        </div>
+        <div class="stat-content">
+          <h3>En cours</h3>
+          <p class="stat-value">{{ nombreEnCours() }}</p>
+          <span class="stat-label">En cours d'analyse</span>
+        </div>
+      </div>
+
+      <div
+        class="stat-card stat-resolues"
+        [class.active-filter]="filtreStatut() === StatutReclamation.RESOLU"
+        (click)="filtrerParKpi(StatutReclamation.RESOLU)"
+        role="button"
+        tabindex="0"
+        title="Filtrer : Résolues"
+      >
+        <div class="stat-icon">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <div class="stat-content">
+          <h3>Résolues</h3>
+          <p class="stat-value">{{ nombreResolues() }}</p>
+          <span class="stat-label">Dossier(s) traité(s)</span>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- FILTRES, TRI ET SWITCH VUE -->
+  <div class="filtres-section">
+    <div class="filtre-groupe">
+      <label for="filtreStatutRec"><i class="fas fa-filter"></i> Statut</label>
+      <select
+        id="filtreStatutRec"
+        [ngModel]="filtreStatut()"
+        (ngModelChange)="filtreStatut.set($event)"
+        class="form-select"
+      >
+        <option value="TOUS">Tous les statuts</option>
+        <option [value]="StatutReclamation.EN_ATTENTE">En attente</option>
+        <option [value]="StatutReclamation.EN_COURS">En cours</option>
+        <option [value]="StatutReclamation.RESOLU">Résolues</option>
+        <option [value]="StatutReclamation.REJETE">Rejetées</option>
+        <option [value]="StatutReclamation.FERME">Fermées</option>
+      </select>
+    </div>
+
+    <div class="filtre-groupe">
+      <label for="filtreTypeRec"><i class="fas fa-tag"></i> Type</label>
+      <select
+        id="filtreTypeRec"
+        [ngModel]="filtreType()"
+        (ngModelChange)="filtreType.set($event)"
+        class="form-select"
+      >
+        <option value="TOUS">Tous les types</option>
+        @for (type of listeTypes; track type) {
+          <option [value]="type">{{ getTypeLabel(type) }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="filtre-groupe flex-grow">
+      <label for="rechercheRec"><i class="fas fa-search"></i> Rechercher</label>
+      <input
+        id="rechercheRec"
+        type="text"
+        [ngModel]="filtreRecherche()"
+        (ngModelChange)="filtreRecherche.set($event)"
+        placeholder="Code (REC-...), objet, réservation..."
+        class="form-input"
+      />
+    </div>
+
+    <div class="filtre-groupe">
+      <label for="triRec"><i class="fas fa-sort"></i> Trier par</label>
+      <select
+        id="triRec"
+        [ngModel]="triSelectionne()"
+        (ngModelChange)="triSelectionne.set($event)"
+        class="form-select"
+      >
+        <option value="date-desc">Date (Plus récentes)</option>
+        <option value="date-asc">Date (Plus anciennes)</option>
+        <option value="priorite-desc">Priorité (Urgentes d'abord)</option>
+        <option value="statut-asc">Statut (A → Z)</option>
+        <option value="type-asc">Type (A → Z)</option>
+        <option value="reservation-desc">Réservation</option>
+      </select>
+    </div>
+
+    <div class="filtre-groupe view-toggle-group">
+      <label>Affichage</label>
+      <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des réclamations">
+        <button
+          type="button"
+          class="btn-view-mode"
+          [class.active]="modeAffichage() === 'cartes'"
+          (click)="changerModeAffichage('cartes')"
+          title="Affichage en cartes"
+        >
+          <i class="fas fa-th-large"></i>
+          <span>Cartes</span>
+        </button>
+        <button
+          type="button"
+          class="btn-view-mode"
+          [class.active]="modeAffichage() === 'tableau'"
+          (click)="changerModeAffichage('tableau')"
+          title="Affichage en tableau"
+        >
+          <i class="fas fa-list"></i>
+          <span>Tableau</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARGEMENT -->
   @if (isLoading()) {
-    <div class="loading-state">
-      <div class="spinner-large"></div>
+    <div class="loading-container">
+      <div class="spinner"></div>
       <p>Chargement de vos réclamations...</p>
     </div>
   }
 
-  <!-- Error -->
+  <!-- ERREUR -->
   @if (error()) {
-    <div class="error-state">
-      <span class="error-icon"><span class="material-symbols-outlined  cl-warning">warning</span></span>
-      <p>{{ error() }}</p>
-      <button class="btn-retry" (click)="loadReclamations()">Réessayer</button>
+    <div class="alert alert-danger">
+      <i class="fas fa-exclamation-triangle"></i>
+      <span>{{ error() }}</span>
+      <button type="button" class="btn-retry" (click)="loadReclamations()">
+        <i class="fas fa-redo"></i> Réessayer
+      </button>
     </div>
   }
 
-  <!-- Contenu -->
+  <!-- CONTENU PRINCIPAL -->
   @if (!isLoading() && !error()) {
-    @if (sortedReclamations().length === 0) {
-      <!-- Aucune réclamation -->
+    @if (reclamations().length === 0) {
+      <!-- AUCUNE RÉCLAMATION ENREGISTRÉE -->
       <div class="empty-state">
-        <div class="empty-icon"><span class="material-symbols-outlined md-48 cl-dark">inbox</span></div>
-        <h3>Aucune réclamation</h3>
-        <p>Vous n'avez pas encore soumis de réclamation</p>
-      </div>
-    } @else {
-      <!-- Barre de tri -->
-      <div class="sort-bar">
-        <span class="sort-label">Trier par:</span>
-        <button
-          class="sort-btn"
-          [class.active]="sortField() === 'date'"
-          (click)="changeSort('date')">
-          Date {{ getSortIcon('date') }}
-        </button>
-        <button
-          class="sort-btn"
-          [class.active]="sortField() === 'statut'"
-          (click)="changeSort('statut')">
-          Statut {{ getSortIcon('statut') }}
-        </button>
-        <button
-          class="sort-btn"
-          [class.active]="sortField() === 'type'"
-          (click)="changeSort('type')">
-          Type {{ getSortIcon('type') }}
-        </button>
-        <button
-          class="sort-btn"
-          [class.active]="sortField() === 'priorite'"
-          (click)="changeSort('priorite')">
-          Priorité {{ getSortIcon('priorite') }}
+        <i class="fas fa-inbox"></i>
+        <h3>Aucune réclamation soumise</h3>
+        <p>Un souci avec une livraison, un article ou une facture ? Notre équipe est à votre écoute.</p>
+        <button type="button" class="btn-nouvelle-reclamation mt-3" (click)="nouvelleReclamation()">
+          <i class="fas fa-plus"></i>
+          <span>Créer ma première réclamation</span>
         </button>
       </div>
-
-      <!-- Liste des réclamations -->
-      <div class="reclamations-list">
-        @for (reclamation of sortedReclamations(); track reclamation.idReclamation) {
-          <div class="reclamation-card">
-            <!-- En-tête de la carte -->
-            <div class="card-header">
-              <div class="header-left">
-                <h3 class="reclamation-code">{{ reclamation.codeReclamation }}</h3>
-                <span class="reclamation-date">{{ formatDate(reclamation.dateReclamation) }}</span>
-              </div>
-              <div class="header-right">
-                <span class="badge" [class]="getStatutClass(reclamation.statutReclamation)">
-                  {{ statutLabels[reclamation.statutReclamation] }}
-                </span>
-                <span class="badge" [class]="getPrioriteClass(reclamation.prioriteReclamation)">
-                  {{ prioriteLabels[reclamation.prioriteReclamation] }}
-                </span>
-              </div>
-            </div>
-
-            <!-- Corps de la carte -->
-            <div class="card-body">
-              <div class="reclamation-type">
-                <span class="type-badge">{{ typeLabels[reclamation.typeReclamation] }}</span>
-              </div>
-
-              <h4 class="reclamation-objet">{{ reclamation.objet }}</h4>
-
-              <p class="reclamation-description">{{ reclamation.descriptionReclamation }}</p>
-
-              <!-- Réponse de l'admin -->
-              @if (reclamation.reponse) {
-                <div class="reponse-section">
-                  <div class="reponse-header">
-                    <span class="reponse-icon"><span class="material-symbols-outlined  cl-dark">chat</span></span>
-                    <h5>Réponse de l'administration</h5>
-                  </div>
-                  <p class="reponse-text">{{ reclamation.reponse }}</p>
-                  <small class="reponse-date">
-                    Répondu le {{ formatDate(reclamation.dateReponse!) }}
-                    @if (reclamation.traitePar) {
-                      par {{ reclamation.traitePar }}
-                    }
-                  </small>
-                </div>
-              }
-
-              <!-- Info réservation -->
-              @if (reclamation.codeReservation) {
-                <div class="reservation-info">
-                  <span class="reservation-icon"><span class="material-symbols-outlined  cl-dark">package_2</span></span>
-                  <span>Liée à la réservation: <strong>{{ reclamation.codeReservation }}</strong></span>
-                </div>
-              }
-            </div>
-          </div>
+    } @else if (reclamationsFiltrees().length === 0) {
+      <!-- AUCUN RÉSULTAT POUR LES FILTRES -->
+      <div class="empty-state">
+        <i class="fas fa-search"></i>
+        <h3>Aucune réclamation ne correspond à vos filtres</h3>
+        <p>Essayez de modifier vos critères de recherche ou réinitialisez les filtres.</p>
+        @if (aDesFiltresActifs()) {
+          <button type="button" class="btn-reset-filters mt-3" (click)="reinitialiserFiltres()">
+            <i class="fas fa-undo"></i>
+            <span>Réinitialiser les filtres</span>
+          </button>
         }
       </div>
+    } @else {
+      @if (modeAffichage() === 'cartes') {
+        <div class="reclamations-list">
+          @for (reclamation of reclamationsFiltrees(); track reclamation.idReclamation) {
+            <ng-container
+              *ngTemplateOutlet="carteReclamationTpl; context: { $implicit: reclamation }"
+            ></ng-container>
+          }
+        </div>
+      } @else {
+        <ng-container
+          *ngTemplateOutlet="tableauReclamationsTpl; context: { $implicit: reclamationsFiltrees() }"
+        ></ng-container>
+      }
     }
   }
 </div>
+
+<!-- TEMPLATE CARTE RÉCLAMATION -->
+<ng-template #carteReclamationTpl let-rec>
+  <div class="reclamation-card" (click)="ouvrirModalDetails(rec)">
+    <div class="card-header">
+      <div class="header-left">
+        <div class="code-row">
+          <h3>{{ rec.codeReclamation }}</h3>
+          <button
+            type="button"
+            class="btn-copy-code"
+            (click)="copierCodeReclamation(rec.codeReclamation, $event)"
+            title="Copier le code de réclamation"
+          >
+            <i class="fas fa-copy"></i>
+          </button>
+        </div>
+        <p class="reclamation-date">
+          <i class="fas fa-calendar-alt"></i>
+          {{ formatDate(rec.dateReclamation) }}
+        </p>
+      </div>
+
+      <div class="header-badges">
+        <span class="badge" [ngClass]="getStatutClass(rec.statutReclamation)">
+          {{ getStatutLabel(rec.statutReclamation) }}
+        </span>
+        @if (rec.reponse) {
+          <span class="badge badge-reponse">
+            <i class="fas fa-reply"></i> Réponse reçue
+          </span>
+        }
+      </div>
+    </div>
+
+    <div class="card-body">
+      <div class="meta-tags">
+        <span class="type-pill">
+          <i class="fas" [ngClass]="getTypeIcon(rec.typeReclamation)"></i>
+          {{ getTypeLabel(rec.typeReclamation) }}
+        </span>
+        <span class="priorite-pill" [ngClass]="getPrioriteClass(rec.prioriteReclamation)">
+          Priorité : {{ getPrioriteLabel(rec.prioriteReclamation) }}
+        </span>
+      </div>
+
+      <h4 class="reclamation-objet">
+        {{ rec.objet || getTypeLabel(rec.typeReclamation) }}
+      </h4>
+
+      <p class="reclamation-description">
+        {{ rec.descriptionReclamation }}
+      </p>
+
+      <!-- Mini stepper d'avancement -->
+      <div class="mini-stepper">
+        <div class="step" [class.done]="getEtapeAvancement(rec.statutReclamation) >= 1">
+          <span class="step-dot">1</span>
+          <span class="step-label">Soumise</span>
+        </div>
+        <div class="step-line" [class.done]="getEtapeAvancement(rec.statutReclamation) >= 2"></div>
+        <div class="step" [class.done]="getEtapeAvancement(rec.statutReclamation) >= 2">
+          <span class="step-dot">2</span>
+          <span class="step-label">En cours</span>
+        </div>
+        <div class="step-line" [class.done]="getEtapeAvancement(rec.statutReclamation) >= 3"></div>
+        <div
+          class="step"
+          [class.done]="getEtapeAvancement(rec.statutReclamation) >= 3"
+          [class.rejected]="rec.statutReclamation === StatutReclamation.REJETE"
+        >
+          <span class="step-dot">3</span>
+          <span class="step-label">{{ getLibelleEtapeFinale(rec.statutReclamation) }}</span>
+        </div>
+      </div>
+
+      <!-- Réponse de l'agence -->
+      @if (rec.reponse) {
+        <div class="reponse-section">
+          <div class="reponse-header">
+            <i class="fas fa-user-tie"></i>
+            <h5>Réponse de l'agence</h5>
+          </div>
+          <p class="reponse-text">{{ rec.reponse }}</p>
+          @if (rec.dateReponse) {
+            <small class="reponse-date">
+              Le {{ formatDate(rec.dateReponse) }}
+              @if (rec.traitePar) {
+                · par {{ rec.traitePar }}
+              }
+            </small>
+          }
+        </div>
+      }
+
+      <!-- Réservation associée cliquable -->
+      @if (rec.codeReservation) {
+        <div class="reservation-link-box">
+          <span><i class="fas fa-receipt"></i> Réservation :</span>
+          @if (rec.idReservation) {
+            <a
+              [routerLink]="['/client/reservation-details', rec.idReservation]"
+              (click)="$event.stopPropagation()"
+              class="link"
+            >
+              {{ rec.codeReservation }}
+              <i class="fas fa-external-link-alt"></i>
+            </a>
+          } @else {
+            <strong>{{ rec.codeReservation }}</strong>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="card-footer">
+      <button type="button" class="btn-details">
+        <i class="fas fa-eye"></i>
+        <span>Voir les détails</span>
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<!-- TEMPLATE TABLEAU RÉCLAMATIONS -->
+<ng-template #tableauReclamationsTpl let-liste>
+  <div class="reclamations-table-wrapper">
+    <table class="reclamations-table">
+      <thead>
+      <tr>
+        <th>Code</th>
+        <th>Date</th>
+        <th>Type</th>
+        <th>Objet</th>
+        <th>Réservation</th>
+        <th>Priorité</th>
+        <th>Statut</th>
+        <th class="text-center">Actions</th>
+      </tr>
+      </thead>
+      <tbody>
+        @for (rec of liste; track rec.idReclamation) {
+          <tr (click)="ouvrirModalDetails(rec)">
+            <td class="code-cell">
+              <strong>{{ rec.codeReclamation }}</strong>
+              @if (rec.reponse) {
+                <span class="mini-reply-tag" title="Réponse reçue">
+                  <i class="fas fa-reply"></i>
+                </span>
+              }
+            </td>
+            <td class="date-cell">{{ formatDate(rec.dateReclamation) }}</td>
+            <td>
+              <span class="type-pill-sm">
+                <i class="fas" [ngClass]="getTypeIcon(rec.typeReclamation)"></i>
+                {{ getTypeLabel(rec.typeReclamation) }}
+              </span>
+            </td>
+            <td class="objet-cell">
+              <div class="objet-title">{{ rec.objet || getTypeLabel(rec.typeReclamation) }}</div>
+              <div class="objet-excerpt">{{ rec.descriptionReclamation }}</div>
+            </td>
+            <td>
+              @if (rec.codeReservation && rec.idReservation) {
+                <a
+                  [routerLink]="['/client/reservation-details', rec.idReservation]"
+                  (click)="$event.stopPropagation()"
+                  class="link"
+                >
+                  {{ rec.codeReservation }}
+                </a>
+              } @else if (rec.codeReservation) {
+                <span>{{ rec.codeReservation }}</span>
+              } @else {
+                <span class="text-muted">-</span>
+              }
+            </td>
+            <td>
+              <span class="priorite-pill" [ngClass]="getPrioriteClass(rec.prioriteReclamation)">
+                {{ getPrioriteLabel(rec.prioriteReclamation) }}
+              </span>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatutClass(rec.statutReclamation)">
+                {{ getStatutLabel(rec.statutReclamation) }}
+              </span>
+            </td>
+            <td class="actions-cell">
+              <button
+                type="button"
+                class="btn-table-action"
+                (click)="$event.stopPropagation(); ouvrirModalDetails(rec)"
+                title="Voir les détails"
+              >
+                <i class="fas fa-eye"></i>
+                <span>Détails</span>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ng-template>
+
+<!-- MODALE DÉTAILS DE LA RÉCLAMATION -->
+@if (showModalDetails()) {
+  <div class="modal-overlay" (click)="fermerModalDetails()">
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>
+          <i class="fas fa-clipboard-check"></i>
+          Détails de la réclamation
+        </h2>
+        <button type="button" class="btn-close" (click)="fermerModalDetails()">
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+
+      @if (reclamationDetails(); as details) {
+        <div class="modal-body">
+          <!-- Barre de progression dans la modale -->
+          <div class="modal-stepper">
+            <div class="step" [class.done]="getEtapeAvancement(details.statutReclamation) >= 1">
+              <span class="step-dot"><i class="fas fa-paper-plane"></i></span>
+              <span class="step-label">Soumise</span>
+            </div>
+            <div class="step-line" [class.done]="getEtapeAvancement(details.statutReclamation) >= 2"></div>
+            <div class="step" [class.done]="getEtapeAvancement(details.statutReclamation) >= 2">
+              <span class="step-dot"><i class="fas fa-search"></i></span>
+              <span class="step-label">En cours d'analyse</span>
+            </div>
+            <div class="step-line" [class.done]="getEtapeAvancement(details.statutReclamation) >= 3"></div>
+            <div
+              class="step"
+              [class.done]="getEtapeAvancement(details.statutReclamation) >= 3"
+              [class.rejected]="details.statutReclamation === StatutReclamation.REJETE"
+            >
+              <span class="step-dot">
+                <i class="fas" [ngClass]="details.statutReclamation === StatutReclamation.REJETE ? 'fa-times' : 'fa-check'"></i>
+              </span>
+              <span class="step-label">{{ getLibelleEtapeFinale(details.statutReclamation) }}</span>
+            </div>
+          </div>
+
+          <div class="details-grid">
+            <div class="detail-item">
+              <span class="detail-label">Code de suivi</span>
+              <div class="detail-value code-with-copy">
+                <strong>{{ details.codeReclamation }}</strong>
+                <button
+                  type="button"
+                  class="btn-copy-inline"
+                  (click)="copierCodeReclamation(details.codeReclamation)"
+                >
+                  <i class="fas fa-copy"></i> Copier
+                </button>
+              </div>
+            </div>
+
+            <div class="detail-item">
+              <span class="detail-label">Statut actuel</span>
+              <div>
+                <span class="badge" [ngClass]="getStatutClass(details.statutReclamation)">
+                  {{ getStatutLabel(details.statutReclamation) }}
+                </span>
+              </div>
+            </div>
+
+            <div class="detail-item">
+              <span class="detail-label">Catégorie</span>
+              <span class="detail-value">{{ getTypeLabel(details.typeReclamation) }}</span>
+            </div>
+
+            <div class="detail-item">
+              <span class="detail-label">Priorité</span>
+              <div>
+                <span class="priorite-pill" [ngClass]="getPrioriteClass(details.prioriteReclamation)">
+                  {{ getPrioriteLabel(details.prioriteReclamation) }}
+                </span>
+              </div>
+            </div>
+
+            <div class="detail-item">
+              <span class="detail-label">Date de soumission</span>
+              <span class="detail-value">{{ formatDate(details.dateReclamation) }}</span>
+            </div>
+
+            <div class="detail-item">
+              <span class="detail-label">Réservation concernée</span>
+              <span class="detail-value">
+                @if (details.codeReservation && details.idReservation) {
+                  <a
+                    [routerLink]="['/client/reservation-details', details.idReservation]"
+                    (click)="fermerModalDetails()"
+                    class="link"
+                  >
+                    {{ details.codeReservation }}
+                    <i class="fas fa-external-link-alt"></i>
+                  </a>
+                } @else if (details.codeReservation) {
+                  {{ details.codeReservation }}
+                } @else {
+                  <span class="text-muted">Aucune réservation liée</span>
+                }
+              </span>
+            </div>
+
+            <div class="detail-item">
+              <span class="detail-label">Email de contact</span>
+              <span class="detail-value">{{ details.contactEmail }}</span>
+            </div>
+
+            @if (details.contactTelephone) {
+              <div class="detail-item">
+                <span class="detail-label">Téléphone de contact</span>
+                <span class="detail-value">{{ details.contactTelephone }}</span>
+              </div>
+            }
+
+            @if (details.objet) {
+              <div class="detail-item full-width">
+                <span class="detail-label">Objet</span>
+                <span class="detail-value"><strong>{{ details.objet }}</strong></span>
+              </div>
+            }
+
+            <div class="detail-item full-width description-box">
+              <span class="detail-label">Description détaillée</span>
+              <p class="detail-value">{{ details.descriptionReclamation }}</p>
+            </div>
+          </div>
+
+          @if (details.reponse) {
+            <div class="modal-reponse-box">
+              <div class="reponse-header">
+                <i class="fas fa-user-tie"></i>
+                <div>
+                  <h4>Réponse de l'administration</h4>
+                  @if (details.dateReponse) {
+                    <small>
+                      Publiée le {{ formatDate(details.dateReponse) }}
+                      @if (details.traitePar) {
+                        par {{ details.traitePar }}
+                      }
+                    </small>
+                  }
+                </div>
+              </div>
+              <p class="reponse-body">{{ details.reponse }}</p>
+            </div>
+          } @else {
+            <div class="modal-pending-note">
+              <i class="fas fa-info-circle"></i>
+              <span>Votre réclamation est en cours de suivi. Vous serez notifié dès qu'une réponse sera publiée.</span>
+            </div>
+          }
+        </div>
+      }
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="fermerModalDetails()">Fermer</button>
+      </div>
+    </div>
+  </div>
+}

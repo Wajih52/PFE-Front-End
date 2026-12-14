@@ -5,6 +5,12 @@
   margin: 0 auto;
   padding: 2rem;
 
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   // ============ HEADER ============
   .page-header {
     margin-bottom: 2rem;
@@ -124,7 +130,7 @@
     }
   }
 
-  // ============ FILTRES ============
+  // ============ FILTRES, TRI ET SWITCH VUE ============
   .filtres-section {
     background: white;
     border-radius: 12px;
@@ -133,12 +139,13 @@
     display: flex;
     gap: 1rem;
     flex-wrap: wrap;
+    align-items: flex-end;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   }
 
   .filtre-group {
     flex: 1;
-    min-width: 200px;
+    min-width: 190px;
 
     label {
       display: block;
@@ -155,12 +162,55 @@
       border: 1px solid #e2e8f0;
       border-radius: 8px;
       font-size: 0.9rem;
+      background-color: #ffffff;
       transition: border-color 0.2s;
 
       &:focus {
         outline: none;
         border-color: #c9a363;
         box-shadow: 0 0 0 3px rgba(201, 163, 99, 0.1);
+      }
+    }
+  }
+
+  .view-toggle-group {
+    flex: 0 0 auto;
+    min-width: 195px;
+  }
+
+  .view-toggle-buttons {
+    display: inline-flex;
+    background: #f7fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 3px;
+    width: 100%;
+
+    .btn-view-mode {
+      flex: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.58rem 0.85rem;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: #64748b;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &:hover:not(.active) {
+        color: #1a202c;
+        background: rgba(196, 163, 125, 0.14);
+      }
+
+      &.active {
+        background: #c5a47e;
+        color: #ffffff;
+        box-shadow: 0 2px 6px rgba(197, 164, 126, 0.35);
       }
     }
   }
@@ -208,7 +258,55 @@
     }
   }
 
-  // ============ GRILLE DE RÉSERVATIONS ============
+  // ============ BADGES COMMUNS (CARTES + TABLEAU) ============
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+
+    &.badge-livraison {
+      font-size: 0.72rem;
+    }
+
+    &.badge-success {
+      background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+      color: white;
+    }
+
+    &.badge-warning {
+      background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+      color: #16181b;
+    }
+
+    &.badge-info {
+      background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
+      color: white;
+    }
+
+    &.badge-primary {
+      background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
+      color: white;
+    }
+
+    &.badge-danger {
+      background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
+      color: white;
+    }
+
+    &.badge-secondary {
+      background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
+      color: white;
+    }
+  }
+
+  // ============ GRILLE DE RÉSERVATIONS (VUE CARTES) ============
   .reservations-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
@@ -265,53 +363,6 @@
         gap: 0.45rem;
         align-items: flex-end;
         flex-shrink: 0;
-      }
-
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.35rem;
-        padding: 0.35rem 0.75rem;
-        border-radius: 20px;
-        font-size: 0.72rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.4px;
-        white-space: nowrap;
-
-        &.badge-livraison {
-          font-size: 0.72rem;
-        }
-
-        &.badge-success {
-          background: linear-gradient(135deg, #28a745 0%, #218838 100%);
-          color: white;
-        }
-
-        &.badge-warning {
-          background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
-          color: #16181b;
-        }
-
-        &.badge-info {
-          background: linear-gradient(135deg, #17a2b8 0%, #138496 100%);
-          color: white;
-        }
-
-        &.badge-primary {
-          background: linear-gradient(135deg, #007bff 0%, #0056b3 100%);
-          color: white;
-        }
-
-        &.badge-danger {
-          background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-          color: white;
-        }
-
-        &.badge-secondary {
-          background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%);
-          color: white;
-        }
       }
     }
 
@@ -443,7 +494,7 @@
       }
     }
 
-    // ============ SECTION FACTURES (ACCORDÉON) ============
+    // ============ SECTION FACTURES (ACCORDÉON CARTE) ============
     .factures-section {
       padding: 0 1.25rem 1.25rem;
       background-color: #f7fafc;
@@ -666,6 +717,277 @@
     }
   }
 
+  // ============ VUE TABLEAU ============
+  .commandes-table-wrapper {
+    background: #ffffff;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    overflow-x: auto;
+  }
+
+  .commandes-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 920px;
+
+    thead {
+      background: linear-gradient(135deg, #c7a781 0%, #c5a47d 100%);
+      color: #ffffff;
+
+      th {
+        padding: 1rem 1.1rem;
+        text-align: left;
+        font-size: 0.8rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+        white-space: nowrap;
+
+        &.text-center {
+          text-align: center;
+        }
+      }
+    }
+
+    tbody {
+      tr {
+        border-bottom: 1px solid #edf2f7;
+        transition: background-color 0.2s ease;
+
+        &:last-child {
+          border-bottom: none;
+        }
+
+        &:hover:not(.factures-subrow) {
+          background-color: #fffdf9;
+        }
+      }
+
+      td {
+        padding: 0.95rem 1.1rem;
+        vertical-align: middle;
+        font-size: 0.88rem;
+        color: #2d3748;
+      }
+    }
+
+    .ref-cell strong {
+      color: #1a202c;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .date-cell,
+    .meta-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 0.84rem;
+      white-space: nowrap;
+
+      i {
+        color: #c9a363;
+        width: 14px;
+      }
+
+      small {
+        color: #718096;
+      }
+    }
+
+    .montant-cell {
+      font-weight: 700;
+      color: #c9a363;
+      font-size: 0.95rem;
+      white-space: nowrap;
+
+      .remise-tag {
+        display: block;
+        color: #48bb78;
+        font-size: 0.75rem;
+        font-weight: 600;
+      }
+    }
+
+    .reste-a-payer {
+      display: inline-block;
+      padding: 0.25rem 0.65rem;
+      border-radius: 6px;
+      background-color: #fff5f5;
+      color: #e53e3e;
+      font-weight: 700;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .solde-regle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: #38a169;
+      font-weight: 600;
+      font-size: 0.84rem;
+      white-space: nowrap;
+    }
+
+    .text-muted {
+      color: #a0aec0;
+    }
+
+    .actions-cell {
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .table-actions-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .btn-table-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.48rem 0.85rem;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+
+      &.btn-details {
+        background-color: #c5a47e;
+        color: #ffffff;
+
+        &:hover {
+          background-color: #b8935a;
+          transform: translateY(-1px);
+          box-shadow: 0 3px 8px rgba(197, 164, 126, 0.35);
+        }
+      }
+
+      &.btn-factures {
+        background-color: #edf2f7;
+        color: #2d3748;
+        border: 1px solid #e2e8f0;
+
+        &:hover:not(:disabled),
+        &.active {
+          background-color: rgba(196, 163, 125, 0.2);
+          border-color: #c4a37d;
+          color: #7c5e3a;
+        }
+
+        &:disabled {
+          opacity: 0.6;
+          cursor: wait;
+        }
+      }
+    }
+
+    // Sous-ligne dépliée des factures en vue tableau
+    .factures-subrow {
+      background-color: #faf8f5;
+
+      td {
+        padding: 0.85rem 1.25rem;
+        border-top: 1px dashed #e2d6c3;
+      }
+    }
+
+    .table-factures-panel {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+
+      .panel-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-weight: 700;
+        font-size: 0.85rem;
+        color: #1a202c;
+
+        i {
+          color: #c4a37d;
+        }
+      }
+    }
+
+    .table-factures-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .table-facture-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.45rem 0.75rem;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.82rem;
+      transition: all 0.2s ease;
+
+      &:hover {
+        border-color: #c4a37d;
+        box-shadow: 0 3px 8px rgba(196, 163, 125, 0.18);
+      }
+
+      &.facture-archivee {
+        opacity: 0.65;
+        border-style: dashed;
+      }
+
+      i.fa-file-pdf {
+        color: #e74c3c;
+      }
+
+      .chip-type {
+        padding: 0.12rem 0.5rem;
+        background: #6c6d6e;
+        color: #ffffff;
+        border-radius: 10px;
+        font-size: 0.68rem;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .chip-montant {
+        font-weight: 700;
+        color: #27ae60;
+      }
+
+      .btn-chip-pdf {
+        padding: 0.25rem 0.55rem;
+        border: none;
+        border-radius: 5px;
+        background: #49474a;
+        color: #ffffff;
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 0.2s;
+
+        &:hover {
+          background: #c5a47d;
+        }
+      }
+    }
+
+    .no-factures-inline {
+      color: #718096;
+      font-style: italic;
+      font-size: 0.84rem;
+    }
+  }
+
   // ============ ÉTAT VIDE ============
   .empty-state {
     text-align: center;
@@ -747,6 +1069,11 @@
 
     .filtres-section {
       flex-direction: column;
+      align-items: stretch;
+    }
+
+    .view-toggle-group {
+      width: 100%;
     }
 
     .reservation-card .card-header {

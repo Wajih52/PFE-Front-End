@@ -3,13 +3,6 @@
 
 // ============ DTOs DE REQUÊTE ============
 
-export interface VerificationDisponibiliteDto {
-  idProduit: number;
-  quantite: number;
-  dateDebut: string; // Format: YYYY-MM-DD
-  dateFin: string;
-}
-
 export interface DevisRequestDto {
   lignesReservation: LigneReservationRequestDto[];
   observationsClient?: string;
@@ -128,15 +121,6 @@ export interface ModifierDatesReservationDto {
 // DTOs DE RÉPONSE
 // ============================================
 
-export interface DisponibiliteResponseDto {
-  idProduit: number;
-  nomProduit: string;
-  disponible: boolean;
-  quantiteDemandee: number;
-  quantiteDisponible: number;
-  message?: string;
-  instancesDisponibles?: string[]; // Pour produits avec référence
-}
 
 export interface ReservationResponseDto {
   // Identifiants
@@ -207,12 +191,19 @@ export interface LigneReservationResponseDto {
   observations?: string;
 
   // Pour les produits avec référence: liste des instances réservées
-  numerosSeries?: string[]; // Ex: ["PROJ-2025-001", "PROJ-2025-002"]
+  numerosSeries?: string[];
 
 
   // Infos de livraison si assignée
   idLivraison?: number;
   titreLivraison?: string;
+
+  idReservation?: number;
+  referenceReservation?: string;
+  statutReservation?: string;
+  nomClient?: string;
+  prenomClient?: string;
+  emailClient?: string;
 
 
 }
@@ -234,27 +225,12 @@ export interface DetailDisponibiliteProduitDto {
   message?: string;
 }
 
-/**
- * DTO de réponse pour la vérification de disponibilité
- */
-export interface DisponibiliteResponseDto {
-  idProduit: number;
-  nomProduit: string;
-  disponible: boolean;
-  quantiteDemandee: number;
-  quantiteDisponible: number;
-  message?: string;
-  instancesDisponibles?: string[]; // Pour produits avec référence
-}
+
 
 //-------------------------------------------------------
 /**
  * Modifier plusieurs lignes spécifiques
  */
-export interface ModifierPlusieursLignesRequestDto {
-  modifications: ModificationLigneDto[];
-}
-
 export interface ModificationLigneDto {
   idLigne: number;
   nouvelleDateDebut: string;
@@ -289,14 +265,6 @@ export type StatutLivraison =
   |'RETOUR_PARTIEL'
   | 'RETOURNEE'
   | 'ANNULEE';
-
-
-export type StatutPaiementRes =
-  | 'EN_ATTENTE_PAIEMENT'
-  | 'PARTIELLEMENT_PAYE'
-  | 'TOTALEMENT_PAYE'
-
-
 
 export enum ModePaiement {
   ESPECES = 'ESPECES',

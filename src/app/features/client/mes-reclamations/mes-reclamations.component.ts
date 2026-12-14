@@ -1,8 +1,13 @@
-// mes-reclamations.component.ts - SANS BOOTSTRAP + TRI
-import {Component, inject, signal, OnInit, computed, DestroyRef} from '@angular/core';
+// src/app/features/client/mes-reclamations/mes-reclamations.component.ts
+import { Component, inject, signal, OnInit, computed, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Router, RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ToastrService } from 'ngx-toastr';
 import { ReclamationService } from '../../../services/reclamation.service';
+import { RealtimeSyncService } from '../../../core/services/realtime-sync.service';
+import { OnboardingTourService } from '../../../services/onboarding-tour.service';
 import { ReclamationResponse } from '../../../core/models/reclamation.model';
 import {
   StatutReclamation,
@@ -12,73 +17,152 @@ import {
   TypeReclamationLabels,
   PrioriteReclamationLabels
 } from '../../../core/models/reclamation.enums';
-import {Router} from '@angular/router';
-import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
-import {ToastrService} from 'ngx-toastr';
-import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 
-type SortField = 'date' | 'statut' | 'type' | 'priorite';
-type SortDirection = 'asc' | 'desc';
+type TriReclamation =
+  | 'date-desc'
+  | 'date-asc'
+  | 'priorite-desc'
+  | 'statut-asc'
+  | 'type-asc'
+  | 'reservation-desc';
 
 @Component({
   selector: 'app-mes-reclamations',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterModule],
   templateUrl: './mes-reclamations.component.html',
   styleUrl: './mes-reclamations.component.scss'
 })
 export class MesReclamationsComponent implements OnInit {
   private reclamationService = inject(ReclamationService);
   private router = inject(Router);
-
   private realtimeSync = inject(RealtimeSyncService);
   private toastr = inject(ToastrService);
   private destroyRef = inject(DestroyRef);
+  private onboardingTour = inject(OnboardingTourService);
 
   // Données
   reclamations = signal<ReclamationResponse[]>([]);
-  isLoading = signal(true);
+  isLoading = signal<boolean>(true);
   error = signal<string | null>(null);
 
-  // Tri
-  sortField = signal<SortField>('date');
-  sortDirection = signal<SortDirection>('desc');
+  // Filtres et recherche
+  filtreStatut = signal<StatutReclamation | 'TOUS'>('TOUS');
+  filtreType = signal<TypeReclamation | 'TOUS'>('TOUS');
+  filtreRecherche = signal<string>('');
 
-  // Labels
-  statutLabels = StatutReclamationLabels;
-  typeLabels = TypeReclamationLabels;
-  prioriteLabels = PrioriteReclamationLabels;
+  // Tri et mode d'affichage
+  triSelectionne = signal<TriReclamation>('date-desc');
+  modeAffichage = signal<'cartes' | 'tableau'>('cartes');
 
-  // Réclamations triées (computed)
-  sortedReclamations = computed(() => {
-    const recs = [...this.reclamations()];
-    const field = this.sortField();
-    const direction = this.sortDirection();
+  // Modale de détails
+  showModalDetails = signal<boolean>(false);
+  reclamationDetails = signal<ReclamationResponse | null>(null);
 
-    return recs.sort((a, b) => {
-      let comparison = 0;
+  // Guide interactif
+  afficherPulseGuide = signal<boolean>(false);
+  private guideDejaTente = false;
 
-      switch (field) {
-        case 'date':
-          comparison = new Date(a.dateReclamation).getTime() - new Date(b.dateReclamation).getTime();
-          break;
-        case 'statut':
-          comparison = a.statutReclamation.localeCompare(b.statutReclamation);
-          break;
-        case 'type':
-          comparison = a.typeReclamation.localeCompare(b.typeReclamation);
-          break;
-        case 'priorite':
-          const prioriteOrder = { BASSE: 1, MOYENNE: 2, HAUTE: 3, URGENTE: 4 };
-          comparison = prioriteOrder[a.prioriteReclamation] - prioriteOrder[b.prioriteReclamation];
-          break;
+  // Enums et labels exposés au template
+  readonly StatutReclamation = StatutReclamation;
+  readonly TypeReclamation = TypeReclamation;
+  readonly PrioriteReclamation = PrioriteReclamation;
+  readonly statutLabels = StatutReclamationLabels;
+  readonly typeLabels = TypeReclamationLabels;
+  readonly prioriteLabels = PrioriteReclamationLabels;
+
+  readonly listeTypes: TypeReclamation[] = [
+    TypeReclamation.PRODUIT_ENDOMMAGE,
+    TypeReclamation.QUANTITE_MANQUANTE,
+    TypeReclamation.RETARD_LIVRAISON,
+    TypeReclamation.QUALITE_SERVICE,
+    TypeReclamation.PRODUIT_NON_CONFORME,
+    TypeReclamation.PROBLEME_RETOUR,
+    TypeReclamation.FACTURATION,
+    TypeReclamation.AUTRE
+  ];
+
+  // Statistiques KPI
+  totalReclamations = computed(() => this.reclamations().length);
+
+  nombreEnAttente = computed(() =>
+    this.reclamations().filter(r => r.statutReclamation === StatutReclamation.EN_ATTENTE).length
+  );
+
+  nombreEnCours = computed(() =>
+    this.reclamations().filter(r => r.statutReclamation === StatutReclamation.EN_COURS).length
+  );
+
+  nombreResolues = computed(() =>
+    this.reclamations().filter(r => r.statutReclamation === StatutReclamation.RESOLU).length
+  );
+
+  aDesFiltresActifs = computed(() =>
+    this.filtreStatut() !== 'TOUS' ||
+    this.filtreType() !== 'TOUS' ||
+    this.filtreRecherche().trim().length > 0
+  );
+
+  // Liste filtrée et triée
+  reclamationsFiltrees = computed(() => {
+    let liste = [...this.reclamations()];
+
+    // 1. Filtre par statut
+    const statut = this.filtreStatut();
+    if (statut !== 'TOUS') {
+      liste = liste.filter(r => r.statutReclamation === statut);
+    }
+
+    // 2. Filtre par type
+    const type = this.filtreType();
+    if (type !== 'TOUS') {
+      liste = liste.filter(r => r.typeReclamation === type);
+    }
+
+    // 3. Recherche textuelle
+    const terme = this.filtreRecherche().toLowerCase().trim();
+    if (terme) {
+      liste = liste.filter(r =>
+        r.codeReclamation.toLowerCase().includes(terme) ||
+        (r.objet && r.objet.toLowerCase().includes(terme)) ||
+        r.descriptionReclamation.toLowerCase().includes(terme) ||
+        (r.codeReservation && r.codeReservation.toLowerCase().includes(terme))
+      );
+    }
+
+    // 4. Tri
+    const tri = this.triSelectionne();
+    const prioriteOrdre: Record<PrioriteReclamation, number> = {
+      [PrioriteReclamation.BASSE]: 1,
+      [PrioriteReclamation.MOYENNE]: 2,
+      [PrioriteReclamation.HAUTE]: 3,
+      [PrioriteReclamation.URGENTE]: 4
+    };
+
+    liste.sort((a, b) => {
+      switch (tri) {
+        case 'date-desc':
+          return new Date(b.dateReclamation).getTime() - new Date(a.dateReclamation).getTime();
+        case 'date-asc':
+          return new Date(a.dateReclamation).getTime() - new Date(b.dateReclamation).getTime();
+        case 'priorite-desc':
+          return (prioriteOrdre[b.prioriteReclamation] || 0) - (prioriteOrdre[a.prioriteReclamation] || 0);
+        case 'statut-asc':
+          return this.getStatutLabel(a.statutReclamation).localeCompare(this.getStatutLabel(b.statutReclamation));
+        case 'type-asc':
+          return this.getTypeLabel(a.typeReclamation).localeCompare(this.getTypeLabel(b.typeReclamation));
+        case 'reservation-desc':
+          return (b.codeReservation || '').localeCompare(a.codeReservation || '');
+        default:
+          return 0;
       }
-
-      return direction === 'asc' ? comparison : -comparison;
     });
+
+    return liste;
   });
 
   ngOnInit(): void {
+    this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideReclamations());
     this.loadReclamations();
 
     this.realtimeSync
@@ -87,61 +171,90 @@ export class MesReclamationsComponent implements OnInit {
       .subscribe((event) => {
         this.loadReclamations(true);
         if (event.action === 'RECLAMATION_TRAITEE' && event.message) {
-          this.toastr.info(event.message, 'Réclamation traitée');
+          this.toastr.info(event.message, 'Réclamation mise à jour');
         }
       });
   }
 
-  nouvelleReclamation(): void {
-    this.router.navigate(['reclamations/nouvelle-reclamation']);
-  }
-
-  /**
-   * Charger les réclamations
-   */
-  loadReclamations(silent : boolean = false): void {
-    if (!silent) this.isLoading.set(true);
+  loadReclamations(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading.set(true);
+    }
     this.error.set(null);
 
     this.reclamationService.getMesReclamations().subscribe({
       next: (data) => {
         this.reclamations.set(data);
-        this.isLoading.set(false);
+        if (!silent) {
+          this.isLoading.set(false);
+          this.declencherGuideSiPremierUsage(data.length > 0);
+        }
+        // Mettre à jour la modale ouverte si une mise à jour temps réel arrive
+        const ouverte = this.reclamationDetails();
+        if (ouverte) {
+          const maj = data.find(r => r.idReclamation === ouverte.idReclamation);
+          if (maj) {
+            this.reclamationDetails.set(maj);
+          }
+        }
       },
       error: (err) => {
-        this.error.set('Erreur lors du chargement des réclamations');
-        this.isLoading.set(false);
-        console.error('Erreur:', err);
+        console.error('Erreur lors du chargement des réclamations:', err);
+        if (!silent) {
+          this.error.set('Impossible de charger vos réclamations. Veuillez réessayer.');
+          this.isLoading.set(false);
+        }
       }
     });
   }
 
-  /**
-   * Changer le tri
-   */
-  changeSort(field: SortField): void {
-    if (this.sortField() === field) {
-      // Inverser la direction
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
+  nouvelleReclamation(): void {
+    this.router.navigate(['/reclamations/nouvelle-reclamation']);
+  }
+
+  filtrerParKpi(statut: StatutReclamation | 'TOUS'): void {
+    if (this.filtreStatut() === statut && statut !== 'TOUS') {
+      this.filtreStatut.set('TOUS');
     } else {
-      // Nouveau champ, direction par défaut
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'date' ? 'desc' : 'asc');
+      this.filtreStatut.set(statut);
     }
   }
 
-  /**
-   * Obtenir l'icône de tri
-   */
-  getSortIcon(field: SortField): string {
-    if (this.sortField() !== field) return '↕️';
-    return this.sortDirection() === 'asc' ? '↑' : '↓';
+  reinitialiserFiltres(): void {
+    this.filtreStatut.set('TOUS');
+    this.filtreType.set('TOUS');
+    this.filtreRecherche.set('');
+    this.triSelectionne.set('date-desc');
   }
 
-  /**
-   * Formater la date
-   */
-  formatDate(dateString: string): string {
+  changerModeAffichage(mode: 'cartes' | 'tableau'): void {
+    this.modeAffichage.set(mode);
+  }
+
+  ouvrirModalDetails(reclamation: ReclamationResponse): void {
+    this.reclamationDetails.set(reclamation);
+    this.showModalDetails.set(true);
+  }
+
+  fermerModalDetails(): void {
+    this.showModalDetails.set(false);
+    this.reclamationDetails.set(null);
+  }
+
+  copierCodeReclamation(code: string, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(code).then(() => {
+        this.toastr.success(`Code ${code} copié dans le presse-papiers`, 'Copié');
+      });
+    }
+  }
+
+  // Helpers typés pour le template et les <ng-template>
+  formatDate(dateString?: string): string {
+    if (!dateString) return '-';
     return new Date(dateString).toLocaleDateString('fr-FR', {
       day: '2-digit',
       month: '2-digit',
@@ -151,9 +264,18 @@ export class MesReclamationsComponent implements OnInit {
     });
   }
 
-  /**
-   * Obtenir la classe CSS pour le statut
-   */
+  getStatutLabel(statut: StatutReclamation): string {
+    return this.statutLabels[statut] || statut;
+  }
+
+  getTypeLabel(type: TypeReclamation): string {
+    return this.typeLabels[type] || type;
+  }
+
+  getPrioriteLabel(priorite: PrioriteReclamation): string {
+    return this.prioriteLabels[priorite] || priorite;
+  }
+
   getStatutClass(statut: StatutReclamation): string {
     const classes: Record<StatutReclamation, string> = {
       [StatutReclamation.EN_ATTENTE]: 'badge-warning',
@@ -165,16 +287,63 @@ export class MesReclamationsComponent implements OnInit {
     return classes[statut] || 'badge-secondary';
   }
 
-  /**
-   * Obtenir la classe CSS pour la priorité
-   */
   getPrioriteClass(priorite: PrioriteReclamation): string {
     const classes: Record<PrioriteReclamation, string> = {
-      [PrioriteReclamation.BASSE]: 'badge-secondary',
-      [PrioriteReclamation.MOYENNE]: 'badge-info',
-      [PrioriteReclamation.HAUTE]: 'badge-warning',
-      [PrioriteReclamation.URGENTE]: 'badge-danger'
+      [PrioriteReclamation.BASSE]: 'prio-basse',
+      [PrioriteReclamation.MOYENNE]: 'prio-moyenne',
+      [PrioriteReclamation.HAUTE]: 'prio-haute',
+      [PrioriteReclamation.URGENTE]: 'prio-urgente'
     };
-    return classes[priorite] || 'badge-secondary';
+    return classes[priorite] || 'prio-basse';
+  }
+
+  getTypeIcon(type: TypeReclamation): string {
+    const icons: Record<TypeReclamation, string> = {
+      [TypeReclamation.PRODUIT_ENDOMMAGE]: 'fa-tools',
+      [TypeReclamation.QUANTITE_MANQUANTE]: 'fa-box-open',
+      [TypeReclamation.RETARD_LIVRAISON]: 'fa-clock',
+      [TypeReclamation.QUALITE_SERVICE]: 'fa-star-half-alt',
+      [TypeReclamation.PRODUIT_NON_CONFORME]: 'fa-exclamation-circle',
+      [TypeReclamation.PROBLEME_RETOUR]: 'fa-undo-alt',
+      [TypeReclamation.FACTURATION]: 'fa-file-invoice-dollar',
+      [TypeReclamation.AUTRE]: 'fa-comment-dots'
+    };
+    return icons[type] || 'fa-tag';
+  }
+
+  getEtapeAvancement(statut: StatutReclamation): number {
+    switch (statut) {
+      case StatutReclamation.EN_ATTENTE:
+        return 1;
+      case StatutReclamation.EN_COURS:
+        return 2;
+      case StatutReclamation.RESOLU:
+      case StatutReclamation.REJETE:
+      case StatutReclamation.FERME:
+        return 3;
+      default:
+        return 1;
+    }
+  }
+
+  getLibelleEtapeFinale(statut: StatutReclamation): string {
+    if (statut === StatutReclamation.REJETE) return 'Rejetée';
+    if (statut === StatutReclamation.FERME) return 'Clôturée';
+    return 'Résolue';
+  }
+
+  private declencherGuideSiPremierUsage(aDesReclamations: boolean): void {
+    if (!this.guideDejaTente && aDesReclamations) {
+      this.guideDejaTente = true;
+      setTimeout(() => {
+        this.onboardingTour.lancerGuideReclamations(false);
+        this.afficherPulseGuide.set(false);
+      }, 450);
+    }
+  }
+
+  relancerGuide(): void {
+    this.afficherPulseGuide.set(false);
+    this.onboardingTour.lancerGuideReclamations(true);
   }
 }

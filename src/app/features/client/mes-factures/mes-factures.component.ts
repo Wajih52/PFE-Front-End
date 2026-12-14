@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute } from '@angular/router';
 import { FactureService } from '../../../services/facture.service';
 import { StorageService } from '../../../core/services/storage.service';
+import { OnboardingTourService } from '../../../services/onboarding-tour.service';
 import {
   FactureResponse,
   TypeFacture,
@@ -14,8 +15,16 @@ import {
   StatutFactureLabels,
   StatutFactureBadgeClasses,
   formatMontantTND,
-  formatDateFacture, isFactureInactive
+  formatDateFacture,
+  isFactureInactive
 } from '../../../core/models/facture.model';
+
+export interface GroupeFacturesReservation {
+  idReservation: number;
+  referenceReservation: string;
+  factures: FactureResponse[];
+  montantActif: number;
+}
 
 @Component({
   selector: 'app-mes-factures',
@@ -32,15 +41,20 @@ export class MesFacturesComponent implements OnInit {
   // Filtres
   filtreType: TypeFacture | 'TOUS' = 'TOUS';
   filtreStatut: StatutFacture | 'TOUS' = 'TOUS';
+  filtreRecherche: string = '';
 
-  // Tri
-  triPar: 'date' | 'montant' | 'type' = 'date';
-  triOrdre: 'asc' | 'desc' = 'desc';
+  // Tri (par défaut par réservation récente) et mode d'affichage
+  triSelectionne: string = 'reservation-desc';
+  modeAffichage: 'cartes' | 'tableau' = 'cartes';
+
+  // Guide interactif
+  afficherPulseGuide: boolean = false;
+  private guideDejaTente: boolean = false;
 
   loading: boolean = false;
   erreur: string | null = null;
 
-  // ID de la réservation à filtrer (optionnel)
+  // ID de la réservation à filtrer (optionnel via queryParam)
   filtreReservation: number | null = null;
 
   // Enums et labels
@@ -50,6 +64,41 @@ export class MesFacturesComponent implements OnInit {
   readonly statutLabels = StatutFactureLabels;
   readonly badgeClasses = StatutFactureBadgeClasses;
   readonly isInactive = isFactureInactive;
+
+  // Ordre logique du cycle de vie des documents d'une réservation
+  private readonly ordreCycleType: Record<TypeFacture, number> = {
+    [TypeFacture.DEVIS]: 1,
+    [TypeFacture.PRO_FORMA]: 2,
+    [TypeFacture.FINALE]: 3
+  };
+
+  get estTriParReservation(): boolean {
+    return this.triSelectionne === 'reservation-desc' || this.triSelectionne === 'reservation-asc';
+  }
+
+  get facturesGroupeesParReservation(): GroupeFacturesReservation[] {
+    const groupesMap = new Map<number, GroupeFacturesReservation>();
+
+    for (const facture of this.facturesFiltrees) {
+      let groupe = groupesMap.get(facture.idReservation);
+      if (!groupe) {
+        groupe = {
+          idReservation: facture.idReservation,
+          referenceReservation: facture.referenceReservation,
+          factures: [],
+          montantActif: 0
+        };
+        groupesMap.set(facture.idReservation, groupe);
+      }
+
+      groupe.factures.push(facture);
+      if (!isFactureInactive(facture.statutFacture)) {
+        groupe.montantActif += facture.montantTTC;
+      }
+    }
+
+    return Array.from(groupesMap.values());
+  }
 
   // Statistiques rapides
   get totalFactures(): number {
@@ -74,11 +123,13 @@ export class MesFacturesComponent implements OnInit {
   constructor(
     private factureService: FactureService,
     private storage: StorageService,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private onboardingTour: OnboardingTourService
   ) {}
 
   ngOnInit(): void {
-    // Vérifier si on filtre par réservation
+    this.afficherPulseGuide = !this.onboardingTour.aDejaVuGuideFactures();
+
     this.route.queryParams.subscribe(params => {
       if (params['reservation']) {
         this.filtreReservation = +params['reservation'];
@@ -91,7 +142,6 @@ export class MesFacturesComponent implements OnInit {
     this.loading = true;
     this.erreur = null;
 
-    // Récupérer l'ID du client connecté
     const user = this.storage.getUser();
     if (!user || !user.idUtilisateur) {
       this.erreur = 'Utilisateur non connecté';
@@ -103,7 +153,6 @@ export class MesFacturesComponent implements OnInit {
       next: (data) => {
         this.factures = data;
 
-        // Filtrer par réservation si demandé
         if (this.filtreReservation) {
           this.factures = this.factures.filter(f =>
             f.idReservation === this.filtreReservation
@@ -112,6 +161,7 @@ export class MesFacturesComponent implements OnInit {
 
         this.appliquerFiltres();
         this.loading = false;
+        this.declencherGuideSiPremierUsage(this.factures.length > 0);
       },
       error: (error) => {
         console.error('Erreur chargement factures:', error);
@@ -121,16 +171,39 @@ export class MesFacturesComponent implements OnInit {
     });
   }
 
+  private declencherGuideSiPremierUsage(aDesFactures: boolean): void {
+    if (!this.guideDejaTente && aDesFactures) {
+      this.guideDejaTente = true;
+      setTimeout(() => {
+        this.onboardingTour.lancerGuideFactures(false);
+        this.afficherPulseGuide = false;
+      }, 450);
+    }
+  }
+
+  relancerGuide(): void {
+    this.afficherPulseGuide = false;
+    this.onboardingTour.lancerGuideFactures(true);
+  }
+
   appliquerFiltres(): void {
+    const recherche = this.filtreRecherche.toLowerCase().trim();
+
     this.facturesFiltrees = this.factures.filter(facture => {
-      // Filtre type
       if (this.filtreType !== 'TOUS' && facture.typeFacture !== this.filtreType) {
         return false;
       }
 
-      // Filtre statut
       if (this.filtreStatut !== 'TOUS' && facture.statutFacture !== this.filtreStatut) {
         return false;
+      }
+
+      if (recherche) {
+        const matchNumero = facture.numeroFacture.toLowerCase().includes(recherche);
+        const matchReservation = facture.referenceReservation.toLowerCase().includes(recherche);
+        if (!matchNumero && !matchReservation) {
+          return false;
+        }
       }
 
       return true;
@@ -141,34 +214,54 @@ export class MesFacturesComponent implements OnInit {
 
   appliquerTri(): void {
     this.facturesFiltrees.sort((a, b) => {
-      let comparison = 0;
-
-      switch (this.triPar) {
-        case 'date':
-          comparison = new Date(a.dateCreation).getTime() - new Date(b.dateCreation).getTime();
-          break;
-        case 'montant':
-          comparison = a.montantTTC - b.montantTTC;
-          break;
-        case 'type':
-          comparison = a.typeFacture.localeCompare(b.typeFacture);
-          break;
+      switch (this.triSelectionne) {
+        case 'reservation-desc': {
+          const cmpRes = b.referenceReservation.localeCompare(a.referenceReservation);
+          if (cmpRes !== 0) return cmpRes;
+          return this.comparerCycleDocument(a, b);
+        }
+        case 'reservation-asc': {
+          const cmpRes = a.referenceReservation.localeCompare(b.referenceReservation);
+          if (cmpRes !== 0) return cmpRes;
+          return this.comparerCycleDocument(a, b);
+        }
+        case 'date-desc':
+          return new Date(b.dateCreation).getTime() - new Date(a.dateCreation).getTime();
+        case 'date-asc':
+          return new Date(a.dateCreation).getTime() - new Date(b.dateCreation).getTime();
+        case 'montant-asc':
+          return a.montantTTC - b.montantTTC;
+        case 'montant-desc':
+          return b.montantTTC - a.montantTTC;
+        case 'type-asc':
+          return this.comparerCycleDocument(a, b);
+        case 'numero-asc':
+          return a.numeroFacture.localeCompare(b.numeroFacture);
+        default:
+          return 0;
       }
-
-      return this.triOrdre === 'asc' ? comparison : -comparison;
     });
   }
 
-  changerTri(critere: 'date' | 'montant' | 'type'): void {
-    if (this.triPar === critere) {
-      // Inverser l'ordre si même critère
-      this.triOrdre = this.triOrdre === 'asc' ? 'desc' : 'asc';
-    } else {
-      // Nouveau critère, ordre descendant par défaut
-      this.triPar = critere;
-      this.triOrdre = 'desc';
+  private comparerCycleDocument(a: FactureResponse, b: FactureResponse): number {
+    const ordreA = this.ordreCycleType[a.typeFacture] ?? 99;
+    const ordreB = this.ordreCycleType[b.typeFacture] ?? 99;
+    if (ordreA !== ordreB) {
+      return ordreA - ordreB;
     }
-    this.appliquerTri();
+    return new Date(a.dateCreation).getTime() - new Date(b.dateCreation).getTime();
+  }
+
+  changerModeAffichage(mode: 'cartes' | 'tableau'): void {
+    this.modeAffichage = mode;
+  }
+
+  reinitialiserFiltres(): void {
+    this.filtreType = 'TOUS';
+    this.filtreStatut = 'TOUS';
+    this.filtreRecherche = '';
+    this.triSelectionne = 'reservation-desc';
+    this.appliquerFiltres();
   }
 
   telechargerPdf(facture: FactureResponse): void {
@@ -215,6 +308,18 @@ export class MesFacturesComponent implements OnInit {
       default:
         return 'fa-question-circle';
     }
+  }
+
+  getTypeLabel(type: TypeFacture): string {
+    return this.typeLabels[type] || type;
+  }
+
+  getStatutLabel(statut: StatutFacture): string {
+    return this.statutLabels[statut] || statut;
+  }
+
+  getBadgeClass(statut: StatutFacture): string {
+    return this.badgeClasses[statut] || 'badge-secondary';
   }
 
   isFactureEnAttentePaiement(facture: FactureResponse): boolean {

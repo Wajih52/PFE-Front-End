@@ -25,28 +25,6 @@ export class ReservationService {
   private http = inject(HttpClient);
   private readonly API_URL = `${variables.apiUrl}/reservations`;
 
-  // ============================================
-  //  VÉRIFICATION DISPONIBILITÉ
-  // ============================================
-  /**
-   * Vérifier la disponibilité d'un produit pour une période
-   */
-  verifierDisponibilite(verification: VerificationDisponibiliteDto): Observable<DisponibiliteResponseDto> {
-    return this.http.post<DisponibiliteResponseDto>(
-      `${this.API_URL}/disponibilite/verifier`,
-      verification
-    );
-  }
-
-  /**
-   * Vérifier la disponibilité de plusieurs produits
-   */
-  verifierDisponibilites(verifications: VerificationDisponibiliteDto[]): Observable<DisponibiliteResponseDto[]> {
-    return this.http.post<DisponibiliteResponseDto[]>(
-      `${this.API_URL}/disponibilite/verifier-plusieurs`,
-      verifications
-    );
-  }
 
   // ============================================
   // GESTION DES DEVIS (CLIENT)

@@ -1,6 +1,6 @@
 // src/app/features/client/reservation-details/reservation-details.component.ts
 
-import {Component, OnInit, inject, signal, DestroyRef} from '@angular/core';
+import {Component, OnInit, inject, signal, DestroyRef, computed} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -30,6 +30,7 @@ import {ScrollService} from '../../../services/scroll.service';
 import {OnboardingTourService} from '../../../services/onboarding-tour.service';
 import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {ToastrService} from 'ngx-toastr';
 
 
 @Component({
@@ -53,6 +54,7 @@ export class ReservationDetailsComponent implements OnInit {
   private onboardingTour = inject(OnboardingTourService);
   private realtimeSync = inject(RealtimeSyncService);
   private destroyRef = inject(DestroyRef);
+  private toastr = inject(ToastrService);
 
   // Signals
   reservation = signal<ReservationResponseDto | null>(null);
@@ -108,6 +110,9 @@ export class ReservationDetailsComponent implements OnInit {
   private guideDejaTente = false;
 
   modalErrorMessage = signal<string>('');
+
+  // Recherche parmi les produits réservés
+  rechercheProduitReserve = signal<string>('');
 
   ngOnInit(): void {
 
@@ -608,6 +613,37 @@ export class ReservationDetailsComponent implements OnInit {
     this.router.navigate(['/client/avis/creer', this.idReservation, idProduit]);
   }
 
+  lignesReserveesFiltrees = computed<LigneReservationResponseDto[]>(() => {
+    const res = this.reservation();
+    const lignes = res?.lignesReservation || [];
+    const terme = this.normaliserTexte(this.rechercheProduitReserve());
+
+    if (!terme) {
+      return lignes;
+    }
+
+    return lignes.filter(ligne => {
+      const nom = this.normaliserTexte(ligne.nomProduit);
+      const code = this.normaliserTexte(ligne.codeProduit);
+      const matchSerie = (ligne.numerosSeries || []).some(sn =>
+        this.normaliserTexte(sn).includes(terme)
+      );
+
+      return nom.includes(terme) || code.includes(terme) || matchSerie;
+    });
+  });
+
+  private normaliserTexte(valeur?: string): string {
+    return (valeur || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+  }
+
+  reinitialiserRechercheProduit(): void {
+    this.rechercheProduitReserve.set('');
+  }
   // ============================================
   // HELPERS
   // ============================================
@@ -657,6 +693,71 @@ export class ReservationDetailsComponent implements OnInit {
     // Client : autorisé uniquement avant le jour J
     return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
       && this.estAvantJourJ(res.dateDebut);
+  }
+
+  /**
+   * Autorise uniquement le personnel (Admin, Manager, Employé) à ouvrir la livraison liée
+   */
+  peutConsulterLivraison(): boolean {
+    return (
+      this.storage.isAdmin() ||
+      this.storage.hasRole('MANAGER') ||
+      this.storage.hasRole('EMPLOYE')
+    );
+  }
+
+  /**
+   * Redirige vers la livraison liée à la réservation ou affiche un toast si aucune n'existe
+   */
+  ouvrirLivraisonLiee(): void {
+    if (!this.peutConsulterLivraison()) {
+      return;
+    }
+
+    const res = this.reservation();
+    if (!res) {
+      return;
+    }
+
+    const lignes = res.lignesReservation || [];
+    const idsLivraison = Array.from(
+      new Set(
+        lignes
+          .map(ligne => ligne.idLivraison)
+          .filter((id): id is number => id !== null && id !== undefined)
+      )
+    );
+
+    // Cas 1 : Aucune livraison n'a encore été créée pour cette réservation
+    if (idsLivraison.length === 0) {
+      this.toastr.warning(
+        "Aucune livraison n'a encore été créée pour cette réservation.",
+        'Livraison non planifiée'
+      );
+      return;
+    }
+
+    // Cas 2 : Une seule livraison liée -> redirection directe
+    if (idsLivraison.length === 1) {
+      this.router.navigate(['/admin/livraisons', idsLivraison[0]]);
+      return;
+    }
+
+    // Cas 3 : Plusieurs livraisons (livraison fractionnée) -> ouvre la livraison active en priorité
+    const ligneActive = lignes.find(
+      l =>
+        l.idLivraison !== null &&
+        l.idLivraison !== undefined &&
+        l.statutLivraisonLigne !== 'RETOURNEE' &&
+        l.statutLivraisonLigne !== 'ANNULEE'
+    );
+    const idLivraisonCible = ligneActive?.idLivraison ?? idsLivraison[0];
+
+    this.toastr.info(
+      `Cette réservation possède ${idsLivraison.length} livraisons. Ouverture de la livraison #${idLivraisonCible}.`,
+      'Livraisons multiples'
+    );
+    this.router.navigate(['/admin/livraisons', idLivraisonCible]);
   }
 
 

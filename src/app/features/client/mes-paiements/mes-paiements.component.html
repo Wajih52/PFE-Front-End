@@ -4,12 +4,24 @@
   <!-- HEADER -->
   <div class="page-header">
     <div class="header-content">
-      <h1><i class="fas fa-wallet"></i> Mes Paiements</h1>
-      <p class="subtitle">Consultez l'historique de tous vos paiements</p>
+      <div class="titre-avec-aide">
+        <h1><i class="fas fa-wallet"></i> Mes Paiements</h1>
+        <button
+          type="button"
+          class="btn-guide-aide"
+          [class.pulse-aide]="afficherPulseGuide()"
+          (click)="relancerGuide()"
+          title="Guide de suivi des paiements"
+          aria-label="Ouvrir le guide de suivi des paiements"
+        >
+          <i class="fas fa-question"></i>
+        </button>
+      </div>
+      <p class="subtitle">Consultez l'historique de tous vos paiements classés par réservation</p>
     </div>
   </div>
 
-  <!--  STATISTIQUES -->
+  <!-- STATISTIQUES -->
   @if (!isLoading() && !errorMessage()) {
     <div class="stats-grid">
       <div class="stat-card stat-total">
@@ -58,21 +70,43 @@
     </div>
   }
 
-  <!-- FILTRES -->
+  <!-- FILTRES, TRI ET AFFICHAGE -->
   <div class="filtres-section">
     <div class="filtre-groupe">
-      <label><i class="fas fa-filter"></i> Statut</label>
-      <select [(ngModel)]="filtreStatut" (ngModelChange)="onFiltreChange()" class="form-select">
+      <label for="statutPaiement"><i class="fas fa-filter"></i> Statut</label>
+      <select
+        id="statutPaiement"
+        [(ngModel)]="filtreStatut"
+        (ngModelChange)="onFiltreChange()"
+        class="form-select"
+      >
         <option value="TOUS">Tous les statuts</option>
-        <option [value]="StatutPaiement.EN_ATTENTE"> En attente</option>
-        <option [value]="StatutPaiement.VALIDE"> Validés</option>
-        <option [value]="StatutPaiement.REFUSE"> Refusés</option>
+        <option [value]="StatutPaiement.EN_ATTENTE">En attente</option>
+        <option [value]="StatutPaiement.VALIDE">Validés</option>
+        <option [value]="StatutPaiement.REFUSE">Refusés</option>
+      </select>
+    </div>
+
+    <div class="filtre-groupe">
+      <label for="modePaiement"><i class="fas fa-credit-card"></i> Mode</label>
+      <select
+        id="modePaiement"
+        [(ngModel)]="filtreMode"
+        (ngModelChange)="onFiltreChange()"
+        class="form-select"
+      >
+        <option value="TOUS">Tous les modes</option>
+        <option [value]="ModePaiement.ESPECES">Espèces</option>
+        <option [value]="ModePaiement.VIREMENT">Virement bancaire</option>
+        <option [value]="ModePaiement.D17">D17</option>
+        <option [value]="ModePaiement.FLOUCI">Compte Flouci</option>
       </select>
     </div>
 
     <div class="filtre-groupe flex-grow">
-      <label><i class="fas fa-search"></i> Rechercher</label>
+      <label for="recherchePaiement"><i class="fas fa-search"></i> Rechercher</label>
       <input
+        id="recherchePaiement"
         type="text"
         [(ngModel)]="filtreRecherche"
         (ngModelChange)="onFiltreChange()"
@@ -80,9 +114,53 @@
         class="form-input"
       />
     </div>
+
+    <div class="filtre-groupe">
+      <label for="triPaiements"><i class="fas fa-sort"></i> Trier par</label>
+      <select
+        id="triPaiements"
+        [(ngModel)]="triSelectionne"
+        (ngModelChange)="onTriChange()"
+        class="form-select"
+      >
+        <option value="reservation-desc">Réservation (Plus récentes)</option>
+        <option value="reservation-asc">Réservation (A → Z)</option>
+        <option value="date-desc">Date (Plus récents)</option>
+        <option value="date-asc">Date (Plus anciennes)</option>
+        <option value="prix-asc">Montant croissant ↑</option>
+        <option value="prix-desc">Montant décroissant ↓</option>
+        <option value="code-asc">Code paiement (A → Z)</option>
+      </select>
+    </div>
+
+    <div class="filtre-groupe view-toggle-group">
+      <label>Affichage</label>
+      <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des paiements">
+        <button
+          type="button"
+          class="btn-view-mode"
+          [class.active]="modeAffichage() === 'cartes'"
+          (click)="changerModeAffichage('cartes')"
+          title="Affichage en cartes"
+        >
+          <i class="fas fa-th-large"></i>
+          <span>Cartes</span>
+        </button>
+        <button
+          type="button"
+          class="btn-view-mode"
+          [class.active]="modeAffichage() === 'tableau'"
+          (click)="changerModeAffichage('tableau')"
+          title="Affichage en tableau"
+        >
+          <i class="fas fa-list"></i>
+          <span>Tableau</span>
+        </button>
+      </div>
+    </div>
   </div>
 
-  <!--  LOADING -->
+  <!-- LOADING -->
   @if (isLoading()) {
     <div class="loading-container">
       <div class="spinner"></div>
@@ -90,7 +168,7 @@
     </div>
   }
 
-  <!--  ERREUR -->
+  <!-- ERREUR -->
   @if (errorMessage()) {
     <div class="alert alert-danger">
       <i class="fas fa-exclamation-triangle"></i>
@@ -98,93 +176,255 @@
     </div>
   }
 
-  <!--  LISTE DES PAIEMENTS -->
+  <!-- LISTE DES PAIEMENTS -->
   @if (!isLoading() && !errorMessage()) {
-    <div class="paiements-list">
-      @if (paiementsFiltres().length === 0) {
-        <div class="empty-state">
-          <i class="fas fa-inbox"></i>
-          <h3>Aucun paiement trouvé</h3>
-          <p>Vous n'avez pas encore effectué de paiement</p>
+    @if (paiementsFiltres().length === 0) {
+      <div class="empty-state">
+        <i class="fas fa-inbox"></i>
+        <h3>Aucun paiement trouvé</h3>
+        <p>Vous n'avez pas encore effectué de paiement</p>
+      </div>
+    } @else if (estTriParReservation) {
+      <!-- MODE GROUPÉ PAR RÉSERVATION -->
+      <div class="reservations-groupes-list">
+        @for (groupe of paiementsGroupesParReservation; track groupe.idReservation) {
+          <section class="reservation-group-section">
+            <div class="reservation-group-header">
+              <div class="group-title-left">
+                <span class="group-icon">
+                  <i class="fas fa-calendar-check"></i>
+                </span>
+                <div>
+                  <a
+                    [routerLink]="['/client/reservation-details', groupe.idReservation]"
+                    class="group-ref-link"
+                    title="Ouvrir les détails de cette réservation"
+                  >
+                    Réservation {{ groupe.referenceReservation }}
+                    <i class="fas fa-external-link-alt"></i>
+                  </a>
+                  <span class="group-doc-count">
+                    {{ groupe.paiements.length }} paiement(s) · Total réservation : {{ formatMontant(groupe.montantTotalReservation) }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="group-summary-badges">
+                <div class="group-summary-pill pill-valide">
+                  <span class="pill-label">Validé :</span>
+                  <span class="pill-value">{{ formatMontant(groupe.montantValideGroupe) }}</span>
+                </div>
+                <div class="group-summary-pill" [class.pill-complet]="groupe.montantRestantReservation <= 0.01" [class.pill-restant]="groupe.montantRestantReservation > 0.01">
+                  <span class="pill-label">Reste :</span>
+                  <span class="pill-value">{{ formatMontant(groupe.montantRestantReservation) }}</span>
+                </div>
+              </div>
+            </div>
+
+            @if (modeAffichage() === 'cartes') {
+              <div class="paiements-list">
+                @for (paiement of groupe.paiements; track paiement.idPaiement) {
+                  <ng-container
+                    *ngTemplateOutlet="cartePaiementTpl; context: { $implicit: paiement }"
+                  ></ng-container>
+                }
+              </div>
+            } @else {
+              <ng-container
+                *ngTemplateOutlet="tableauPaiementsTpl; context: { $implicit: groupe.paiements }"
+              ></ng-container>
+            }
+          </section>
+        }
+      </div>
+    } @else {
+      <!-- MODE LISTE SIMPLE (TRI PAR DATE, MONTANT OU CODE) -->
+      @if (modeAffichage() === 'cartes') {
+        <div class="paiements-list">
+          @for (paiement of paiementsFiltres(); track paiement.idPaiement) {
+            <ng-container
+              *ngTemplateOutlet="cartePaiementTpl; context: { $implicit: paiement }"
+            ></ng-container>
+          }
         </div>
       } @else {
-        @for (paiement of paiementsFiltres(); track paiement.idPaiement) {
-          <div class="paiement-card" (click)="ouvrirModalDetails(paiement)">
-            <div class="paiement-header">
-              <div class="paiement-info">
-                <h3>{{ paiement.codePaiement }}</h3>
-                <p class="paiement-date">
-                  <i class="fas fa-calendar"></i>
-                  {{ formatDate(paiement.datePaiement) }}
-                </p>
-              </div>
-              <span class="badge" [ngClass]="getStatutBadgeClass(paiement.statutPaiement)">
-                {{ getStatutLabel(paiement.statutPaiement) }}
-              </span>
-            </div>
-
-            <div class="paiement-body">
-              <div class="info-row">
-                <span class="label"><i class="fas fa-receipt"></i> Réservation</span>
-                <span class="value">{{ paiement.referenceReservation }}</span>
-              </div>
-
-              <div class="info-row">
-                <span class="label"><i class="fas fa-money-bill-wave"></i> Montant payé</span>
-                <span class="value montant">{{ formatMontant(paiement.montantPaiement) }}</span>
-              </div>
-
-              <div class="info-row">
-                <span class="label"><i class="fas fa-credit-card"></i> Mode</span>
-                <span class="value">{{ paiement.modePaiement }}</span>
-              </div>
-
-              <div class="info-row">
-                <span class="label"><i class="fas fa-wallet"></i> Montant restant</span>
-                <span class="value" [class.text-success]="paiement.paiementComplet">
-                  {{ formatMontant(paiement.montantRestantApres) }}
-                </span>
-              </div>
-
-              @if (paiement.paiementComplet) {
-                <div class="paiement-complet">
-                  <i class="fas fa-check-circle"></i>
-                  Paiement complet
-                </div>
-              }
-
-              <div class="progress-bar">
-                <div
-                  class="progress-fill"
-                  [class.complete]="paiement.paiementComplet"
-                  [style.width.%]="calculerPourcentagePaye(paiement)">
-                </div>
-              </div>
-              <p class="progress-text">
-                {{ calculerPourcentagePaye(paiement) | number:'1.0-0' }}% payé
-              </p>
-            </div>
-
-            <div class="paiement-footer">
-              <button class="btn-details">
-                <i class="fas fa-eye"></i>
-                Voir les détails
-              </button>
-            </div>
-          </div>
-        }
+        <ng-container
+          *ngTemplateOutlet="tableauPaiementsTpl; context: { $implicit: paiementsFiltres() }"
+        ></ng-container>
       }
-    </div>
+    }
   }
 </div>
 
-<!--  MODAL DÉTAILS -->
+<!-- TEMPLATE RÉUTILISABLE : CARTE PAIEMENT -->
+<ng-template #cartePaiementTpl let-paiement>
+  <div class="paiement-card" (click)="ouvrirModalDetails(paiement)">
+    <div class="paiement-header">
+      <div class="paiement-info">
+        <h3>{{ paiement.codePaiement }}</h3>
+        <p class="paiement-date">
+          <i class="fas fa-calendar"></i>
+          {{ formatDate(paiement.datePaiement) }}
+        </p>
+      </div>
+      <span class="badge" [ngClass]="getStatutBadgeClass(paiement.statutPaiement)">
+        {{ getStatutLabel(paiement.statutPaiement) }}
+      </span>
+    </div>
+
+    <div class="paiement-body">
+      <div class="info-row">
+        <span class="label"><i class="fas fa-receipt"></i> Réservation</span>
+        <span class="value">
+          <a
+            [routerLink]="['/client/reservation-details', paiement.idReservation]"
+            (click)="$event.stopPropagation()"
+            class="link"
+          >
+            {{ paiement.referenceReservation }}
+          </a>
+        </span>
+      </div>
+
+      <div class="info-row">
+        <span class="label"><i class="fas fa-money-bill-wave"></i> Montant payé</span>
+        <span class="value montant">{{ formatMontant(paiement.montantPaiement) }}</span>
+      </div>
+
+      <div class="info-row">
+        <span class="label"><i class="fas fa-credit-card"></i> Mode</span>
+        <span class="value">{{ paiement.modePaiement }}</span>
+      </div>
+
+      <div class="info-row">
+        <span class="label"><i class="fas fa-wallet"></i> Montant restant</span>
+        <span class="value" [class.text-success]="paiement.paiementComplet">
+          {{ formatMontant(paiement.montantRestantApres) }}
+        </span>
+      </div>
+
+      @if (paiement.paiementComplet) {
+        <div class="paiement-complet">
+          <i class="fas fa-check-circle"></i>
+          Paiement complet
+        </div>
+      }
+
+      <div class="progress-bar">
+        <div
+          class="progress-fill"
+          [class.complete]="paiement.paiementComplet"
+          [style.width.%]="calculerPourcentagePaye(paiement)">
+        </div>
+      </div>
+      <p class="progress-text">
+        {{ calculerPourcentagePaye(paiement) | number:'1.0-0' }}% payé
+      </p>
+    </div>
+
+    <div class="paiement-footer">
+      <button type="button" class="btn-details">
+        <i class="fas fa-eye"></i>
+        Voir les détails
+      </button>
+    </div>
+  </div>
+</ng-template>
+
+<!-- TEMPLATE RÉUTILISABLE : TABLEAU PAIEMENTS -->
+<ng-template #tableauPaiementsTpl let-listePaiements>
+  <div class="paiements-table-wrapper">
+    <table class="paiements-table">
+      <thead>
+      <tr>
+        <th>Code Paiement</th>
+        <th>Réservation</th>
+        <th>Date</th>
+        <th>Mode</th>
+        <th>Montant Payé</th>
+        <th>Reste à payer</th>
+        <th>Progression</th>
+        <th>Statut</th>
+        <th class="text-center">Actions</th>
+      </tr>
+      </thead>
+      <tbody>
+        @for (paiement of listePaiements; track paiement.idPaiement) {
+          <tr (click)="ouvrirModalDetails(paiement)">
+            <td class="code-cell">
+              <strong>{{ paiement.codePaiement }}</strong>
+            </td>
+            <td class="ref-cell">
+              <a
+                [routerLink]="['/client/reservation-details', paiement.idReservation]"
+                (click)="$event.stopPropagation()"
+                class="link"
+              >
+                {{ paiement.referenceReservation }}
+              </a>
+            </td>
+            <td class="date-cell">
+              {{ formatDate(paiement.datePaiement) }}
+            </td>
+            <td>
+              <span class="mode-badge">{{ paiement.modePaiement }}</span>
+            </td>
+            <td class="montant-cell">
+              {{ formatMontant(paiement.montantPaiement) }}
+            </td>
+            <td>
+              @if (paiement.paiementComplet) {
+                <span class="solde-regle">
+                  <i class="fas fa-check-circle"></i> Complet (0,00 DT)
+                </span>
+              } @else {
+                <span class="reste-a-payer">
+                  {{ formatMontant(paiement.montantRestantApres) }}
+                </span>
+              }
+            </td>
+            <td class="progress-cell">
+              <div class="table-progress">
+                <div class="mini-progress-bar">
+                  <div
+                    class="mini-progress-fill"
+                    [class.complete]="paiement.paiementComplet"
+                    [style.width.%]="calculerPourcentagePaye(paiement)"
+                  ></div>
+                </div>
+                <span>{{ calculerPourcentagePaye(paiement) | number:'1.0-0' }}%</span>
+              </div>
+            </td>
+            <td>
+              <span class="badge" [ngClass]="getStatutBadgeClass(paiement.statutPaiement)">
+                {{ getStatutLabel(paiement.statutPaiement) }}
+              </span>
+            </td>
+            <td class="actions-cell">
+              <button
+                type="button"
+                class="btn-table-action"
+                (click)="$event.stopPropagation(); ouvrirModalDetails(paiement)"
+                title="Voir les détails du paiement"
+              >
+                <i class="fas fa-eye"></i>
+                <span>Détails</span>
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</ng-template>
+
+<!-- MODAL DÉTAILS -->
 @if (showModalDetails()) {
   <div class="modal-overlay" (click)="fermerModalDetails()">
     <div class="modal-content" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <h2><i class="fas fa-info-circle"></i> Détails du paiement</h2>
-        <button class="btn-close" (click)="fermerModalDetails()">
+        <button type="button" class="btn-close" (click)="fermerModalDetails()">
           <i class="fas fa-times"></i>
         </button>
       </div>
@@ -240,19 +480,19 @@
                 </span>
               </div>
             }
-            @if (details.descriptionPaiement) {
-              <div class="detail-item full-width">
-                <span class="detail-label">Description</span>
-                <span class="detail-value">{{ details.descriptionPaiement }}</span>
-              </div>
-            }
             @if (details.referenceExterne) {
               <div class="detail-item full-width">
                 <span class="detail-label">Référence externe</span>
                 <span class="detail-value">{{ details.referenceExterne }}</span>
               </div>
             }
-            @if (details.descriptionPaiement) {
+            @if (details.descriptionPaiement && details.statutPaiement !== StatutPaiement.REFUSE) {
+              <div class="detail-item full-width">
+                <span class="detail-label">Description</span>
+                <span class="detail-value">{{ details.descriptionPaiement }}</span>
+              </div>
+            }
+            @if (details.descriptionPaiement && details.statutPaiement === StatutPaiement.REFUSE) {
               <div class="detail-item full-width motif-refus">
                 <span class="detail-label">Motif de refus</span>
                 <span class="detail-value">{{ details.descriptionPaiement }}</span>
@@ -280,7 +520,7 @@
       }
 
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModalDetails()">Fermer</button>
+        <button type="button" class="btn btn-secondary" (click)="fermerModalDetails()">Fermer</button>
       </div>
     </div>
   </div>

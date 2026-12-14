@@ -1,4 +1,4 @@
-// src/app/features/admin/pages/produits-list/produits-list.component.ts (VERSION CORRIGÉE)
+// src/app/features/admin/pages/produits-list/produits-list.component.ts
 
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -11,12 +11,16 @@ import {
   Categorie,
   TypeProduit,
   CategorieLabels,
-  TypeProduitLabels, StatutProduit, StatutProduitLabels
+  TypeProduitLabels,
+  StatutProduit,
+  StatutProduitLabels
 } from '../../../../core/models';
 import { ToastrService } from 'ngx-toastr';
-import {NotificationService} from '../../../../services/notification.service';
-import {variables} from '../../../../core/environement/variables'
-import {ActionSensibleService} from '../../../../core/services/action-sensible.service';
+import { NotificationService } from '../../../../services/notification.service';
+import { variables } from '../../../../core/environement/variables';
+import { ActionSensibleService } from '../../../../core/services/action-sensible.service';
+import { LigneReservationResponseDto } from '../../../../core/models/reservation.model';
+import { LigneReservationService } from '../../../../services/ligne-reservation.service';
 
 @Component({
   selector: 'app-produits-list',
@@ -32,6 +36,7 @@ export class ProduitsListComponent implements OnInit {
   private router = inject(Router);
   private notificationService = inject(NotificationService);
   private toastr = inject(ToastrService);
+  private ligneReservationService = inject(LigneReservationService);
 
   // Données
   allProduits: ProduitResponse[] = [];
@@ -88,24 +93,29 @@ export class ProduitsListComponent implements OnInit {
 
   // Filtre par date
   minDate: string = '';
-
-  //  Propriétés pour le filtre de date
   filterDateDebut: string = '';
   filterDateFin: string = '';
-  produitsDisponibilite: any[] = [];  // Pour stocker les infos de disponibilité
+  produitsDisponibilite: any[] = [];
   isLoadingDisponibilite = false;
 
-//  Propriétés pour le modal de réactivation
+  // Propriétés pour le modal de réactivation
   showReactivationModal = false;
   produitReactivation: ProduitResponse | null = null;
   quantiteReactivation = 0;
 
-  ngOnInit(): void {
+  // Propriétés pour la modale des réservations du produit
+  showReservationsModal = false;
+  produitReservationsTarget: ProduitResponse | null = null;
+  lignesProduit: LigneReservationResponseDto[] = [];
+  isLoadingReservationsProduit = false;
+  ongletReservations: 'A_VENIR' | 'PASSEES' | 'TOUTES' = 'A_VENIR';
+  filtreStatutResProduit: string = 'ACTIVES';
 
-    // Date minimale = aujourd'hui
+  protected readonly variables = variables;
+
+  ngOnInit(): void {
     const today = new Date();
     this.minDate = today.toISOString().split('T')[0];
-
     this.loadProduits();
   }
 
@@ -130,6 +140,7 @@ export class ProduitsListComponent implements OnInit {
       }
     });
   }
+
   /**
    * Calculer les statistiques locales
    */
@@ -138,10 +149,8 @@ export class ProduitsListComponent implements OnInit {
     this.stats.disponibles = this.allProduits.filter(p => p.quantiteDisponible > 0).length;
     this.stats.rupture = this.allProduits.filter(p => p.quantiteDisponible === 0).length;
     this.stats.critique = this.allProduits.filter(p => p.alerteStockCritique).length;
-    this.stats.desactives = this.allProduits.filter(p => p.statutProduit === StatutProduit.DESACTIVE
-    ).length;
+    this.stats.desactives = this.allProduits.filter(p => p.statutProduit === StatutProduit.DESACTIVE).length;
   }
-
 
   /**
    * Appliquer les filtres et la recherche
@@ -149,7 +158,6 @@ export class ProduitsListComponent implements OnInit {
   applyFilters(): void {
     let result = [...this.allProduits];
 
-    // Filtre de recherche
     if (this.searchTerm) {
       const term = this.searchTerm.toLowerCase();
       result = result.filter(p =>
@@ -159,17 +167,14 @@ export class ProduitsListComponent implements OnInit {
       );
     }
 
-    // Filtre par catégorie
     if (this.filterCategorie) {
       result = result.filter(p => p.categorieProduit === this.filterCategorie);
     }
 
-    // Filtre par type
     if (this.filterType) {
       result = result.filter(p => p.typeProduit === this.filterType);
     }
 
-    // Filtre par statut
     if (this.filterStatut === 'disponible') {
       result = result.filter(p => p.quantiteDisponible > 0);
     } else if (this.filterStatut === 'rupture') {
@@ -279,6 +284,7 @@ export class ProduitsListComponent implements OnInit {
       }
     });
   }
+
   /**
    * Naviguer vers l'historique des mouvements
    */
@@ -287,44 +293,40 @@ export class ProduitsListComponent implements OnInit {
   }
 
   /**
-   * Supprimer un produit avec choix: soft delete ou hard delete
+   * Supprimer un produit définitivement
    */
   async deleteProduit(produit: ProduitResponse): Promise<void> {
-
-      const hardDeleteConfirmed = await this.confirmationService.confirm({
-        title: 'Suppression',
-        message: `
-
-         <div style="color: #d32f2f;">
-          <p>Le produit "${produit.nomProduit}" sera supprimé Définitevement de la base de données.</p>
+    const hardDeleteConfirmed = await this.confirmationService.confirm({
+      title: 'Suppression',
+      message: `
+        <div style="color: #d32f2f;">
+          <p>Le produit "${produit.nomProduit}" sera supprimé définitivement de la base de données.</p>
           <p>Toutes les données associées seront perdues.</p>
-          <p><strong>Êtes-vous absolument sûr?</strong></p>
+          <p><strong>Êtes-vous absolument sûr ?</strong></p>
         </div>
       `,
-        confirmText: 'Supprimer ',
-        cancelText: 'Annuler',
-        type: 'danger'
-      });
+      confirmText: 'Supprimer',
+      cancelText: 'Annuler',
+      type: 'danger'
+    });
 
     if (!hardDeleteConfirmed) return;
 
-        this.actionSensibleService.executer(
-          'Vérification de sécurité',
-          `Saisissez votre mot de passe pour supprimer définitivement "${produit.nomProduit}" :`,
-          (headers) => this.produitService.supprimerProduitDefinitivement(produit.idProduit, headers)
-        ).subscribe({
-          next: (response) => {
-            this.notificationService.success(response.message);
-            this.loadProduits();
-          },
-          error: (error) => {
-            console.error('Erreur suppression définitive:', error);
-            const errorMsg = error.error?.error || error.error?.message || 'Erreur lors de la suppression définitive';
-            this.notificationService.error(errorMsg);
-          }
-        });
-
-
+    this.actionSensibleService.executer(
+      'Vérification de sécurité',
+      `Saisissez votre mot de passe pour supprimer définitivement "${produit.nomProduit}" :`,
+      (headers) => this.produitService.supprimerProduitDefinitivement(produit.idProduit, headers)
+    ).subscribe({
+      next: (response) => {
+        this.notificationService.success(response.message);
+        this.loadProduits();
+      },
+      error: (error) => {
+        console.error('Erreur suppression définitive:', error);
+        const errorMsg = error.error?.error || error.error?.message || 'Erreur lors de la suppression définitive';
+        this.notificationService.error(errorMsg);
+      }
+    });
   }
 
   /**
@@ -349,9 +351,165 @@ export class ProduitsListComponent implements OnInit {
     return 'En stock';
   }
 
-  /**
-   * Ouvrir le modal d'ajustement de stock
-   */
+  // ============ MODALE RÉSERVATIONS DU PRODUIT ============
+
+  ouvrirModalReservationsProduit(produit: ProduitResponse): void {
+    this.produitReservationsTarget = produit;
+    this.ongletReservations = 'A_VENIR';
+    this.filtreStatutResProduit = 'ACTIVES';
+    this.lignesProduit = [];
+    this.showReservationsModal = true;
+    this.isLoadingReservationsProduit = true;
+
+    this.ligneReservationService.getLignesByProduit(produit.idProduit).subscribe({
+      next: (lignes) => {
+        this.lignesProduit = lignes || [];
+        this.isLoadingReservationsProduit = false;
+      },
+      error: (err) => {
+        console.error('Erreur chargement réservations du produit:', err);
+        this.notificationService.error('Impossible de charger les réservations de ce produit');
+        this.isLoadingReservationsProduit = false;
+      }
+    });
+  }
+
+  fermerModalReservationsProduit(): void {
+    this.showReservationsModal = false;
+    this.produitReservationsTarget = null;
+    this.lignesProduit = [];
+  }
+
+  private getTodayIso(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  private normalizeDateIso(dateStr?: string): string {
+    return dateStr ? dateStr.slice(0, 10) : '';
+  }
+
+  get lignesProduitFiltrees(): LigneReservationResponseDto[] {
+    const today = this.getTodayIso();
+
+    const filtrees = this.lignesProduit.filter(ligne => {
+      const dateFin = this.normalizeDateIso(ligne.dateFin);
+
+      // 1. Filtre temporel
+      if (this.ongletReservations === 'A_VENIR' && dateFin < today) {
+        return false;
+      }
+      if (this.ongletReservations === 'PASSEES' && dateFin >= today) {
+        return false;
+      }
+
+      // 2. Filtre par statut de réservation
+      if (this.filtreStatutResProduit === 'ACTIVES') {
+        if (this.ongletReservations === 'PASSEES') {
+          return ligne.statutReservation !== 'ANNULE';
+        }
+        return ligne.statutReservation === 'CONFIRME' || ligne.statutReservation === 'EN_ATTENTE';
+      }
+      if (this.filtreStatutResProduit !== 'TOUS') {
+        return ligne.statutReservation === this.filtreStatutResProduit;
+      }
+      return true;
+    });
+
+    // Tri chronologique pour le futur, anti-chronologique pour le passé
+    return filtrees.sort((a, b) => {
+      if (this.ongletReservations === 'PASSEES') {
+        return this.normalizeDateIso(b.dateFin).localeCompare(this.normalizeDateIso(a.dateFin));
+      }
+      return this.normalizeDateIso(a.dateDebut).localeCompare(this.normalizeDateIso(b.dateDebut));
+    });
+  }
+
+  get statsReservationsProduit() {
+    const today = this.getTodayIso();
+
+    const activesAVenir = this.lignesProduit.filter(l => {
+      const dateFin = this.normalizeDateIso(l.dateFin);
+      return dateFin >= today && (l.statutReservation === 'CONFIRME' || l.statutReservation === 'EN_ATTENTE');
+    });
+
+    const passeesValides = this.lignesProduit.filter(l => {
+      const dateFin = this.normalizeDateIso(l.dateFin);
+      return dateFin < today && l.statutReservation !== 'ANNULE';
+    });
+
+    const confirmeesAVenir = activesAVenir.filter(l => l.statutReservation === 'CONFIRME');
+    const quantiteTotaleReservee = confirmeesAVenir.reduce((sum, l) => sum + (l.quantite || 0), 0);
+    const prochaine = [...confirmeesAVenir].sort((a, b) =>
+      this.normalizeDateIso(a.dateDebut).localeCompare(this.normalizeDateIso(b.dateDebut))
+    )[0];
+
+    return {
+      nbAVenir: activesAVenir.length,
+      nbPassees: passeesValides.length,
+      quantiteConfirmeeAVenir: quantiteTotaleReservee,
+      prochaineDate: prochaine ? prochaine.dateDebut : null
+    };
+  }
+
+  estEnCoursAujourdhui(ligne: LigneReservationResponseDto): boolean {
+    const today = this.getTodayIso();
+    const debut = this.normalizeDateIso(ligne.dateDebut);
+    const fin = this.normalizeDateIso(ligne.dateFin);
+    return debut <= today && fin >= today && ligne.statutReservation === 'CONFIRME';
+  }
+
+  estEnRetardRetour(ligne: LigneReservationResponseDto): boolean {
+    const today = this.getTodayIso();
+    const fin = this.normalizeDateIso(ligne.dateFin);
+    return fin < today
+      && ligne.statutReservation === 'CONFIRME'
+      && ligne.statutLivraisonLigne !== 'RETOURNEE';
+  }
+
+  getStatutReservationLabel(statut?: string): string {
+    switch (statut) {
+      case 'CONFIRME':
+        return 'Confirmée';
+      case 'EN_ATTENTE':
+        return 'En attente';
+      case 'TERMINE':
+        return 'Terminée';
+      case 'ANNULE':
+        return 'Annulée';
+      default:
+        return statut || 'Inconnu';
+    }
+  }
+
+  getStatutLivraisonLabel(statut?: string): string {
+    switch (statut) {
+      case 'NOT_TODAY':
+        return 'Non planifiée';
+      case 'EN_ATTENTE':
+        return 'En attente';
+      case 'EN_COURS':
+        return 'En cours';
+      case 'LIVREE':
+        return 'Livrée';
+      case 'RETOURNEE':
+        return 'Retournée';
+      default:
+        return statut || 'Non planifiée';
+    }
+  }
+
+  allerVersReservation(idReservation?: number): void {
+    if (!idReservation) return;
+    this.fermerModalReservationsProduit();
+    this.router.navigate(['/admin/reservation-details', idReservation]);
+  }
+
+  // ============ AJUSTEMENT STOCK & RÉACTIVATION ============
+
   openAjustementModal(produit: ProduitResponse): void {
     if (produit.typeProduit !== TypeProduit.EN_QUANTITE) {
       this.notificationService.warning('L\'ajustement de stock n\'est disponible que pour les produits EN_QUANTITE');
@@ -364,9 +522,6 @@ export class ProduitsListComponent implements OnInit {
     this.showAjustementModal = true;
   }
 
-  /**
-   * Fermer le modal d'ajustement
-   */
   closeAjustementModal(): void {
     this.showAjustementModal = false;
     this.produitAjustement = null;
@@ -374,13 +529,9 @@ export class ProduitsListComponent implements OnInit {
     this.motifAjustement = '';
   }
 
-  /**
-   * Soumettre l'ajustement de stock
-   */
   async submitAjustementStock(): Promise<void> {
     if (!this.produitAjustement) return;
 
-    // Validation
     if (this.nouvelleQuantite < 0) {
       this.notificationService.warning('La quantité ne peut pas être négative');
       return;
@@ -391,25 +542,23 @@ export class ProduitsListComponent implements OnInit {
       return;
     }
 
-    // Confirmation
     const confirmed = await this.confirmationService.confirm({
       title: 'Ajuster le stock',
       message: `
-      <div>
-        <p><strong>Produit:</strong> ${this.produitAjustement.nomProduit}</p>
-        <p><strong>Stock actuel:</strong> ${this.produitAjustement.quantiteDisponible}</p>
-        <p><strong>Nouveau stock:</strong> ${this.nouvelleQuantite}</p>
-        <p><strong>Différence:</strong> ${this.nouvelleQuantite - this.produitAjustement.quantiteDisponible}</p>
-        <p><strong>Motif:</strong> ${this.motifAjustement}</p>
-      </div>
-    `,
+        <div>
+          <p><strong>Produit:</strong> ${this.produitAjustement.nomProduit}</p>
+          <p><strong>Stock actuel:</strong> ${this.produitAjustement.quantiteDisponible}</p>
+          <p><strong>Nouveau stock:</strong> ${this.nouvelleQuantite}</p>
+          <p><strong>Différence:</strong> ${this.nouvelleQuantite - this.produitAjustement.quantiteDisponible}</p>
+          <p><strong>Motif:</strong> ${this.motifAjustement}</p>
+        </div>
+      `,
       confirmText: 'Oui, ajuster',
       type: 'info'
     });
 
     if (!confirmed) return;
 
-    // Appel API
     this.produitService.ajusterStock(
       this.produitAjustement.idProduit,
       this.nouvelleQuantite,
@@ -423,14 +572,11 @@ export class ProduitsListComponent implements OnInit {
       error: (error) => {
         console.error('Erreur ajustement stock:', error);
         const errorMsg = error.error?.message || 'Erreur lors de l\'ajustement du stock';
-        this.notificationService.error(errorMsg,4000);
+        this.notificationService.error(errorMsg, 4000);
       }
     });
   }
 
-  /**
-   * Désactiver un produit (soft delete)
-   */
   async desactiverProduit(produit: ProduitResponse): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
       title: 'Désactiver le produit',
@@ -444,7 +590,8 @@ export class ProduitsListComponent implements OnInit {
     this.actionSensibleService.executer(
       'Vérification de sécurité',
       'Saisissez votre mot de passe pour confirmer cette opération :',
-      (headers) => this.produitService.supprimerProduit(produit.idProduit,headers)).subscribe({
+      (headers) => this.produitService.supprimerProduit(produit.idProduit, headers)
+    ).subscribe({
       next: () => {
         this.notificationService.success(`Produit "${produit.nomProduit}" désactivé avec succès`);
         this.loadProduits();
@@ -457,24 +604,19 @@ export class ProduitsListComponent implements OnInit {
     });
   }
 
-  /**
-   * Réactiver un produit avec modal
-   */
   async reactiverProduit(): Promise<void> {
     if (!this.produitReactivation) return;
 
-    // Validation
     if (this.produitReactivation.typeProduit === TypeProduit.EN_QUANTITE &&
       this.quantiteReactivation < 0) {
       this.notificationService.warning('La quantité ne peut pas être négative');
       return;
     }
 
-    // Confirmation finale
     const confirmed = await this.confirmationService.confirm({
       title: 'Réactiver le produit',
       message: `<p>Voulez-vous réactiver "${this.produitReactivation.nomProduit}" ?</p>
-              <p><strong>Stock disponible :</strong> ${this.produitReactivation.typeProduit === TypeProduit.EN_QUANTITE ? this.quantiteReactivation : this.produitReactivation.quantiteDisponible}</p>`,
+                <p><strong>Stock disponible :</strong> ${this.produitReactivation.typeProduit === TypeProduit.EN_QUANTITE ? this.quantiteReactivation : this.produitReactivation.quantiteDisponible}</p>`,
       confirmText: 'Oui, réactiver',
       type: 'info'
     });
@@ -499,35 +641,24 @@ export class ProduitsListComponent implements OnInit {
     });
   }
 
-  /**
-   * Ouvrir le modal de réactivation
-   */
   openReactivationModal(produit: ProduitResponse): void {
     this.produitReactivation = produit;
     this.quantiteReactivation = produit.quantiteDisponible || 0;
     this.showReactivationModal = true;
   }
 
-  /**
-   * Fermer le modal de réactivation
-   */
   closeReactivationModal(): void {
     this.showReactivationModal = false;
     this.produitReactivation = null;
     this.quantiteReactivation = 0;
   }
 
+  // ============ FILTRE PAR PÉRIODE DE DISPONIBILITÉ ============
 
-  /**
-   * Obtenir la date minimale (aujourd'hui)
-   */
   getMinDate(): string {
     return new Date().toISOString().split('T')[0];
   }
 
-  /**
-   *  Appliquer le filtre de date
-   */
   applyDateFilter(): void {
     if (!this.filterDateDebut || !this.filterDateFin) {
       this.toastr.warning('Veuillez sélectionner les deux dates');
@@ -547,7 +678,7 @@ export class ProduitsListComponent implements OnInit {
     ).subscribe({
       next: (data) => {
         this.produitsDisponibilite = data;
-        this.applyFilters();  // Réappliquer les autres filtres
+        this.applyFilters();
         this.isLoadingDisponibilite = false;
         this.toastr.success(
           `Disponibilité calculée pour la période du ${this.formatDate(this.filterDateDebut)} au ${this.formatDate(this.filterDateFin)}`
@@ -561,9 +692,6 @@ export class ProduitsListComponent implements OnInit {
     });
   }
 
-  /**
-   * Réinitialiser le filtre de date
-   */
   resetDateFilter(): void {
     this.filterDateDebut = '';
     this.filterDateFin = '';
@@ -571,33 +699,24 @@ export class ProduitsListComponent implements OnInit {
     this.applyFilters();
   }
 
-  /**
-   * Obtenir la disponibilité pour un produit
-   */
   getDisponibilitePourProduit(idProduit: number): any {
     return this.produitsDisponibilite.find(p => p.idProduit === idProduit);
   }
 
-  /**
-   * Helper pour formatter les dates
-   */
-  formatDate(date: string): string {
+  formatDate(date?: string): string {
+    if (!date) return '—';
+    const isoPart = date.slice(0, 10);
+    const parts = isoPart.split('-');
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
     return new Date(date).toLocaleDateString('fr-FR');
   }
 
-  protected readonly variables = variables;
-
-  /**
-   * Vérifie si le produit est actif
-   */
   isProduitActif(produit: ProduitResponse): boolean {
     return produit.statutProduit === StatutProduit.ACTIF;
   }
 
-  /**
-   * Pré-remplit rapidement une période et lance immédiatement le calcul
-   * (Disponible / Réservé / Total)
-   */
   appliquerPeriodeRapide(type: 'aujourdhui' | 'demain' | '7jours'): void {
     const debut = new Date();
     const fin = new Date();
@@ -614,14 +733,10 @@ export class ProduitsListComponent implements OnInit {
     this.applyDateFilter();
   }
 
-  /**
-   * Formate une Date locale en YYYY-MM-DD pour input[type="date"]
-   */
   private formatDateForInput(date: Date): string {
     const year = date.getFullYear();
     const month = (date.getMonth() + 1).toString().padStart(2, '0');
     const day = date.getDate().toString().padStart(2, '0');
     return `${year}-${month}-${day}`;
   }
-
 }

@@ -2,14 +2,26 @@
 
 <div class="mes-factures-container">
 
-  <!-- En-tête -->
+  <!-- En-tête avec bouton d'aide -->
   <div class="page-header">
     <div class="header-content">
-      <h1>
-        <span class="material-symbols-outlined md-48 cl-beige">receipt_long</span>
-        Mes Factures
-      </h1>
-      <p class="subtitle">Consultez et téléchargez toutes vos factures</p>
+      <div class="titre-avec-aide">
+        <h1>
+          <span class="material-symbols-outlined md-48 cl-beige">receipt_long</span>
+          Mes Factures
+        </h1>
+        <button
+          type="button"
+          class="btn-guide-aide"
+          [class.pulse-aide]="afficherPulseGuide"
+          (click)="relancerGuide()"
+          title="Guide d'utilisation des factures"
+          aria-label="Ouvrir le guide d'utilisation des factures"
+        >
+          <i class="fas fa-question"></i>
+        </button>
+      </div>
+      <p class="subtitle">Consultez et téléchargez toutes vos factures classées par réservation</p>
     </div>
   </div>
 
@@ -22,7 +34,7 @@
         </div>
         <div class="stat-content">
           <span class="stat-value">{{ totalFactures }}</span>
-          <span class="stat-label">Factures</span>
+          <span class="stat-label">Factures actives</span>
         </div>
       </div>
 
@@ -32,7 +44,7 @@
         </div>
         <div class="stat-content">
           <span class="stat-value">{{ formatMontant(montantTotal) }}</span>
-          <span class="stat-label">Total</span>
+          <span class="stat-label">Total engagé</span>
         </div>
       </div>
 
@@ -48,15 +60,20 @@
     </div>
   }
 
-  <!-- Filtres et tri -->
-  <div class="filtres-container">
+  <!-- Filtres, Tri et Affichage -->
+  <div id="tour-factures-filtres" class="filtres-container">
     <div class="filtres-section">
       <div class="filtre-group">
-        <label>
+        <label for="filtreType">
           <i class="fas fa-filter"></i>
           Type
         </label>
-        <select [(ngModel)]="filtreType" (ngModelChange)="appliquerFiltres()" class="form-select">
+        <select
+          id="filtreType"
+          [(ngModel)]="filtreType"
+          (ngModelChange)="appliquerFiltres()"
+          class="form-select"
+        >
           <option value="TOUS">Tous les types</option>
           <option [value]="TypeFacture.DEVIS">{{ typeLabels[TypeFacture.DEVIS] }}</option>
           <option [value]="TypeFacture.PRO_FORMA">{{ typeLabels[TypeFacture.PRO_FORMA] }}</option>
@@ -65,17 +82,25 @@
       </div>
 
       <div class="filtre-group">
-        <label>
+        <label for="filtreStatut">
           <i class="fas fa-flag"></i>
           Statut
         </label>
-        <select [(ngModel)]="filtreStatut" (ngModelChange)="appliquerFiltres()" class="form-select">
+        <select
+          id="filtreStatut"
+          [(ngModel)]="filtreStatut"
+          (ngModelChange)="appliquerFiltres()"
+          class="form-select"
+        >
           <option value="TOUS">Tous les statuts</option>
           <option [value]="StatutFacture.EN_ATTENTE_VALIDATION_CLIENT">
             {{ statutLabels[StatutFacture.EN_ATTENTE_VALIDATION_CLIENT] }}
           </option>
           <option [value]="StatutFacture.EN_ATTENTE_LIVRAISON">
             {{ statutLabels[StatutFacture.EN_ATTENTE_LIVRAISON] }}
+          </option>
+          <option [value]="StatutFacture.LIVREE">
+            {{ statutLabels[StatutFacture.LIVREE] }}
           </option>
           <option [value]="StatutFacture.A_REGLER">
             {{ statutLabels[StatutFacture.A_REGLER] }}
@@ -91,44 +116,68 @@
           </option>
         </select>
       </div>
-    </div>
 
-    <div class="tri-section">
-      <label>
-        <i class="fas fa-sort"></i>
-        Trier par
-      </label>
-      <div class="tri-buttons">
-        <button
-          (click)="changerTri('date')"
-          [class.active]="triPar === 'date'"
-          class="tri-btn"
+      <div class="filtre-group flex-grow">
+        <label for="rechercheFacture">
+          <i class="fas fa-search"></i>
+          Rechercher
+        </label>
+        <input
+          id="rechercheFacture"
+          type="text"
+          [(ngModel)]="filtreRecherche"
+          (ngModelChange)="appliquerFiltres()"
+          placeholder="N° facture, réservation..."
+          class="form-input"
+        />
+      </div>
+
+      <div class="filtre-group">
+        <label for="triFactures">
+          <i class="fas fa-sort"></i>
+          Trier par
+        </label>
+        <select
+          id="triFactures"
+          [(ngModel)]="triSelectionne"
+          (ngModelChange)="appliquerTri()"
+          class="form-select"
         >
-          Date
-          @if (triPar === 'date') {
-            <i [class]="triOrdre === 'asc' ? 'fas fa-arrow-up' : 'fas fa-arrow-down'"></i>
-          }
-        </button>
-        <button
-          (click)="changerTri('montant')"
-          [class.active]="triPar === 'montant'"
-          class="tri-btn"
-        >
-          Montant
-          @if (triPar === 'montant') {
-            <i [class]="triOrdre === 'asc' ? 'fas fa-arrow-up' : 'fas fa-arrow-down'"></i>
-          }
-        </button>
-        <button
-          (click)="changerTri('type')"
-          [class.active]="triPar === 'type'"
-          class="tri-btn"
-        >
-          Type
-          @if (triPar === 'type') {
-            <i [class]="triOrdre === 'asc' ? 'fas fa-arrow-up' : 'fas fa-arrow-down'"></i>
-          }
-        </button>
+          <option value="reservation-desc">Réservation (Plus récentes)</option>
+          <option value="reservation-asc">Réservation (A → Z)</option>
+          <option value="date-desc">Date (Plus récentes)</option>
+          <option value="date-asc">Date (Plus anciennes)</option>
+          <option value="montant-asc">Montant croissant ↑</option>
+          <option value="montant-desc">Montant décroissant ↓</option>
+          <option value="type-asc">Cycle (Devis → Finale)</option>
+          <option value="numero-asc">N° Facture (A → Z)</option>
+        </select>
+      </div>
+
+      <div class="filtre-group view-toggle-group">
+        <label>Affichage</label>
+        <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des factures">
+          <button
+            type="button"
+            class="btn-view-mode"
+            [class.active]="modeAffichage === 'cartes'"
+            (click)="changerModeAffichage('cartes')"
+            title="Affichage en cartes"
+          >
+            <i class="fas fa-th-large"></i>
+            <span>Cartes</span>
+          </button>
+          <button
+            type="button"
+            class="btn-view-mode"
+            [class.active]="modeAffichage === 'tableau'"
+            (click)="changerModeAffichage('tableau')"
+            title="Affichage en tableau"
+          >
+            <i class="fas fa-list"></i>
+            <span>Tableau</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -151,96 +200,237 @@
 
   <!-- Liste des factures -->
   @if (!loading && facturesFiltrees.length > 0) {
-    <div class="factures-grid">
-      @for (facture of facturesFiltrees; track facture.idFacture) {
-        <div class="facture-card" [class.facture-archivee]="isInactive(facture.statutFacture)">
-          <!-- En-tête de la carte -->
-          <div class="card-header">
-            <div class="header-left">
-              <div class="facture-icon" [class]="'type-' + facture.typeFacture.toLowerCase()">
-                <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
-              </div>
-              <div class="facture-info">
-                <h3>{{ facture.numeroFacture }}</h3>
-                <span class="facture-type">{{ typeLabels[facture.typeFacture] }}</span>
-              </div>
-            </div>
-            <span [class]="'badge ' + badgeClasses[facture.statutFacture]">
-              <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
-              {{ statutLabels[facture.statutFacture] }}
-            </span>
-          </div>
 
-          <!-- Corps de la carte -->
-          <div class="card-body">
-            <div class="info-row">
-              <span class="label">
-                <i class="fas fa-calendar"></i>
-                Date
-              </span>
-              <span class="value">{{ formatDate(facture.dateCreation) }}</span>
-            </div>
-
-            @if (facture.dateEcheance) {
-              <div class="info-row">
-                <span class="label">
-                  <i class="fas fa-clock"></i>
-                  Échéance
+    <!-- MODE GROUPÉ PAR RÉSERVATION -->
+    @if (estTriParReservation) {
+      <div class="reservations-groupes-list">
+        @for (groupe of facturesGroupeesParReservation; track groupe.idReservation) {
+          <section class="reservation-group-section">
+            <div class="reservation-group-header">
+              <div class="group-title-left">
+                <span class="group-icon">
+                  <i class="fas fa-calendar-check"></i>
                 </span>
-                <span class="value">{{ formatDate(facture.dateEcheance) }}</span>
+                <div>
+                  <a
+                    [routerLink]="['/client/reservation-details', groupe.idReservation]"
+                    class="group-ref-link"
+                    title="Ouvrir les détails de cette réservation"
+                  >
+                    Réservation {{ groupe.referenceReservation }}
+                    <i class="fas fa-external-link-alt"></i>
+                  </a>
+                  <span class="group-doc-count">
+                    {{ groupe.factures.length }} document(s) · Devis / Pro-forma / Finale
+                  </span>
+                </div>
               </div>
-            }
 
-            <div class="info-row">
-              <span class="label">
-                <i class="fas fa-calendar-check"></i>
-                Réservation
-              </span>
-              <span class="value">
-                <a [routerLink]="['/client/reservation-details',facture.idReservation]" class="link">
-                  {{ facture.referenceReservation }}
-                </a>
-              </span>
+              <div class="group-summary-right">
+                <span class="group-total-label">Montant actif :</span>
+                <span class="group-total-value">{{ formatMontant(groupe.montantActif) }}</span>
+              </div>
             </div>
 
-            <div class="info-row montant-row">
-              <span class="label">
-                <span class="material-symbols-outlined cl-secondary">payments</span>
-                Montant TTC
-              </span>
-              <span class="value montant" >{{ formatMontant(facture.montantTTC) }}</span>
-            </div>
-
-            <!-- Alerte si en attente de paiement -->
-            @if (isFactureEnAttentePaiement(facture)) {
-              <div class="alerte-paiement">
-                <i class="fas fa-exclamation-triangle"></i>
-                En attente de paiement
+            @if (modeAffichage === 'cartes') {
+              <div class="factures-grid">
+                @for (facture of groupe.factures; track facture.idFacture) {
+                  <ng-container
+                    *ngTemplateOutlet="carteFactureTpl; context: { $implicit: facture }"
+                  ></ng-container>
+                }
               </div>
+            } @else {
+              <ng-container
+                *ngTemplateOutlet="tableauFacturesTpl; context: { $implicit: groupe.factures }"
+              ></ng-container>
             }
+          </section>
+        }
+      </div>
+    } @else {
+      <!-- MODE LISTE SIMPLE (TRI PAR DATE, MONTANT, TYPE OU NUMÉRO) -->
+      @if (modeAffichage === 'cartes') {
+        <div class="factures-grid">
+          @for (facture of facturesFiltrees; track facture.idFacture) {
+            <ng-container
+              *ngTemplateOutlet="carteFactureTpl; context: { $implicit: facture }"
+            ></ng-container>
+          }
+        </div>
+      } @else {
+        <ng-container
+          *ngTemplateOutlet="tableauFacturesTpl; context: { $implicit: facturesFiltrees }"
+        ></ng-container>
+      }
+    }
+  }
+
+  <!-- TEMPLATE RÉUTILISABLE : CARTE FACTURE -->
+  <ng-template #carteFactureTpl let-facture>
+    <div class="facture-card" [class.facture-archivee]="isInactive(facture.statutFacture)">
+      <div class="card-header">
+        <div class="header-left">
+          <div class="facture-icon" [class]="'type-' + facture.typeFacture.toLowerCase()">
+            <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
           </div>
-
-          <!-- Actions -->
-          <div class="card-actions">
-            <button
-              (click)="telechargerPdf(facture)"
-              class="btn btn-primary"
-            >
-              <i class="fas fa-download"></i>
-               PDF
-            </button>
-            <button
-              [routerLink]="['/client/mes-factures', facture.idFacture]"
-              class="btn btn-secondary"
-            >
-              <i class="fas fa-eye"></i>
-            Détails
-            </button>
+          <div class="facture-info">
+            <h3>{{ facture.numeroFacture }}</h3>
+            <span class="facture-type">{{ getTypeLabel(facture.typeFacture) }}</span>
           </div>
         </div>
-      }
+        <span [class]="'badge ' + getBadgeClass(facture.statutFacture)">
+          <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
+          {{ getStatutLabel(facture.statutFacture) }}
+        </span>
+      </div>
+
+      <div class="card-body">
+        <div class="info-row">
+          <span class="label">
+            <i class="fas fa-calendar"></i>
+            Date
+          </span>
+          <span class="value">{{ formatDate(facture.dateCreation) }}</span>
+        </div>
+
+        @if (facture.dateEcheance) {
+          <div class="info-row">
+            <span class="label">
+              <i class="fas fa-clock"></i>
+              Échéance
+            </span>
+            <span class="value">{{ formatDate(facture.dateEcheance) }}</span>
+          </div>
+        }
+
+        <div class="info-row">
+          <span class="label">
+            <i class="fas fa-calendar-check"></i>
+            Réservation
+          </span>
+          <span class="value">
+            <a [routerLink]="['/client/reservation-details', facture.idReservation]" class="link">
+              {{ facture.referenceReservation }}
+            </a>
+          </span>
+        </div>
+
+        <div class="info-row montant-row">
+          <span class="label">
+            <span class="material-symbols-outlined cl-secondary">payments</span>
+            Montant TTC
+          </span>
+          <span class="value montant">{{ formatMontant(facture.montantTTC) }}</span>
+        </div>
+
+        @if (isFactureEnAttentePaiement(facture)) {
+          <div class="alerte-paiement">
+            <i class="fas fa-exclamation-triangle"></i>
+            En attente de paiement
+          </div>
+        }
+      </div>
+
+      <div class="card-actions">
+        <button
+          type="button"
+          (click)="telechargerPdf(facture)"
+          class="btn btn-primary"
+        >
+          <i class="fas fa-download"></i>
+          PDF
+        </button>
+        <button
+          type="button"
+          [routerLink]="['/client/mes-factures', facture.idFacture]"
+          class="btn btn-secondary"
+        >
+          <i class="fas fa-eye"></i>
+          Détails
+        </button>
+      </div>
     </div>
-  }
+  </ng-template>
+
+  <!-- TEMPLATE RÉUTILISABLE : TABLEAU FACTURES -->
+  <ng-template #tableauFacturesTpl let-listeFactures>
+    <div class="factures-table-wrapper">
+      <table class="factures-table">
+        <thead>
+        <tr>
+          <th>N° Facture</th>
+          <th>Type</th>
+          <th>Réservation</th>
+          <th>Date</th>
+          <th>Échéance</th>
+          <th>Montant TTC</th>
+          <th>Statut</th>
+          <th class="text-center">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+          @for (facture of listeFactures; track facture.idFacture) {
+            <tr [class.facture-archivee]="isInactive(facture.statutFacture)">
+              <td class="num-cell">
+                <div class="num-with-icon">
+                  <span class="mini-type-icon" [class]="'type-' + facture.typeFacture.toLowerCase()">
+                    <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
+                  </span>
+                  <strong>{{ facture.numeroFacture }}</strong>
+                </div>
+              </td>
+              <td>
+                <span class="type-pill">{{ getTypeLabel(facture.typeFacture) }}</span>
+              </td>
+              <td class="ref-cell">
+                <a [routerLink]="['/client/reservation-details', facture.idReservation]" class="link">
+                  {{ facture.referenceReservation }}
+                </a>
+              </td>
+              <td class="date-cell">
+                {{ formatDate(facture.dateCreation) }}
+              </td>
+              <td class="date-cell">
+                {{ facture.dateEcheance ? formatDate(facture.dateEcheance) : '—' }}
+              </td>
+              <td class="montant-cell">
+                {{ formatMontant(facture.montantTTC) }}
+              </td>
+              <td>
+                <span [class]="'badge ' + getBadgeClass(facture.statutFacture)">
+                  <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
+                  {{ getStatutLabel(facture.statutFacture) }}
+                </span>
+              </td>
+              <td class="actions-cell">
+                <div class="table-actions-group">
+                  <button
+                    type="button"
+                    (click)="telechargerPdf(facture)"
+                    class="btn-table-action btn-pdf"
+                    title="Télécharger la facture en PDF"
+                  >
+                    <i class="fas fa-download"></i>
+                    <span>PDF</span>
+                  </button>
+                  <button
+                    type="button"
+                    [routerLink]="['/client/mes-factures', facture.idFacture]"
+                    class="btn-table-action btn-details"
+                    title="Voir les détails de la facture"
+                  >
+                    <i class="fas fa-eye"></i>
+                    <span>Détails</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </ng-template>
 
   <!-- Aucune facture -->
   @if (!loading && facturesFiltrees.length === 0 && factures.length === 0) {
@@ -266,7 +456,7 @@
       </div>
       <h2>Aucune facture trouvée</h2>
       <p>Aucune facture ne correspond aux filtres sélectionnés.</p>
-      <button (click)="filtreType = 'TOUS'; filtreStatut = 'TOUS'; appliquerFiltres()" class="btn btn-secondary">
+      <button type="button" (click)="reinitialiserFiltres()" class="btn btn-secondary">
         <i class="fas fa-redo"></i>
         Réinitialiser les filtres
       </button>

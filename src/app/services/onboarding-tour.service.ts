@@ -13,6 +13,9 @@ export class OnboardingTourService {
   private readonly TOUR_COMMANDES_KEY = 'elegant_hive_tour_commandes_vu';
   private readonly TOUR_RESERVATION_DETAILS_KEY = 'elegant_hive_tour_reservation_details_vu';
   private readonly TOUR_PAIEMENT_KEY = 'elegant_hive_tour_paiement_vu';
+  private readonly TOUR_MES_PAIEMENTS_KEY = 'elegant_hive_tour_mes_paiements_vu';
+  private readonly TOUR_FACTURES_KEY = 'elegant_hive_tour_factures_vu';
+  private readonly TOUR_RECLAMATIONS_KEY = 'elegant_hive_tour_reclamations_vu';
 
   /**
    * Lance le guide interactif de la page Catalogue.
@@ -663,4 +666,311 @@ export class OnboardingTourService {
     }
     return localStorage.getItem(this.TOUR_PAIEMENT_KEY) === 'true';
   }
+
+  aDejaVuGuideMesPaiements(): boolean {
+    if (!isPlatformBrowser(this.platformId)) {
+      return true;
+    }
+    return localStorage.getItem(this.TOUR_MES_PAIEMENTS_KEY) === 'true';
+  }
+
+  lancerGuideMesPaiements(forcer: boolean = false): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
+    if (!forcer && this.aDejaVuGuideMesPaiements()) {
+      return;
+    }
+
+    const aDesPaiements = !!document.querySelector('.paiement-card, .paiements-table');
+
+    const steps: DriveStep[] = aDesPaiements
+      ? [
+        {
+          element: '.stats-grid',
+          popover: {
+            title: '1. Récapitulatif de vos règlements',
+            description:
+              'Visualisez en un coup d’œil le montant total déjà validé ainsi que le nombre de paiements validés ou en attente de vérification.',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: '.filtres-section',
+          popover: {
+            title: '2. Filtrer, trier et changer d’affichage',
+            description:
+              'Filtrez par statut ou mode de paiement (Espèces, Virement, D17, Compte Flouci), triez par date ou montant et basculez entre la vue Cartes et la vue Tableau. le tri par défaut regroupe les paiements par réservation',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: '.paiement-card, .paiements-table',
+          popover: {
+            title: '3. Suivi de validation et progression',
+            description:
+              'Chaque paiement affiche son statut (En attente, Validé ou Refusé), le reste à payer et le pourcentage réglé de la réservation.',
+            side: 'top',
+            align: 'center'
+          }
+        },
+        {
+          element: '.btn-details, .btn-table-action',
+          popover: {
+            title: '4. Consulter les détails complets',
+            description:
+              'Cliquez sur une carte, une ligne ou « Détails » pour voir la référence de transaction, la date de validation ou le motif éventuel de refus.',
+            side: 'top',
+            align: 'center'
+          }
+        }
+      ]
+      : [
+        {
+          element: '.empty-state',
+          popover: {
+            title: 'Aucun paiement enregistré',
+            description:
+              'Dès que vous aurez effectué un acompte ou un règlement depuis une réservation confirmée, vous pourrez suivre sa validation ici.',
+            side: 'top',
+            align: 'center'
+          }
+        }
+      ];
+
+    const stepsDisponibles = steps.filter(
+      step => !step.element || document.querySelector(step.element as string)
+    );
+
+    if (stepsDisponibles.length === 0) {
+      return;
+    }
+
+    const driverObj = driver({
+      showProgress: true,
+      progressText: 'Étape {{current}} sur {{total}}',
+      nextBtnText: 'Suivant →',
+      prevBtnText: '← Précédent',
+      doneBtnText: 'Terminer',
+      popoverClass: 'elegant-hive-popover',
+      allowClose: true,
+      steps: stepsDisponibles,
+      onDestroyed: () => {
+        if (aDesPaiements) {
+          localStorage.setItem(this.TOUR_MES_PAIEMENTS_KEY, 'true');
+        }
+      }
+    });
+
+    driverObj.drive();
+  }
+
+  aDejaVuGuideFactures(): boolean {
+    if (!isPlatformBrowser(this.platformId)) {
+      return true;
+    }
+    return localStorage.getItem(this.TOUR_FACTURES_KEY) === 'true';
+  }
+
+  /**
+   * Lance le guide interactif de la page Mes Factures
+   * (statistiques, filtres, tri par réservation, statuts et téléchargement PDF).
+   */
+  lancerGuideFactures(forcer: boolean = false): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+
+    if (!forcer && this.aDejaVuGuideFactures()) {
+      return;
+    }
+
+    const aDesFactures = !!document.querySelector('.facture-card') || !!document.querySelector('.factures-table');
+    const enModeTableau = !!document.querySelector('.factures-table');
+
+    const steps: DriveStep[] = aDesFactures
+      ? [
+        {
+          element: '.stats-container',
+          popover: {
+            title: '1. Vue d’ensemble de vos factures',
+            description:
+              'Consultez le nombre de vos factures actives, le montant total engagé (hors documents remplacés ou annulés) et le nombre de factures en attente de validation ou de règlement.',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: '#tour-factures-filtres',
+          popover: {
+            title: '2. Filtrer, trier par réservation et changer de vue',
+            description:
+              'Filtrez par type (Devis, Pro-forma, Finale) ou par statut, recherchez un numéro, choisissez « Réservation » dans le tri pour regrouper les documents de chaque commande, et basculez entre Cartes et Tableau.',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: enModeTableau ? '.factures-table thead' : '.facture-card .card-header',
+          popover: {
+            title: '3. Type de document et statut en temps réel',
+            description:
+              'Identifiez immédiatement le type de document et son avancement (En attente de validation, En attente de livraison, Livrée, À régler, Payée). Les anciens documents remplacés apparaissent en style atténué.',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: enModeTableau ? '.factures-table tbody tr' : '.facture-card .card-body',
+          popover: {
+            title: '4. Réservation associée, dates et montant TTC',
+            description:
+              'Accédez directement à la réservation liée, vérifiez la date d’émission ou d’échéance et consultez le montant net TTC.',
+            side: 'top',
+            align: 'center'
+          }
+        },
+        {
+          element: enModeTableau ? '.table-actions-group' : '.facture-card .card-actions',
+          popover: {
+            title: '5. Téléchargement PDF et détails complets',
+            description:
+              'Téléchargez votre facture officielle en PDF en un clic ou ouvrez ses détails pour voir la remise appliquée, la TVA et l’historique des paiements.',
+            side: 'top',
+            align: 'center'
+          }
+        }
+      ]
+      : [
+        {
+          element: '#tour-factures-filtres',
+          popover: {
+            title: 'Vos factures apparaîtront ici',
+            description:
+              'Dès qu’un devis est créé ou qu’une réservation est confirmée, vous retrouverez ici tous vos devis, factures Pro-forma et factures finales classés par réservation.',
+            side: 'bottom',
+            align: 'center'
+          }
+        }
+      ];
+
+    const stepsDisponibles = steps.filter(
+      step => !step.element || document.querySelector(step.element as string)
+    );
+
+    if (stepsDisponibles.length === 0) {
+      return;
+    }
+
+    const driverObj = driver({
+      showProgress: true,
+      progressText: 'Étape {{current}} sur {{total}}',
+      nextBtnText: 'Suivant →',
+      prevBtnText: '← Précédent',
+      doneBtnText: 'Terminer',
+      popoverClass: 'elegant-hive-popover',
+      allowClose: true,
+      steps: stepsDisponibles,
+      onDestroyed: () => {
+        if (aDesFactures) {
+          localStorage.setItem(this.TOUR_FACTURES_KEY, 'true');
+        }
+      }
+    });
+
+    driverObj.drive();
+  }
+
+  aDejaVuGuideReclamations(): boolean {
+    if (!isPlatformBrowser(this.platformId)) {
+      return true;
+    }
+    return localStorage.getItem(this.TOUR_RECLAMATIONS_KEY) === 'true';
+  }
+
+  lancerGuideReclamations(forcer: boolean = false): void {
+    if (!isPlatformBrowser(this.platformId)) {
+      return;
+    }
+    if (!forcer && this.aDejaVuGuideReclamations()) {
+      return;
+    }
+
+    const aDesReclamations =
+      !!document.querySelector('.reclamation-card') ||
+      !!document.querySelector('.reclamations-table');
+
+    const steps: DriveStep[] = aDesReclamations
+      ? [
+        {
+          element: '.stats-grid',
+          popover: {
+            title: '1. Suivi global de vos réclamations',
+            description:
+              'Cliquez sur l’une de ces cartes (En attente, En cours ou Résolues) pour filtrer instantanément vos dossiers.',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: '.filtres-section',
+          popover: {
+            title: '2. Filtrer, trier et changer de vue',
+            description:
+              'Recherchez un code (REC-...), filtrez par catégorie et basculez entre l’affichage en cartes ou en tableau.',
+            side: 'bottom',
+            align: 'center'
+          }
+        },
+        {
+          element: '.reclamation-card, .reclamations-table',
+          popover: {
+            title: '3. Avancement et réponse de l’agence',
+            description:
+              'Suivez chaque étape du traitement en temps réel et consultez directement la réponse publiée par notre équipe.',
+            side: 'top',
+            align: 'center'
+          }
+        }
+      ]
+      : [
+        {
+          element: '.btn-nouvelle-reclamation',
+          popover: {
+            title: 'Déclarer une réclamation',
+            description:
+              'Cliquez ici pour signaler un problème lié à une livraison, un article ou une facture et suivre son traitement.',
+            side: 'bottom',
+            align: 'center'
+          }
+        }
+      ];
+
+    const stepsDisponibles = steps.filter(
+      step => !step.element || document.querySelector(step.element as string)
+    );
+    if (stepsDisponibles.length === 0) return;
+
+    const driverObj = driver({
+      showProgress: true,
+      progressText: 'Étape {{current}} sur {{total}}',
+      nextBtnText: 'Suivant →',
+      prevBtnText: '← Précédent',
+      doneBtnText: 'Terminer',
+      popoverClass: 'elegant-hive-popover',
+      allowClose: true,
+      steps: stepsDisponibles,
+      onDestroyed: () => {
+        if (aDesReclamations) {
+          localStorage.setItem(this.TOUR_RECLAMATIONS_KEY, 'true');
+        }
+      }
+    });
+
+    driverObj.drive();
+  }
+
 }

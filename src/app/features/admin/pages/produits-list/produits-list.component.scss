@@ -164,8 +164,6 @@
   }
 }
 
-
-
 // ============ TABLEAU ============
 
 .table-container {
@@ -212,6 +210,10 @@
       font-size: 0.9rem;
       text-transform: uppercase;
       letter-spacing: 0.5px;
+
+      &.text-center {
+        text-align: center;
+      }
 
       &.sortable {
         cursor: pointer;
@@ -261,8 +263,9 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+
     &:hover {
-      transform: scale(1.05); // Zoom au survol
+      transform: scale(1.05);
     }
   }
 
@@ -311,6 +314,7 @@
     background-color: #17a2b8;
     color: white;
   }
+
   &.badge-info-2 {
     background-color: #f69e4b;
     color: #000000;
@@ -451,7 +455,7 @@
   }
 }
 
-// ============ MODAL ============
+// ============ MODAL BASE ============
 
 .modal-overlay {
   position: fixed;
@@ -459,12 +463,12 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  padding: 2rem;
+  padding: 1.5rem;
 }
 
 .modal-content {
@@ -474,7 +478,7 @@
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
 }
 
 .modal-header {
@@ -483,10 +487,14 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
 
   h2 {
     margin: 0;
     font-size: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .btn-close {
@@ -498,6 +506,7 @@
     padding: 0;
     width: 2rem;
     height: 2rem;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -505,6 +514,7 @@
 
     &:hover {
       background-color: #f8f9fa;
+      color: #222;
     }
   }
 }
@@ -538,8 +548,9 @@
     max-width: 100%;
     object-fit: contain;
     background: #f8f9fa;
+
     &:hover {
-      transform: scale(1.05); // Zoom au survol
+      transform: scale(1.05);
     }
   }
 }
@@ -589,41 +600,6 @@
   }
 }
 
-// ============ RESPONSIVE ============
-
-@media (max-width: 768px) {
-  .produits-container {
-    padding: 1rem;
-  }
-
-  .page-header {
-    flex-direction: column;
-    gap: 1rem;
-    align-items: stretch;
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .filters-row {
-    grid-template-columns: 1fr;
-  }
-
-  .table-container {
-    overflow-x: auto;
-  }
-
-  .table {
-    font-size: 0.85rem;
-  }
-
-  .action-buttons {
-    flex-direction: column;
-  }
-}
-
-
 // ============ BADGE MAINTENANCE ============
 
 .maintenance-badge {
@@ -636,6 +612,7 @@
   color: #212529;
   margin-top: 0.25rem;
 }
+
 // ============ CLASSES DE TEXTE ============
 
 .text-success {
@@ -654,8 +631,9 @@
   margin-top: 0.25rem;
   font-size: 0.875rem;
 }
-//=====================================================
-// Modal ajustement stock
+
+// ============ MODAL AJUSTEMENT STOCK ============
+
 .modal-ajustement {
   max-width: 550px;
   min-width: 450px;
@@ -713,7 +691,7 @@
       font-weight: bold;
       color: #1976d2;
       font-size: 1.2rem;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
   }
 
@@ -830,7 +808,8 @@
   }
 }
 
-// ============ MODAL RÉACTIVATION - DESIGN COHÉRENT ============
+// ============ MODAL RÉACTIVATION ============
+
 .modal-reactivation {
   max-width: 600px;
   width: 90%;
@@ -916,7 +895,6 @@
     overflow-y: auto;
   }
 
-  // Carte informations produit
   .info-produit-card {
     background: #f8f9fa;
     border: 1px solid #e0e0e0;
@@ -995,7 +973,6 @@
     }
   }
 
-  // Section formulaire
   .form-section {
     margin-bottom: 1.5rem;
 
@@ -1100,7 +1077,6 @@
     }
   }
 
-  // Messages d'information et d'avertissement
   .info-message,
   .warning-message {
     display: flex;
@@ -1186,7 +1162,6 @@
     }
   }
 
-  // Pied du modal
   .modal-footer {
     padding: 1.25rem 1.5rem;
     background: #f8f9fa;
@@ -1249,8 +1224,8 @@
   }
 }
 
+// ============ ZONE FILTRE DATE ============
 
-// ============ ZONE FILTRE DATE - DESIGN COHÉRENT ============
 .date-filter-zone {
   background: white;
   border-radius: 8px;
@@ -1272,11 +1247,6 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
-
-      &::before {
-        content: '';
-        font-size: 1.3rem;
-      }
     }
 
     .subtitle {
@@ -1441,6 +1411,7 @@
 }
 
 // ============ AFFICHAGE STOCK AVEC PÉRIODE ============
+
 .stock-with-period {
   display: flex;
   flex-direction: column;
@@ -1570,6 +1541,320 @@
     &:disabled {
       opacity: 0.6;
       cursor: not-allowed;
+    }
+  }
+}
+
+// ============ MODALE RÉSERVATIONS DU PRODUIT ============
+
+.modal-content.reservations-produit-modal {
+  max-width: 960px;
+  width: 95%;
+
+  .modal-header {
+    align-items: flex-start;
+
+    .header-title-group {
+      h2 {
+        font-size: 1.35rem;
+        color: #2c251d;
+      }
+
+      .produit-meta {
+        margin-top: 0.35rem;
+        font-size: 0.875rem;
+        color: #6c757d;
+
+        code {
+          background: #f5f0e8;
+          color: #4a3b28;
+          padding: 2px 6px;
+          border-radius: 4px;
+          font-weight: 600;
+        }
+      }
+    }
+  }
+
+  .res-summary-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+
+    .summary-chip {
+      background: #faf7f2;
+      border: 1px solid #eadfce;
+      border-left: 4px solid #c8a882;
+      border-radius: 8px;
+      padding: 0.7rem 0.95rem;
+      display: flex;
+      flex-direction: column;
+
+      .chip-label {
+        font-size: 0.78rem;
+        color: #6c6257;
+      }
+
+      .chip-value {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #2c251d;
+        margin-top: 2px;
+      }
+    }
+  }
+
+  .res-controls-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+
+    .res-tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+
+      .tab-btn {
+        padding: 0.45rem 0.9rem;
+        border: 1px solid #ddd;
+        background: #fff;
+        border-radius: 6px;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: #333;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        transition: all 0.2s;
+
+        &.active {
+          background: #c8a882;
+          color: #fff;
+          border-color: #c8a882;
+        }
+
+        &:hover:not(.active) {
+          background: #f5f0e8;
+        }
+      }
+    }
+
+    .status-filter-select {
+      padding: 0.45rem 0.85rem;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      background-color: #fff;
+      font-size: 0.85rem;
+      color: #333;
+      cursor: pointer;
+      min-width: 220px;
+
+      &:focus {
+        outline: none;
+        border-color: #c8a882;
+        box-shadow: 0 0 0 3px rgba(200, 168, 130, 0.18);
+      }
+    }
+  }
+
+  .table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #eadfce;
+    border-radius: 8px;
+  }
+
+  .res-produit-table {
+    font-size: 0.88rem;
+    margin: 0;
+
+    thead th {
+      padding: 0.75rem 0.9rem;
+      font-size: 0.8rem;
+      color: #2c251d;
+      white-space: nowrap;
+
+      &.text-center {
+        text-align: center;
+      }
+    }
+
+    tbody tr {
+      td {
+        padding: 0.75rem 0.9rem;
+        vertical-align: middle;
+
+        &.text-center {
+          text-align: center;
+        }
+      }
+
+      &.row-today {
+        background-color: #f2fbf6;
+
+        &:hover {
+          background-color: #e6f7ee;
+        }
+      }
+
+      &.row-late {
+        background-color: #fff5f5;
+
+        &:hover {
+          background-color: #fde8e8;
+        }
+      }
+    }
+
+    .ref-link {
+      font-weight: 700;
+      color: #9e7b4f;
+      cursor: pointer;
+      text-decoration: underline;
+
+      &:hover {
+        color: #6e5230;
+      }
+    }
+
+    .client-email {
+      color: #6c757d;
+      font-size: 0.8rem;
+      margin-top: 2px;
+    }
+
+    .qty-pill {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      background: #f3ece1;
+      color: #4a3b28;
+      font-weight: 700;
+      border-radius: 999px;
+    }
+
+    .mini-tag {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 600;
+
+      &.tag-today {
+        background: #e3f5ec;
+        color: #16794c;
+      }
+
+      &.tag-late {
+        background: #fde8e8;
+        color: #c53030;
+      }
+    }
+
+    .livraison-statut {
+      font-size: 0.82rem;
+      color: #2c251d;
+    }
+
+    .livraison-titre {
+      font-size: 0.78rem;
+      color: #6c757d;
+      margin-top: 2px;
+    }
+
+    .serials-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+
+      code {
+        font-size: 0.75rem;
+        background: #f1f3f5;
+        color: #333;
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+    }
+  }
+
+  .empty-res-box,
+  .loading-box {
+    text-align: center;
+    padding: 2.25rem 1rem;
+    color: #777;
+    background: #fafafa;
+    border-radius: 8px;
+    border: 1px dashed #e0e0e0;
+
+    i {
+      font-size: 2rem;
+      color: #c8a882;
+      margin-bottom: 0.5rem;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 4px solid #f3ece1;
+      border-top: 4px solid #c8a882;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 0.75rem;
+    }
+  }
+}
+
+// ============ RESPONSIVE ============
+
+@media (max-width: 768px) {
+  .produits-container {
+    padding: 1rem;
+  }
+
+  .page-header {
+    flex-direction: column;
+    gap: 1rem;
+    align-items: stretch;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filters-row {
+    grid-template-columns: 1fr;
+  }
+
+  .table-container {
+    overflow-x: auto;
+  }
+
+  .table {
+    font-size: 0.85rem;
+  }
+
+  .action-buttons {
+    flex-direction: column;
+  }
+
+  .modal-content.reservations-produit-modal {
+    .res-summary-bar {
+      grid-template-columns: 1fr;
+    }
+
+    .res-controls-bar {
+      flex-direction: column;
+      align-items: stretch;
+
+      .status-filter-select {
+        max-width: 100%;
+      }
     }
   }
 }

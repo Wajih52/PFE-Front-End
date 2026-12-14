@@ -1,19 +1,23 @@
 // src/app/features/client/mes-commandes/mes-commandes.component.ts
-//  Composant CLIENT - Mes réservations confirmées
 
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {Router, RouterLink} from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
 import { ReservationService } from '../../../services/reservation.service';
 import {
-  ReservationResponseDto, StatutLivraison,
+  ReservationResponseDto,
+  StatutLivraison,
   StatutLivraisonLabels,
   StatutReservationLabels
 } from '../../../core/models/reservation.model';
-import {FormsModule} from '@angular/forms';
 import { FactureService } from '../../../services/facture.service';
-import {FactureResponse, isFactureInactive, trierFacturesActivesEnPremier} from '../../../core/models/facture.model';
-import {OnboardingTourService} from '../../../services/onboarding-tour.service';
+import {
+  FactureResponse,
+  isFactureInactive,
+  trierFacturesActivesEnPremier
+} from '../../../core/models/facture.model';
+import { OnboardingTourService } from '../../../services/onboarding-tour.service';
 
 @Component({
   selector: 'app-mes-commandes',
@@ -28,7 +32,6 @@ export class MesCommandesComponent implements OnInit {
   private factureService = inject(FactureService);
   private onboardingTour = inject(OnboardingTourService);
 
-
   // Signals
   reservations = signal<ReservationResponseDto[]>([]);
   isLoading = signal<boolean>(true);
@@ -38,17 +41,23 @@ export class MesCommandesComponent implements OnInit {
   filtreStatut = signal<string>('TOUS');
   rechercheRef = signal<string>('');
 
+  // Tri et mode d'affichage
+  triSelectionne = signal<string>('date-desc');
+  modeAffichage = signal<'cartes' | 'tableau'>('cartes');
+
   // Labels
   readonly statutLabels = StatutReservationLabels;
-  readonly statutLivraisonLabels = StatutLivraisonLabels
+  readonly statutLivraisonLabels = StatutLivraisonLabels;
 
-  factures = signal<Map<number, FactureResponse[]>>(new Map());
+  factures = signal(new Map());
   loadingFactures = signal<number | null>(null);
-
   facturesOuvertes = signal<Set<number>>(new Set());
 
   afficherPulseGuide = signal<boolean>(false);
   private guideDejaTente = false;
+
+  protected readonly length = length;
+  protected readonly isFactureInactive = isFactureInactive;
 
   ngOnInit(): void {
     this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideCommandes());
@@ -64,8 +73,9 @@ export class MesCommandesComponent implements OnInit {
 
     this.reservationService.getMesReservations().subscribe({
       next: (data) => {
-        // Filtrer pour n'afficher que les réservations confirmées (pas les devis)
-        const reservationsConfirmees = data.filter(r => r.statutReservation !== 'EN_ATTENTE' || !r.estDevis);
+        const reservationsConfirmees = data.filter(
+          r => r.statutReservation !== 'EN_ATTENTE' || !r.estDevis
+        );
         this.reservations.set(reservationsConfirmees);
         this.isLoading.set(false);
         this.declencherGuideSiPremierUsage(data.length > 0);
@@ -79,25 +89,48 @@ export class MesCommandesComponent implements OnInit {
   }
 
   /**
-   * Obtenir les réservations filtrées
+   * Obtenir les réservations filtrées et triées
    */
   get reservationsFiltrees(): ReservationResponseDto[] {
-    let result = this.reservations();
+    let result = [...this.reservations()];
 
-    // Filtre par statut
+    // 1. Filtre par statut
     if (this.filtreStatut() !== 'TOUS') {
       result = result.filter(r => r.statutReservation === this.filtreStatut());
     }
 
-    // Filtre par référence
-    if (this.rechercheRef()) {
-      const search = this.rechercheRef().toLowerCase();
+    // 2. Filtre par référence
+    if (this.rechercheRef().trim()) {
+      const search = this.rechercheRef().toLowerCase().trim();
       result = result.filter(r =>
         r.referenceReservation.toLowerCase().includes(search)
       );
     }
 
+    // 3. Application du tri sélectionné
+    const tri = this.triSelectionne();
+    result.sort((a, b) => {
+      switch (tri) {
+        case 'date-desc':
+          return new Date(b.dateDebut).getTime() - new Date(a.dateDebut).getTime();
+        case 'date-asc':
+          return new Date(a.dateDebut).getTime() - new Date(b.dateDebut).getTime();
+        case 'prix-asc':
+          return a.montantTotal - b.montantTotal;
+        case 'prix-desc':
+          return b.montantTotal - a.montantTotal;
+        case 'ref-asc':
+          return a.referenceReservation.localeCompare(b.referenceReservation);
+        default:
+          return 0;
+      }
+    });
+
     return result;
+  }
+
+  changerModeAffichage(mode: 'cartes' | 'tableau'): void {
+    this.modeAffichage.set(mode);
   }
 
   /**
@@ -143,20 +176,22 @@ export class MesCommandesComponent implements OnInit {
    * Vérifier si une réservation peut être modifiée
    */
   peutModifier(reservation: ReservationResponseDto): boolean {
-    return reservation.statutReservation === 'CONFIRME' &&
-      new Date(reservation.dateDebut) > new Date();
+    return (
+      reservation.statutReservation === 'CONFIRME' &&
+      new Date(reservation.dateDebut) > new Date()
+    );
   }
 
   /**
    * Vérifier si une réservation peut être annulée
    */
   peutAnnuler(reservation: ReservationResponseDto): boolean {
-    return (reservation.statutReservation === 'CONFIRME' || reservation.statutReservation === 'EN_ATTENTE') &&
-      new Date(reservation.dateDebut) > new Date();
+    return (
+      (reservation.statutReservation === 'CONFIRME' ||
+        reservation.statutReservation === 'EN_ATTENTE') &&
+      new Date(reservation.dateDebut) > new Date()
+    );
   }
-
-    protected readonly length = length;
-
 
   /**
    * Charger les factures d'une réservation
@@ -200,9 +235,9 @@ export class MesCommandesComponent implements OnInit {
    */
   getTypeLabel(type: string): string {
     const labels: Record<string, string> = {
-      'DEVIS': 'Devis',
-      'PRO_FORMA': 'Pro-forma',
-      'FINALE': 'Facture Finale'
+      DEVIS: 'Devis',
+      PRO_FORMA: 'Pro-forma',
+      FINALE: 'Facture Finale'
     };
     return labels[type] || type;
   }
@@ -214,14 +249,14 @@ export class MesCommandesComponent implements OnInit {
     if (!statut) return 'badge-secondary';
 
     const badges: Record<StatutLivraison, string> = {
-      'NOT_TODAY': 'badge-secondary',
-      'EN_ATTENTE': 'badge-warning',
-      'EN_COURS': 'badge-info',
-      'LIVREE': 'badge-success',
-      'RETOUR': 'badge-primary',
-      'RETOUR_PARTIEL': 'badge-warning',
-      'RETOURNEE': 'badge-success',
-      'ANNULEE': 'badge-danger'
+      NOT_TODAY: 'badge-secondary',
+      EN_ATTENTE: 'badge-warning',
+      EN_COURS: 'badge-info',
+      LIVREE: 'badge-success',
+      RETOUR: 'badge-primary',
+      RETOUR_PARTIEL: 'badge-warning',
+      RETOURNEE: 'badge-success',
+      ANNULEE: 'badge-danger'
     };
 
     return badges[statut] || 'badge-secondary';
@@ -242,8 +277,6 @@ export class MesCommandesComponent implements OnInit {
     this.onboardingTour.lancerGuideCommandes(true);
   }
 
-  protected readonly isFactureInactive = isFactureInactive;
-
   isFacturesOuvertes(idReservation: number): boolean {
     return this.facturesOuvertes().has(idReservation);
   }
@@ -260,7 +293,6 @@ export class MesCommandesComponent implements OnInit {
     ouvertes.add(idReservation);
     this.facturesOuvertes.set(ouvertes);
 
-    // Charge depuis le back-end uniquement si pas encore en cache
     if (!this.factures().has(idReservation)) {
       this.chargerFactures(idReservation);
     }
@@ -269,5 +301,4 @@ export class MesCommandesComponent implements OnInit {
   voirDetailFacture(facture: FactureResponse): void {
     this.router.navigate(['/client/mes-factures', facture.idFacture]);
   }
-
 }

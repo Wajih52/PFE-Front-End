@@ -53,21 +53,30 @@
       </div>
 
       <div class="badges-container">
-    <span
-      class="badge"
-      [ngClass]="getStatutBadgeClass(res.statutReservation)"
-    >
-      {{ statutLabels[res.statutReservation] }}
-    </span>
+  <span
+    class="badge"
+    [ngClass]="getStatutBadgeClass(res.statutReservation)"
+  >
+    {{ statutLabels[res.statutReservation] }}
+  </span>
 
         @if (res.statutLivraisonRes) {
           <span
             class="badge badge-livraison"
             [ngClass]="getStatutLivraisonBadgeClass(res.statutLivraisonRes)"
+            [class.badge-clickable]="peutConsulterLivraison()"
+            [attr.role]="peutConsulterLivraison() ? 'button' : null"
+            [attr.tabindex]="peutConsulterLivraison() ? 0 : null"
+            [title]="peutConsulterLivraison() ? 'Cliquer pour voir la livraison associée' : ''"
+            (click)="ouvrirLivraisonLiee()"
+            (keydown.enter)="ouvrirLivraisonLiee()"
           >
-        <i class="fas fa-truck"></i>
+      <i class="fas fa-truck"></i>
             {{ statutLivraisonLabels[res.statutLivraisonRes] }}
-      </span>
+            @if (peutConsulterLivraison()) {
+              <i class="fas fa-arrow-up-right-from-square link-icon"></i>
+            }
+    </span>
         }
       </div>
     </div>
@@ -252,8 +261,41 @@
             </button>
           }
         </div>
+          <!-- Zone de recherche des produits réservés -->
+          @if (res.lignesReservation && res.lignesReservation.length > 0) {
+            <div class="produits-search-bar">
+              <div class="search-input-wrapper">
+                <i class="fas fa-search search-icon"></i>
+                <input
+                  type="text"
+                  class="search-input"
+                  placeholder="Rechercher un produit réservé (nom, code ou n° de série)..."
+                  [ngModel]="rechercheProduitReserve()"
+                  (ngModelChange)="rechercheProduitReserve.set($event)"
+                />
+                @if (rechercheProduitReserve()) {
+                  <button
+                    type="button"
+                    class="btn-clear-search"
+                    (click)="reinitialiserRechercheProduit()"
+                    title="Effacer la recherche"
+                    aria-label="Effacer la recherche"
+                  >
+                    <i class="fas fa-times"></i>
+                  </button>
+                }
+              </div>
+
+              @if (rechercheProduitReserve().trim()) {
+                <div class="search-result-info">
+                  <strong>{{ lignesReserveesFiltrees().length }}</strong> sur
+                  <strong>{{ res.lignesReservation.length }}</strong> produit(s) affiché(s)
+                </div>
+              }
+            </div>
+          }
           <div class="produits-list">
-            @for (ligne of res.lignesReservation; track ligne.idLigneReservation) {
+            @for (ligne of lignesReserveesFiltrees(); track ligne.idLigneReservation) {
               <div class="produit-item">
                 <!-- Image -->
                 @if (ligne.imageProduit) {
@@ -341,6 +383,20 @@
                   }
 
                 </div>
+              </div>
+            }@empty {
+              <div class="empty-produits-search">
+                <i class="fas fa-search"></i>
+                <p>Aucun produit réservé ne correspond à « {{ rechercheProduitReserve() }} ».</p>
+                @if (rechercheProduitReserve()) {
+                  <button
+                    type="button"
+                    class="btn-reset-search"
+                    (click)="reinitialiserRechercheProduit()"
+                  >
+                    Afficher tous les produits
+                  </button>
+                }
               </div>
             }
           </div>

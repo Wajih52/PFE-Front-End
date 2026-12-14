@@ -46,7 +46,7 @@
     </div>
   </div>
 
-  <!-- Filtres -->
+  <!-- Filtres, Tri et Affichage -->
   <div id="tour-commandes-filtres" class="filtres-section">
     <div class="filtre-group">
       <label for="statut">Statut</label>
@@ -63,7 +63,7 @@
       </select>
     </div>
 
-    <div  class="filtre-group">
+    <div class="filtre-group">
       <label for="recherche">Rechercher</label>
       <input
         type="text"
@@ -72,6 +72,47 @@
         placeholder="Référence (ex: RES-2025-001)"
         class="form-input"
       />
+    </div>
+
+    <div class="filtre-group">
+      <label for="triCommandes">Trier par</label>
+      <select
+        id="triCommandes"
+        [(ngModel)]="triSelectionne"
+        class="form-select"
+      >
+        <option value="date-desc">Date (Plus récentes)</option>
+        <option value="date-asc">Date (Plus anciennes)</option>
+        <option value="prix-asc">Montant croissant ↑</option>
+        <option value="prix-desc">Montant décroissant ↓</option>
+        <option value="ref-asc">Référence (A → Z)</option>
+      </select>
+    </div>
+
+    <div class="filtre-group view-toggle-group">
+      <label>Affichage</label>
+      <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des commandes">
+        <button
+          type="button"
+          class="btn-view-mode"
+          [class.active]="modeAffichage() === 'cartes'"
+          (click)="changerModeAffichage('cartes')"
+          title="Affichage en cartes"
+        >
+          <i class="fas fa-th-large"></i>
+          <span>Cartes</span>
+        </button>
+        <button
+          type="button"
+          class="btn-view-mode"
+          [class.active]="modeAffichage() === 'tableau'"
+          (click)="changerModeAffichage('tableau')"
+          title="Affichage en tableau"
+        >
+          <i class="fas fa-list"></i>
+          <span>Tableau</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -93,197 +134,345 @@
 
   <!-- Liste des réservations -->
   @if (!isLoading() && reservationsFiltrees.length > 0) {
-    <div class="reservations-grid">
-      @for (reservation of reservationsFiltrees; track reservation.idReservation) {
-        <div class="reservation-card">
-          <!-- Header de la carte -->
-          <div  class="card-header">
-            <div>
-              <h3>{{ reservation.referenceReservation }}</h3>
-              <p class="date-range">
-                <i class="fas fa-calendar-alt"></i>
-                Du {{ formatDate(reservation.dateDebut) }} au {{ formatDate(reservation.dateFin) }}
-              </p>
-            </div>
-            <div class="badges-container" >
-            <span
-              class="badge"
-              [ngClass]="getStatutBadgeClass(reservation.statutReservation)"
-            >
-              {{ statutLabels[reservation.statutReservation] }}
-            </span>
-            <!-- Statut Livraison -->
-            @if (reservation.statutLivraisonRes) {
-              <span
-                class="badge badge-livraison"
-                [ngClass]="getStatutLivraisonBadgeClass(reservation.statutLivraisonRes)"
-              >
-                  <i class="fas fa-truck"></i>
-                {{ statutLivraisonLabels[reservation.statutLivraisonRes] }}
+    @if (modeAffichage() === 'cartes') {
+      <!-- VUE CARTES (PAR DÉFAUT) -->
+      <div class="reservations-grid">
+        @for (reservation of reservationsFiltrees; track reservation.idReservation) {
+          <div class="reservation-card">
+            <!-- Header de la carte -->
+            <div class="card-header">
+              <div>
+                <h3>{{ reservation.referenceReservation }}</h3>
+                <p class="date-range">
+                  <i class="fas fa-calendar-alt"></i>
+                  Du {{ formatDate(reservation.dateDebut) }} au {{ formatDate(reservation.dateFin) }}
+                </p>
+              </div>
+              <div class="badges-container">
+                <span
+                  class="badge"
+                  [ngClass]="getStatutBadgeClass(reservation.statutReservation)"
+                >
+                  {{ statutLabels[reservation.statutReservation] }}
                 </span>
-            }
-            </div>
-          </div>
-
-          <!-- Corps de la carte -->
-          <div class="card-body">
-            <div class="info-row">
-              <span class="label">
-                <i class="fas fa-box"></i>
-                Produits
-              </span>
-              <span class="value">{{ reservation.nombreProduits }}</span>
+                @if (reservation.statutLivraisonRes) {
+                  <span
+                    class="badge badge-livraison"
+                    [ngClass]="getStatutLivraisonBadgeClass(reservation.statutLivraisonRes)"
+                  >
+                    <i class="fas fa-truck"></i>
+                    {{ statutLivraisonLabels[reservation.statutLivraisonRes] }}
+                  </span>
+                }
+              </div>
             </div>
 
-            <div class="info-row">
-              <span class="label">
-                <i class="fas fa-clock"></i>
-                Durée
-              </span>
-              <span class="value">{{ reservation.joursLocation }} jours</span>
-            </div>
-
-            <div class="info-row">
-              <span class="label">
-                <i class="fas fa-money-bill-wave"></i>
-                Montant
-              </span>
-              <span class="value highlight">{{ reservation.montantTotal | number:'1.2-2' }} DT</span>
-            </div>
-
-            @if (reservation.remisePourcentage || reservation.remiseMontant) {
+            <!-- Corps de la carte -->
+            <div class="card-body">
               <div class="info-row">
                 <span class="label">
-                  <i class="fas fa-tag"></i>
-                  Remise
+                  <i class="fas fa-box"></i>
+                  Produits
                 </span>
-                <span class="value remise">
-                  @if (reservation.remisePourcentage) {
-                    {{ reservation.remisePourcentage }}%
-                  }
-                  @if (reservation.remiseMontant) {
-                    {{ reservation.remiseMontant | number:'1.2-2' }} DT
-                  }
-                </span>
+                <span class="value">{{ reservation.nombreProduits }}</span>
               </div>
-            }
 
-            @if (!reservation.paiementComplet) {
-              <div class="info-row alert-payment">
+              <div class="info-row">
                 <span class="label">
-                  <i class="fas fa-exclamation-circle"></i>
-                  Reste à payer
+                  <i class="fas fa-clock"></i>
+                  Durée
                 </span>
-                <span class="value">{{ reservation.montantRestant | number:'1.2-2' }} DT</span>
+                <span class="value">{{ reservation.joursLocation }} jours</span>
               </div>
-            }
 
-            @if (reservation.commentaireAdmin) {
-              <div class="commentaire-admin">
-                <i class="fas fa-comment"></i>
-                <p>{{ reservation.commentaireAdmin | slice : 0:20  }}
-                  {{reservation.commentaireAdmin.length >20 ? '...' : ''}}</p>
+              <div class="info-row">
+                <span class="label">
+                  <i class="fas fa-money-bill-wave"></i>
+                  Montant
+                </span>
+                <span class="value highlight">{{ reservation.montantTotal | number:'1.2-2' }} DT</span>
               </div>
-            }
-          </div>
 
-          <!-- Footer de la carte -->
-          <div class="card-footer">
-            <button
-              class="btn btn-primary"
-              (click)="voirDetails(reservation.idReservation)"
-            >
-              <i class="fas fa-eye"></i>
-              Voir détails
-            </button>
+              @if (reservation.remisePourcentage || reservation.remiseMontant) {
+                <div class="info-row">
+                  <span class="label">
+                    <i class="fas fa-tag"></i>
+                    Remise
+                  </span>
+                  <span class="value remise">
+                    @if (reservation.remisePourcentage) {
+                      {{ reservation.remisePourcentage }}%
+                    }
+                    @if (reservation.remiseMontant) {
+                      {{ reservation.remiseMontant | number:'1.2-2' }} DT
+                    }
+                  </span>
+                </div>
+              }
 
-            @if (peutModifier(reservation)) {
+              @if (!reservation.paiementComplet) {
+                <div class="info-row alert-payment">
+                  <span class="label">
+                    <i class="fas fa-exclamation-circle"></i>
+                    Reste à payer
+                  </span>
+                  <span class="value">{{ reservation.montantRestant | number:'1.2-2' }} DT</span>
+                </div>
+              }
+
+              @if (reservation.commentaireAdmin) {
+                <div class="commentaire-admin">
+                  <i class="fas fa-comment"></i>
+                  <p>
+                    {{ reservation.commentaireAdmin | slice : 0:20 }}
+                    {{ reservation.commentaireAdmin.length > 20 ? '...' : '' }}
+                  </p>
+                </div>
+              }
+            </div>
+
+            <!-- Footer de la carte -->
+            <div class="card-footer">
               <button
-                class="btn btn-secondary"
+                class="btn btn-primary"
                 (click)="voirDetails(reservation.idReservation)"
               >
-                <i class="fas fa-edit"></i>
-                Modifier dates
+                <i class="fas fa-eye"></i>
+                Voir détails
               </button>
-            }
-          </div>
-          <div class="factures-section">
-            <button
-              type="button"
-              class="factures-toggle"
-              [class.open]="isFacturesOuvertes(reservation.idReservation)"
-              (click)="toggleFactures(reservation.idReservation)"
-              [disabled]="loadingFactures() === reservation.idReservation"
-              [attr.aria-expanded]="isFacturesOuvertes(reservation.idReservation)"
-            >
-    <span class="factures-toggle-title">
-      <i class="fas fa-file-invoice"></i>
-      <span>Factures disponibles</span>
-      @if (factures().has(reservation.idReservation)) {
-        <span class="factures-count">
-          {{ getFactures(reservation.idReservation).length }}
-        </span>
-      }
-    </span>
 
-              <span class="factures-toggle-action">
-      @if (loadingFactures() === reservation.idReservation) {
-        <i class="fas fa-spinner fa-spin"></i>
-        <span>Chargement...</span>
-      } @else {
-        <span class="toggle-hint">
-          {{ isFacturesOuvertes(reservation.idReservation) ? 'Masquer' : 'Afficher' }}
-        </span>
-        <i
-          class="fas fa-chevron-down chevron-icon"
-          [class.rotated]="isFacturesOuvertes(reservation.idReservation)"
-        ></i>
-      }
-    </span>
-            </button>
+              @if (peutModifier(reservation)) {
+                <button
+                  class="btn btn-secondary"
+                  (click)="voirDetails(reservation.idReservation)"
+                >
+                  <i class="fas fa-edit"></i>
+                  Modifier dates
+                </button>
+              }
+            </div>
 
-            @if (isFacturesOuvertes(reservation.idReservation) && factures().has(reservation.idReservation)) {
-              <div class="factures-list">
-                @for (facture of getFactures(reservation.idReservation); track facture.idFacture) {
-                  <div
-                    class="facture-item"
-                    [class.facture-archivee]="isFactureInactive(facture.statutFacture)"
-                    (click)="voirDetailFacture(facture)"
-                    (keydown.enter)="voirDetailFacture(facture)"
-                    role="button"
-                    tabindex="0"
-                    title="Voir les détails de cette facture"
-                  >
-                    <div class="facture-info">
-                      <i class="fas fa-file-pdf"></i>
-                      <div class="facture-meta">
-                        <span class="facture-numero">{{ facture.numeroFacture }}</span>
-                        <div class="facture-sub">
-                          <span class="facture-type">{{ getTypeLabel(facture.typeFacture) }}</span>
-                          <span class="facture-montant">{{ facture.montantTTC | number:'1.2-2' }} DT</span>
+            <!-- Section Factures -->
+            <div class="factures-section">
+              <button
+                type="button"
+                class="factures-toggle"
+                [class.open]="isFacturesOuvertes(reservation.idReservation)"
+                (click)="toggleFactures(reservation.idReservation)"
+                [disabled]="loadingFactures() === reservation.idReservation"
+                [attr.aria-expanded]="isFacturesOuvertes(reservation.idReservation)"
+              >
+                <span class="factures-toggle-title">
+                  <i class="fas fa-file-invoice"></i>
+                  <span>Factures disponibles</span>
+                  @if (factures().has(reservation.idReservation)) {
+                    <span class="factures-count">
+                      {{ getFactures(reservation.idReservation).length }}
+                    </span>
+                  }
+                </span>
+
+                <span class="factures-toggle-action">
+                  @if (loadingFactures() === reservation.idReservation) {
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>Chargement...</span>
+                  } @else {
+                    <span class="toggle-hint">
+                      {{ isFacturesOuvertes(reservation.idReservation) ? 'Masquer' : 'Afficher' }}
+                    </span>
+                    <i
+                      class="fas fa-chevron-down chevron-icon"
+                      [class.rotated]="isFacturesOuvertes(reservation.idReservation)"
+                    ></i>
+                  }
+                </span>
+              </button>
+
+              @if (isFacturesOuvertes(reservation.idReservation) && factures().has(reservation.idReservation)) {
+                <div class="factures-list">
+                  @for (facture of getFactures(reservation.idReservation); track facture.idFacture) {
+                    <div
+                      class="facture-item"
+                      [class.facture-archivee]="isFactureInactive(facture.statutFacture)"
+                      (click)="voirDetailFacture(facture)"
+                      (keydown.enter)="voirDetailFacture(facture)"
+                      role="button"
+                      tabindex="0"
+                      title="Voir les détails de cette facture"
+                    >
+                      <div class="facture-info">
+                        <i class="fas fa-file-pdf"></i>
+                        <div class="facture-meta">
+                          <span class="facture-numero">{{ facture.numeroFacture }}</span>
+                          <div class="facture-sub">
+                            <span class="facture-type">{{ getTypeLabel(facture.typeFacture) }}</span>
+                            <span class="facture-montant">{{ facture.montantTTC | number:'1.2-2' }} DT</span>
+                          </div>
                         </div>
                       </div>
+
+                      <button
+                        type="button"
+                        class="btn btn-download"
+                        (click)="$event.stopPropagation(); telechargerFacture(facture)"
+                        title="Télécharger la facture en PDF"
+                      >
+                        <i class="fas fa-download"></i>
+                        <span>PDF</span>
+                      </button>
                     </div>
+                  } @empty {
+                    <p class="no-factures">Aucune facture disponible pour cette réservation</p>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    } @else {
+      <!-- VUE TABLEAU -->
+      <div class="commandes-table-wrapper">
+        <table class="commandes-table">
+          <thead>
+          <tr>
+            <th>Référence</th>
+            <th>Période</th>
+            <th>Statut</th>
+            <th>Livraison</th>
+            <th>Montant Total</th>
+            <th>Paiement</th>
+            <th class="text-center">Actions</th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (reservation of reservationsFiltrees; track reservation.idReservation) {
+              <tr>
+                <td class="ref-cell">
+                  <strong>{{ reservation.referenceReservation }}</strong>
+                </td>
+                <td class="date-cell">
+                  <span>Du {{ formatDate(reservation.dateDebut) }}</span>
+                  <small>au {{ formatDate(reservation.dateFin) }}</small>
+                </td>
+                <td class="meta-cell">
+                  <span><i class="fas fa-box"></i> {{ reservation.nombreProduits }} produit(s)</span>
+                  <small><i class="fas fa-clock"></i> {{ reservation.joursLocation }} jour(s)</small>
+                </td>
+                <td>
+                  <span
+                    class="badge"
+                    [ngClass]="getStatutBadgeClass(reservation.statutReservation)"
+                  >
+                    {{ statutLabels[reservation.statutReservation] }}
+                  </span>
+                </td>
+                <td>
+                  @if (reservation.statutLivraisonRes) {
+                    <span
+                      class="badge badge-livraison"
+                      [ngClass]="getStatutLivraisonBadgeClass(reservation.statutLivraisonRes)"
+                    >
+                      <i class="fas fa-truck"></i>
+                      {{ statutLivraisonLabels[reservation.statutLivraisonRes] }}
+                    </span>
+                  } @else {
+                    <span class="text-muted">—</span>
+                  }
+                </td>
+                <td class="montant-cell">
+                  <div>{{ reservation.montantTotal | number:'1.2-2' }} DT</div>
+                  @if (reservation.remisePourcentage || reservation.remiseMontant) {
+                    <small class="remise-tag">
+                      <i class="fas fa-tag"></i> Remise incluse
+                    </small>
+                  }
+                </td>
+                <td>
+                  @if (!reservation.paiementComplet) {
+                    <span class="reste-a-payer">
+                      Reste : {{ reservation.montantRestant | number:'1.2-2' }} DT
+                    </span>
+                  } @else {
+                    <span class="solde-regle">
+                      <i class="fas fa-check-circle"></i> Réglé
+                    </span>
+                  }
+                </td>
+                <td class="actions-cell">
+                  <div class="table-actions-group">
+                    <button
+                      type="button"
+                      class="btn-table-action btn-details"
+                      (click)="voirDetails(reservation.idReservation)"
+                      title="Voir les détails de la réservation"
+                    >
+                      <i class="fas fa-eye"></i>
+                      <span>Détails</span>
+                    </button>
 
                     <button
                       type="button"
-                      class="btn btn-download"
-                      (click)="$event.stopPropagation(); telechargerFacture(facture)"
-                      title="Télécharger la facture en PDF"
+                      class="btn-table-action btn-factures"
+                      [class.active]="isFacturesOuvertes(reservation.idReservation)"
+                      (click)="toggleFactures(reservation.idReservation)"
+                      [disabled]="loadingFactures() === reservation.idReservation"
+                      title="Afficher ou masquer les factures"
                     >
-                      <i class="fas fa-download"></i>
-                      <span>PDF</span>
+                      @if (loadingFactures() === reservation.idReservation) {
+                        <i class="fas fa-spinner fa-spin"></i>
+                      } @else {
+                        <i class="fas fa-file-invoice"></i>
+                      }
+                      <span>Factures</span>
                     </button>
                   </div>
-                } @empty {
-                  <p class="no-factures">Aucune facture disponible pour cette réservation</p>
-                }
-              </div>
+                </td>
+              </tr>
+
+              <!-- Sous-ligne Factures si dépliée -->
+              @if (isFacturesOuvertes(reservation.idReservation) && factures().has(reservation.idReservation)) {
+                <tr class="factures-subrow">
+                  <td colspan="8">
+                    <div class="table-factures-panel">
+                      <span class="panel-title">
+                        <i class="fas fa-file-invoice"></i>
+                        Factures pour {{ reservation.referenceReservation }} :
+                      </span>
+                      <div class="table-factures-chips">
+                        @for (facture of getFactures(reservation.idReservation); track facture.idFacture) {
+                          <div
+                            class="table-facture-chip"
+                            [class.facture-archivee]="isFactureInactive(facture.statutFacture)"
+                            (click)="voirDetailFacture(facture)"
+                            title="Voir le détail de la facture"
+                          >
+                            <i class="fas fa-file-pdf"></i>
+                            <strong>{{ facture.numeroFacture }}</strong>
+                            <span class="chip-type">{{ getTypeLabel(facture.typeFacture) }}</span>
+                            <span class="chip-montant">{{ facture.montantTTC | number:'1.2-2' }} DT</span>
+                            <button
+                              type="button"
+                              class="btn-chip-pdf"
+                              (click)="$event.stopPropagation(); telechargerFacture(facture)"
+                              title="Télécharger PDF"
+                            >
+                              <i class="fas fa-download"></i> PDF
+                            </button>
+                          </div>
+                        } @empty {
+                          <span class="no-factures-inline">Aucune facture disponible pour cette réservation.</span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
             }
-          </div>
-        </div>
-      }
-    </div>
+          </tbody>
+        </table>
+      </div>
+    }
   }
 
   <!-- Message si aucune réservation -->
