@@ -15,6 +15,7 @@ import {
   formatDatePaiement
 } from '../../../core/models/paiement.model';
 import { OnboardingTourService } from '../../../services/onboarding-tour.service';
+import {variables} from '../../../core/environement/variables';
 
 export interface GroupePaiementsReservation {
   idReservation: number;
@@ -255,5 +256,11 @@ export class MesPaiementsComponent implements OnInit {
   relancerGuide(): void {
     this.afficherPulseGuide.set(false);
     this.onboardingTour.lancerGuideMesPaiements(true);
+  }
+
+  getCaptureUrl(path?: string): string {
+    if (!path) return '';
+    if (path.startsWith('http') || path.startsWith('data:')) return path;
+    return `${variables.apiImg}${path.startsWith('/') ? '' : '/'}${path}`;
   }
 }

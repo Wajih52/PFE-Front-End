@@ -591,6 +591,22 @@
             </div>
           </div>
 
+          @if (details.pieceJointe) {
+            <div class="detail-item full-width">
+              <span class="detail-label"><i class="fas fa-camera"></i> Photo jointe</span>
+              <div class="piece-jointe-viewer">
+                <a [href]="getPieceJointeUrl(details.pieceJointe)" target="_blank" title="Ouvrir l'image en taille réelle">
+                  <img
+                    [src]="getPieceJointeUrl(details.pieceJointe)"
+                    alt="Pièce jointe réclamation"
+                    class="piece-jointe-img"
+                  />
+                </a>
+                <small class="text-muted">Cliquez sur l'image pour l'agrandir</small>
+              </div>
+            </div>
+          }
+
           @if (details.reponse) {
             <div class="modal-reponse-box">
               <div class="reponse-header">

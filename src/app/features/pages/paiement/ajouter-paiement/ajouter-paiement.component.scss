@@ -1,4 +1,3 @@
-// src/app/features/pages/paiement/ajouter-paiement/ajouter-paiement.component.scss
 @use 'sass:color';
 
 // ==================== VARIABLES ====================
@@ -141,7 +140,7 @@ $border-radius: 12px;
   }
 }
 
-// ==================== LOADING ====================
+// ==================== LOADING & ALERTS ====================
 .loading-container {
   text-align: center;
   padding: 4rem 2rem;
@@ -166,10 +165,11 @@ $border-radius: 12px;
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
-// ==================== ALERTS ====================
 .alert {
   padding: 1.5rem;
   border-radius: $border-radius;
@@ -217,7 +217,7 @@ $border-radius: 12px;
   }
 }
 
-// ==================== CONTENT GRID ====================
+// ==================== CONTENT GRID & INFOS RÉSERVATION ====================
 .content-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -225,7 +225,6 @@ $border-radius: 12px;
   align-items: start;
 }
 
-// ==================== SECTION INFO RÉSERVATION ====================
 .info-section {
   h2 {
     font-size: 1.25rem;
@@ -301,7 +300,6 @@ $border-radius: 12px;
   }
 }
 
-// ==================== PROGRESS SECTION ====================
 .progress-section {
   display: flex;
   flex-direction: column;
@@ -481,7 +479,7 @@ textarea.form-control {
   }
 }
 
-// ==================== MODE PAIEMENT (4 CARTES ALIGNÉES) ====================
+// ==================== MODES DE PAIEMENT ====================
 .modes-paiement {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -523,7 +521,6 @@ textarea.form-control {
     cursor: pointer;
     transition: $transition;
     background: $white;
-    box-sizing: border-box;
 
     i {
       font-size: 1.85rem;
@@ -665,7 +662,190 @@ textarea.form-control {
   }
 }
 
-// ==================== HELPER TEXT ====================
+// ==================== CAPTURE PREUVE DE PAIEMENT ====================
+.capture-section {
+  .capture-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 28px 20px;
+    border: 2px dashed $primary-color;
+    border-radius: 12px;
+    background: #fdfaf6;
+    cursor: pointer;
+    text-align: center;
+    transition: $transition;
+
+    .dropzone-icon {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: rgba($primary-color, 0.16);
+      color: color.adjust($primary-color, $lightness: -14%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.65rem;
+      transition: $transition;
+    }
+
+    p {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: $text-dark;
+      font-size: 0.96rem;
+
+      span {
+        color: $text-gray;
+        font-size: 0.85rem;
+      }
+    }
+
+    .btn-upload-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 18px;
+      margin-top: 2px;
+      border-radius: 8px;
+      background: $primary-color;
+      color: $white;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba($primary-color, 0.3);
+      transition: $transition;
+    }
+
+    small {
+      color: $text-muted;
+      font-size: 0.8rem;
+    }
+
+    &:hover {
+      background: rgba($primary-color, 0.1);
+      border-color: color.adjust($primary-color, $lightness: -12%);
+
+      .dropzone-icon {
+        transform: translateY(-2px);
+        background: rgba($primary-color, 0.25);
+      }
+
+      .btn-upload-trigger {
+        background: color.adjust($primary-color, $lightness: -10%);
+        transform: translateY(-1px);
+      }
+    }
+
+    &.error {
+      border-color: $danger-color;
+      background: #fef2f2;
+
+      .dropzone-icon {
+        background: rgba($danger-color, 0.12);
+        color: $danger-color;
+      }
+    }
+  }
+
+  .capture-preview-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 16px;
+    border: 2px solid $border-color;
+    border-radius: 12px;
+    background: $background-light;
+
+    .capture-preview-wrapper {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      background: $white;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid $border-color;
+    }
+
+    .capture-preview-img {
+      max-height: 260px;
+      max-width: 100%;
+      border-radius: 6px;
+      object-fit: contain;
+      display: block;
+    }
+
+    .capture-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      width: 100%;
+
+      .btn-capture-change,
+      .btn-capture-delete {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 9px 18px;
+        border-radius: 8px;
+        font-size: 0.88rem;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        transition: $transition;
+
+        i {
+          font-size: 0.92rem;
+        }
+      }
+
+      .btn-capture-change {
+        background: $white;
+        color: $dark-color;
+        border: 2px solid $primary-color;
+        box-shadow: 0 2px 5px rgba($primary-color, 0.15);
+
+        i {
+          color: color.adjust($primary-color, $lightness: -12%);
+        }
+
+        &:hover {
+          background: $primary-color;
+          color: $white;
+          transform: translateY(-2px);
+          box-shadow: 0 4px 10px rgba($primary-color, 0.35);
+
+          i {
+            color: $white;
+          }
+        }
+      }
+
+      .btn-capture-delete {
+        background: #fef2f2;
+        color: $danger-color;
+        border: 2px solid rgba($danger-color, 0.35);
+
+        &:hover {
+          background: $danger-color;
+          color: $white;
+          border-color: $danger-color;
+          transform: translateY(-2px);
+          box-shadow: 0 4px 10px rgba($danger-color, 0.3);
+        }
+      }
+    }
+  }
+}
+
+// ==================== HELPER TEXT & FORM ACTIONS ====================
 .helper-text {
   background: color.adjust($info-color, $lightness: 45%);
   border-left: 4px solid $info-color;
@@ -676,6 +856,10 @@ textarea.form-control {
   display: flex;
   align-items: flex-start;
   gap: 0.75rem;
+
+  &.note-importante {
+    margin-top: 1.5rem;
+  }
 
   i {
     font-size: 1.2rem;
@@ -688,7 +872,6 @@ textarea.form-control {
   }
 }
 
-// ==================== ACTIONS ====================
 .form-actions {
   display: flex;
   justify-content: flex-end;

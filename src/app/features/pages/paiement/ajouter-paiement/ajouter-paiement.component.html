@@ -52,7 +52,7 @@
 
   <!-- FORMULAIRE -->
   <div *ngIf="reservation && !succes" class="content-grid">
-    <!-- COLONNE GAUCHE: Infos réservation -->
+    <!-- COLONNE GAUCHE : Infos réservation -->
     <div class="info-section">
       <h2>
         <i class="fas fa-info-circle"></i>
@@ -100,7 +100,7 @@
       </div>
     </div>
 
-    <!-- COLONNE DROITE: Formulaire -->
+    <!-- COLONNE DROITE : Formulaire -->
     <div class="formulaire-section">
       <h2>
         <i class="fas fa-edit"></i>
@@ -126,7 +126,7 @@
               min="1"
               [max]="reservation.montantRestant"
             />
-            <span class="form-hint">Maximum: {{ formatMontant(reservation.montantRestant) }}</span>
+            <span class="form-hint">Maximum : {{ formatMontant(reservation.montantRestant) }}</span>
 
             <div *ngIf="paiementForm.get('montantPaiement')?.invalid && paiementForm.get('montantPaiement')?.touched" class="error-message">
               <span *ngIf="montantPaiementControl?.errors?.['required']">Le montant est obligatoire</span>
@@ -135,13 +135,13 @@
 
             <!-- Boutons rapides -->
             <div class="quick-actions">
-              <button type="button" class="btn btn-quick" (click)="payerAcompte30()">
+              <button type="button" class="btn-quick" (click)="payerAcompte30()">
                 30% ({{ formatMontant(reservation.montantRestant * 0.3) }})
               </button>
-              <button type="button" class="btn btn-quick" (click)="payerAcompte50()">
+              <button type="button" class="btn-quick" (click)="payerAcompte50()">
                 50% ({{ formatMontant(reservation.montantRestant * 0.5) }})
               </button>
-              <button type="button" class="btn btn-quick" (click)="payerMontantRestant()">
+              <button type="button" class="btn-quick" (click)="payerMontantRestant()">
                 Solde complet
               </button>
             </div>
@@ -150,8 +150,8 @@
             <div *ngIf="paiementForm.get('montantPaiement')?.value" class="helper-text">
               <i class="fas fa-info-circle"></i>
               <p>
-                <strong>Après ce paiement:</strong><br>
-                Montant restant: {{ formatMontant(calculerMontantRestantApres()) }}
+                <strong>Après ce paiement :</strong><br>
+                Montant restant : {{ formatMontant(calculerMontantRestantApres()) }}
               </p>
             </div>
           </div>
@@ -187,7 +187,8 @@
               </div>
             </div>
           </div>
-          <!--  QR Code D17 -->
+
+          <!-- QR Code (D17 & Flouci) -->
           @if (activeQrConfig; as qrConfig) {
             <div class="qr-code-container">
               <div class="qr-code-card">
@@ -204,14 +205,13 @@
                   />
                 </div>
 
-                <!-- Indice de secours avec le numéro si le scan QR échoue -->
                 <div class="qr-fallback-hint">
                   <i class="fas fa-phone-alt"></i>
                   <span>
-          Si le code QR ne fonctionne pas, vous pouvez envoyer le montant directement via
-          <strong>{{ qrConfig.application }}</strong> au numéro :
-          <strong class="numero-transfert">{{ qrConfig.numero }}</strong>
-        </span>
+                    Si le code QR ne fonctionne pas, vous pouvez envoyer le montant directement via
+                    <strong>{{ qrConfig.application }}</strong> au numéro :
+                    <strong class="numero-transfert">{{ qrConfig.numero }}</strong>
+                  </span>
                 </div>
 
                 <div class="qr-code-info">
@@ -221,12 +221,13 @@
               </div>
             </div>
           }
+
           <!-- Référence externe -->
           <div class="form-group full-width">
             <label>
               <i class="fas fa-hashtag"></i>
               Référence de transaction
-              @if (paiementForm.get('referenceExterne')?.hasValidator(Validators.required)) {
+              @if (necessitePreuvePaiement) {
                 <span class="required">*</span>
               }
             </label>
@@ -250,15 +251,93 @@
               <span class="form-hint">Optionnel pour les paiements en espèces</span>
             }
 
-            <!-- Message d'erreur -->
-            @if (paiementForm.get('referenceExterne')?.invalid &&
-            paiementForm.get('referenceExterne')?.touched) {
+            @if (paiementForm.get('referenceExterne')?.invalid && paiementForm.get('referenceExterne')?.touched) {
               <span class="error-message">
-                 <i class="fas fa-exclamation-circle"></i>
-                   La référence est obligatoire pour ce mode de paiement
+                <i class="fas fa-exclamation-circle"></i>
+                La référence est obligatoire pour ce mode de paiement
               </span>
-             }
+            }
           </div>
+
+          <!-- Capture d'écran de preuve de paiement -->
+          @if (necessitePreuvePaiement) {
+            <div class="form-group full-width capture-section">
+              <label>
+                <i class="fas fa-receipt"></i>
+                Capture d'écran de preuve de paiement
+                <span class="required">*</span>
+              </label>
+
+              <input
+                type="file"
+                #captureInput
+                accept="image/*"
+                (change)="onCaptureSelect($event)"
+                hidden
+              />
+
+              @if (!previewCapture) {
+                <div
+                  class="capture-dropzone"
+                  [class.error]="paiementForm.get('pieceJointe')?.invalid && paiementForm.get('pieceJointe')?.touched"
+                  (click)="captureInput.click()"
+                >
+                  <div class="dropzone-icon">
+                    <i class="fas fa-cloud-upload-alt"></i>
+                  </div>
+                  <p>
+                    <strong>Cliquez pour ajouter la capture d'écran</strong>
+                    @if (paiementForm.get('modePaiement')?.value === ModePaiement.D17) {
+                      <span>Reçu de transfert D17</span>
+                    } @else if (paiementForm.get('modePaiement')?.value === ModePaiement.FLOUCI) {
+                      <span>Reçu de paiement Flouci</span>
+                    } @else {
+                      <span>Ordre / reçu de virement bancaire</span>
+                    }
+                  </p>
+                  <span class="btn-upload-trigger">
+                    <i class="fas fa-image"></i> Choisir une image
+                  </span>
+                  <small>Formats acceptés : JPG, PNG, WEBP (max 5 Mo)</small>
+                </div>
+              } @else {
+                <div class="capture-preview-box">
+                  <div class="capture-preview-wrapper">
+                    <img [src]="previewCapture" alt="Preuve de paiement" class="capture-preview-img" />
+                  </div>
+                  <div class="capture-actions">
+                    <button
+                      type="button"
+                      class="btn-capture-change"
+                      (click)="captureInput.click()"
+                    >
+                      <i class="fas fa-sync-alt"></i>
+                      Changer l'image
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-capture-delete"
+                      (click)="supprimerCapture()"
+                    >
+                      <i class="fas fa-trash-alt"></i>
+                      Supprimer
+                    </button>
+                  </div>
+                </div>
+              }
+
+              @if (captureErreur) {
+                <span class="error-message">
+                  <i class="fas fa-exclamation-circle"></i> {{ captureErreur }}
+                </span>
+              } @else if (paiementForm.get('pieceJointe')?.invalid && paiementForm.get('pieceJointe')?.touched) {
+                <span class="error-message">
+                  <i class="fas fa-exclamation-circle"></i>
+                  La capture d'écran de preuve est obligatoire pour ce mode de paiement
+                </span>
+              }
+            </div>
+          }
 
           <!-- Commentaire -->
           <div class="form-group full-width">
@@ -274,12 +353,12 @@
             ></textarea>
           </div>
         </div>
-        <br>
+
         <!-- Note importante -->
-        <div class="helper-text">
+        <div class="helper-text note-importante">
           <i class="fas fa-exclamation-triangle"></i>
           <p>
-            <strong>Important:</strong> Votre paiement sera enregistré et sera en attente de validation par un administrateur. Vous recevrez une confirmation par email une fois validé.
+            <strong>Important :</strong> Votre paiement sera enregistré et sera en attente de validation par un administrateur. Vous recevrez une confirmation par email une fois validé.
           </p>
         </div>
 

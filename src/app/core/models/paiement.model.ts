@@ -19,6 +19,7 @@ export interface PaiementRequestDto {
   modePaiement: ModePaiement;
   descriptionPaiement?: string;
   referenceExterne?: string;
+  pieceJointe?: string;
 }
 
 export interface PaiementResponseDto {
@@ -42,6 +43,7 @@ export interface PaiementResponseDto {
   montantDejaPayeAvant: number;
   montantRestantApres: number;
   paiementComplet: boolean;
+  pieceJointe?: string;
 }
 
 export interface RefuserPaiementDto {

@@ -12,6 +12,7 @@ export interface ReclamationRequest {
   contactTelephone?: string;
   typeReclamation: TypeReclamation;
   idReservation?: number;
+  pieceJointe?: string;
 }
 
 /**
@@ -28,6 +29,7 @@ export interface ReclamationResponse {
   statutReclamation: StatutReclamation;
   typeReclamation: TypeReclamation;
   prioriteReclamation: PrioriteReclamation;
+  pieceJointe?: string;
 
   // Réponse
   reponse?: string;

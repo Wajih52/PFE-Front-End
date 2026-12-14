@@ -14,6 +14,7 @@ import { ReservationResponseDto } from '../../../../core/models/reservation.mode
 import {ToastrService} from 'ngx-toastr';
 import {NotificationPersistantService} from '../../../../services/notification-persistant.service';
 import {OnboardingTourService} from '../../../../services/onboarding-tour.service';
+import {ImageService} from '../../../../core/services/image.service';
 
 @Component({
   selector: 'app-ajouter-paiement',
@@ -41,6 +42,10 @@ export class AjouterPaiementComponent implements OnInit {
   afficherPulseGuide: boolean = false;
   private guideDejaTente: boolean = false;
 
+  previewCapture: string | null = null;
+  captureErreur: string | null = null;
+  isCompressingCapture: boolean = false;
+
   constructor(
     private fb: FormBuilder,
     private route: ActivatedRoute,
@@ -50,7 +55,8 @@ export class AjouterPaiementComponent implements OnInit {
     private toastr : ToastrService,
     private storage: StorageService,
     private notificationPersist : NotificationPersistantService,
-    private onboardingTour: OnboardingTourService
+    private onboardingTour: OnboardingTourService,
+  private imageService: ImageService
   ) {}
 
   ngOnInit(): void {
@@ -74,13 +80,15 @@ export class AjouterPaiementComponent implements OnInit {
       montantPaiement: ['', [Validators.required, Validators.min(1)]],
       modePaiement: [ModePaiement.ESPECES, Validators.required],
       descriptionPaiement: [''],
-      referenceExterne: ['']
+      referenceExterne: [''],
+      pieceJointe: ['']
     });
   }
 
   // Gérer les changements de mode de paiement
   onModePaiementChange(mode: ModePaiement): void {
     const referenceControl = this.paiementForm.get('referenceExterne');
+    const pieceJointeControl = this.paiementForm.get('pieceJointe');
 
     if (
       mode === ModePaiement.D17 ||
@@ -88,12 +96,16 @@ export class AjouterPaiementComponent implements OnInit {
       mode === ModePaiement.VIREMENT
     ) {
       referenceControl?.setValidators([Validators.required]);
+      pieceJointeControl?.setValidators([Validators.required]);
     } else {
       referenceControl?.clearValidators();
+      pieceJointeControl?.clearValidators();
+      this.supprimerCapture();
     }
 
     this.showQRCode = (mode === ModePaiement.D17 || mode === ModePaiement.FLOUCI);
     referenceControl?.updateValueAndValidity();
+    pieceJointeControl?.updateValueAndValidity();
   }
 
   chargerReservation(): void {
@@ -283,6 +295,49 @@ export class AjouterPaiementComponent implements OnInit {
 
   get isClient(): boolean {
     return this.storage.isClient();
+  }
+
+  get necessitePreuvePaiement(): boolean {
+    const mode = this.paiementForm?.get('modePaiement')?.value;
+    return mode === ModePaiement.D17 || mode === ModePaiement.FLOUCI || mode === ModePaiement.VIREMENT;
+  }
+  async onCaptureSelect(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    this.captureErreur = null;
+
+    if (!file.type.startsWith('image/')) {
+      this.captureErreur = 'Veuillez sélectionner une image valide (JPG, PNG, WEBP).';
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.captureErreur = 'La capture d’écran ne doit pas dépasser 5 Mo.';
+      input.value = '';
+      return;
+    }
+
+    try {
+      this.isCompressingCapture = true;
+      const base64 = await this.imageService.compressImage(file);
+      this.previewCapture = base64;
+      this.paiementForm.patchValue({ pieceJointe: base64 });
+      this.paiementForm.get('pieceJointe')?.markAsTouched();
+    } catch {
+      this.captureErreur = 'Erreur lors du traitement de la capture d’écran.';
+    } finally {
+      this.isCompressingCapture = false;
+      input.value = '';
+    }
+  }
+
+  supprimerCapture(): void {
+    this.previewCapture = null;
+    this.captureErreur = null;
+    this.paiementForm?.patchValue({ pieceJointe: '' });
   }
 
   protected readonly ModePaiement = ModePaiement;

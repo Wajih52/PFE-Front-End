@@ -1,25 +1,49 @@
-// src/app/features/pages/paiement/liste-paiements/liste-paiements.component.ts
-import {Component, DestroyRef, inject, OnInit} from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ToastrService } from 'ngx-toastr';
+
 import { PaiementService } from '../../../../services/paiement.service';
+import { NotificationService } from '../../../../services/notification.service';
+import { ActionSensibleService } from '../../../../core/services/action-sensible.service';
+import { RealtimeSyncService } from '../../../../core/services/realtime-sync.service';
+import { ConfirmationService } from '../../../../core/services/confirmation.service';
+import { variables } from '../../../../core/environement/variables';
 import {
   PaiementResponseDto,
   StatutPaiement,
   StatutPaiementLabels,
   StatutPaiementBadgeClasses,
+  ModePaiement,
+  ModePaiementLabels,
   formatMontantTND,
   formatDatePaiement
 } from '../../../../core/models/paiement.model';
-import {ActionSensibleService} from '../../../../core/services/action-sensible.service';
-import {RealtimeSyncService} from '../../../../core/services/realtime-sync.service';
-import {ToastrService} from 'ngx-toastr';
-import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {ConfirmationService} from '../../../../core/services/confirmation.service';
-import {NotificationService} from '../../../../services/notification.service';
 
-type TriOption = 'date' | 'montant' | 'client' | 'reservation';
+export type TriPaiementAdminOption =
+  | 'reservation-desc'
+  | 'reservation-asc'
+  | 'date-desc'
+  | 'date-asc'
+  | 'montant-desc'
+  | 'montant-asc'
+  | 'client-asc'
+  | 'code-asc';
+
+export interface GroupePaiementsReservationAdmin {
+  idReservation: number;
+  referenceReservation: string;
+  nomClient: string;
+  prenomClient: string;
+  emailClient: string;
+  paiements: PaiementResponseDto[];
+  montantTotalReservation: number;
+  montantValideGroupe: number;
+  montantRestantReservation: number;
+  nombreEnAttente: number;
+}
 
 @Component({
   selector: 'app-liste-paiements',
@@ -35,29 +59,33 @@ export class ListePaiementsComponent implements OnInit {
 
   // Filtres
   filtreStatut: StatutPaiement | 'TOUS' = 'TOUS';
+  filtreMode: ModePaiement | 'TOUS' = 'TOUS';
   filtreRecherche: string = '';
   filtreMontantMin: number | null = null;
   filtreMontantMax: number | null = null;
   filtreDateDebut: string = '';
   filtreDateFin: string = '';
 
-  // Tri
-  triActif: TriOption = 'date';
-  triOrdre: 'asc' | 'desc' = 'desc';
+  // Tri (groupé par réservation par défaut)
+  triSelectionne: TriPaiementAdminOption = 'reservation-desc';
 
   loading: boolean = false;
   erreur: string | null = null;
 
   page: number = 1;
   pageSize: number = 10;
+  pageSizeGroupes: number = 6;
 
   readonly StatutPaiement = StatutPaiement;
   readonly statutLabels = StatutPaiementLabels;
   readonly statutBadgeClasses = StatutPaiementBadgeClasses;
+  readonly ModePaiement = ModePaiement;
+  readonly modePaiementLabels = ModePaiementLabels;
 
   // Modal détails
   showModalDetails: boolean = false;
   paiementDetails: PaiementResponseDto | null = null;
+  showCaptureModal: boolean = false;
 
   // Modal refus
   showModalRefus: boolean = false;
@@ -70,8 +98,10 @@ export class ListePaiementsComponent implements OnInit {
   private confirmationService = inject(ConfirmationService);
   private notificationService = inject(NotificationService);
 
-  constructor(private paiementService: PaiementService,
-              private actionSensibleService: ActionSensibleService) { }
+  constructor(
+    private paiementService: PaiementService,
+    private actionSensibleService: ActionSensibleService
+  ) {}
 
   ngOnInit(): void {
     this.chargerPaiements();
@@ -89,6 +119,7 @@ export class ListePaiementsComponent implements OnInit {
       });
   }
 
+  // ==================== CHARGEMENT ====================
   chargerPaiements(silent: boolean = false): void {
     if (!silent) {
       this.loading = true;
@@ -129,7 +160,10 @@ export class ListePaiementsComponent implements OnInit {
 
   chargerPaiementsParPeriode(): void {
     if (!this.filtreDateDebut || !this.filtreDateFin) {
-      alert('Veuillez sélectionner une date de début et de fin');
+      this.notificationService.show({
+        message: 'Veuillez sélectionner une date de début et une date de fin.',
+        type: 'warning'
+      });
       return;
     }
 
@@ -151,110 +185,175 @@ export class ListePaiementsComponent implements OnInit {
     });
   }
 
+  // ==================== FILTRAGE & TRI ====================
   appliquerFiltres(): void {
-    this.paiementsFiltres = this.paiements;
+    let resultats = [...this.paiements];
 
-    // Filtre par statut
     if (this.filtreStatut !== 'TOUS') {
-      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.statutPaiement === this.filtreStatut);
+      resultats = resultats.filter(p => p.statutPaiement === this.filtreStatut);
     }
 
-    // Filtre par recherche textuelle
-    if (this.filtreRecherche) {
-      const recherche = this.filtreRecherche.toLowerCase();
-      this.paiementsFiltres = this.paiementsFiltres.filter(p =>
+    if (this.filtreMode !== 'TOUS') {
+      resultats = resultats.filter(p => p.modePaiement === this.filtreMode);
+    }
+
+    if (this.filtreRecherche.trim()) {
+      const recherche = this.filtreRecherche.toLowerCase().trim();
+      resultats = resultats.filter(p =>
         p.codePaiement.toLowerCase().includes(recherche) ||
         p.referenceReservation.toLowerCase().includes(recherche) ||
-        `${p.nomClient} ${p.prenomClient}`.toLowerCase().includes(recherche)
+        `${p.prenomClient} ${p.nomClient}`.toLowerCase().includes(recherche) ||
+        (p.emailClient && p.emailClient.toLowerCase().includes(recherche))
       );
     }
 
-    // Filtre par montant min
     if (this.filtreMontantMin !== null && this.filtreMontantMin > 0) {
-      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.montantPaiement >= this.filtreMontantMin!);
+      resultats = resultats.filter(p => p.montantPaiement >= this.filtreMontantMin!);
     }
 
-    // Filtre par montant max
     if (this.filtreMontantMax !== null && this.filtreMontantMax > 0) {
-      this.paiementsFiltres = this.paiementsFiltres.filter(p => p.montantPaiement <= this.filtreMontantMax!);
+      resultats = resultats.filter(p => p.montantPaiement <= this.filtreMontantMax!);
     }
 
-    // Appliquer le tri
+    this.paiementsFiltres = resultats;
     this.appliquerTri();
-
     this.page = 1;
   }
 
   appliquerTri(): void {
-    this.paiementsFiltres.sort((a, b) => {
-      let comparison = 0;
+    const tri = this.triSelectionne;
 
-      switch (this.triActif) {
-        case 'date':
-          comparison = new Date(a.datePaiement).getTime() - new Date(b.datePaiement).getTime();
-          break;
-        case 'montant':
-          comparison = a.montantPaiement - b.montantPaiement;
-          break;
-        case 'client':
+    this.paiementsFiltres.sort((a, b) => {
+      switch (tri) {
+        case 'reservation-desc': {
+          const cmpRes = b.referenceReservation.localeCompare(a.referenceReservation);
+          if (cmpRes !== 0) return cmpRes;
+          return new Date(a.datePaiement).getTime() - new Date(b.datePaiement).getTime();
+        }
+        case 'reservation-asc': {
+          const cmpRes = a.referenceReservation.localeCompare(b.referenceReservation);
+          if (cmpRes !== 0) return cmpRes;
+          return new Date(a.datePaiement).getTime() - new Date(b.datePaiement).getTime();
+        }
+        case 'date-desc':
+          return new Date(b.datePaiement).getTime() - new Date(a.datePaiement).getTime();
+        case 'date-asc':
+          return new Date(a.datePaiement).getTime() - new Date(b.datePaiement).getTime();
+        case 'montant-desc':
+          return b.montantPaiement - a.montantPaiement;
+        case 'montant-asc':
+          return a.montantPaiement - b.montantPaiement;
+        case 'client-asc': {
           const nomA = `${a.prenomClient} ${a.nomClient}`.toLowerCase();
           const nomB = `${b.prenomClient} ${b.nomClient}`.toLowerCase();
-          comparison = nomA.localeCompare(nomB);
-          break;
-        case 'reservation':
-          comparison = a.referenceReservation.localeCompare(b.referenceReservation);
-          break;
+          return nomA.localeCompare(nomB);
+        }
+        case 'code-asc':
+          return a.codePaiement.localeCompare(b.codePaiement);
+        default:
+          return 0;
       }
-
-      return this.triOrdre === 'asc' ? comparison : -comparison;
     });
   }
 
-  changerTri(option: TriOption): void {
-    if (this.triActif === option) {
-      this.triOrdre = this.triOrdre === 'asc' ? 'desc' : 'asc';
-    } else {
-      this.triActif = option;
-      this.triOrdre = 'desc';
+  basculerTriRapide(categorie: 'reservation' | 'date' | 'montant' | 'client'): void {
+    switch (categorie) {
+      case 'reservation':
+        this.triSelectionne = this.triSelectionne === 'reservation-desc' ? 'reservation-asc' : 'reservation-desc';
+        break;
+      case 'date':
+        this.triSelectionne = this.triSelectionne === 'date-desc' ? 'date-asc' : 'date-desc';
+        break;
+      case 'montant':
+        this.triSelectionne = this.triSelectionne === 'montant-desc' ? 'montant-asc' : 'montant-desc';
+        break;
+      case 'client':
+        this.triSelectionne = 'client-asc';
+        break;
     }
+    this.onTriChange();
+  }
+
+  onTriChange(): void {
     this.appliquerTri();
+    this.page = 1;
   }
 
-  onFiltreStatutChange(): void {
-    this.appliquerFiltres();
-  }
-
-  onRechercheChange(): void {
-    this.appliquerFiltres();
-  }
-
-  onFiltreMontantChange(): void {
+  onFiltreChange(): void {
     this.appliquerFiltres();
   }
 
   reinitialiserFiltres(): void {
     this.filtreStatut = 'TOUS';
+    this.filtreMode = 'TOUS';
     this.filtreRecherche = '';
     this.filtreMontantMin = null;
     this.filtreMontantMax = null;
     this.filtreDateDebut = '';
     this.filtreDateFin = '';
-
-    // Réinitialiser aussi les tris
-    this.triActif = 'date';
-    this.triOrdre = 'desc';
-
+    this.triSelectionne = 'reservation-desc';
     this.chargerPaiements();
   }
 
-  // Pagination
+  // ==================== REGROUPEMENT PAR RÉSERVATION ====================
+  get estTriParReservation(): boolean {
+    return this.triSelectionne === 'reservation-desc' || this.triSelectionne === 'reservation-asc';
+  }
+
+  get paiementsGroupesParReservation(): GroupePaiementsReservationAdmin[] {
+    const groupesMap = new Map<number, GroupePaiementsReservationAdmin>();
+
+    for (const paiement of this.paiementsFiltres) {
+      let groupe = groupesMap.get(paiement.idReservation);
+      if (!groupe) {
+        groupe = {
+          idReservation: paiement.idReservation,
+          referenceReservation: paiement.referenceReservation,
+          nomClient: paiement.nomClient,
+          prenomClient: paiement.prenomClient,
+          emailClient: paiement.emailClient,
+          paiements: [],
+          montantTotalReservation: paiement.montantTotalReservation ?? 0,
+          montantValideGroupe: 0,
+          montantRestantReservation: paiement.montantRestantApres ?? 0,
+          nombreEnAttente: 0
+        };
+        groupesMap.set(paiement.idReservation, groupe);
+      }
+
+      groupe.paiements.push(paiement);
+
+      if (paiement.statutPaiement === StatutPaiement.VALIDE) {
+        groupe.montantValideGroupe += paiement.montantPaiement;
+      }
+
+      if (paiement.statutPaiement === StatutPaiement.EN_ATTENTE) {
+        groupe.nombreEnAttente++;
+      }
+
+      if (paiement.montantRestantApres < groupe.montantRestantReservation) {
+        groupe.montantRestantReservation = paiement.montantRestantApres;
+      }
+    }
+
+    return Array.from(groupesMap.values());
+  }
+
+  // ==================== PAGINATION ====================
+  get groupesPagines(): GroupePaiementsReservationAdmin[] {
+    const debut = (this.page - 1) * this.pageSizeGroupes;
+    return this.paiementsGroupesParReservation.slice(debut, debut + this.pageSizeGroupes);
+  }
+
   get paiementsPagines(): PaiementResponseDto[] {
     const debut = (this.page - 1) * this.pageSize;
-    const fin = debut + this.pageSize;
-    return this.paiementsFiltres.slice(debut, fin);
+    return this.paiementsFiltres.slice(debut, debut + this.pageSize);
   }
 
   get nombrePages(): number {
+    if (this.estTriParReservation) {
+      return Math.ceil(this.paiementsGroupesParReservation.length / this.pageSizeGroupes);
+    }
     return Math.ceil(this.paiementsFiltres.length / this.pageSize);
   }
 
@@ -264,7 +363,7 @@ export class ListePaiementsComponent implements OnInit {
     }
   }
 
-  // Actions
+  // ==================== ACTIONS ADMIN ====================
   async validerPaiement(paiement: PaiementResponseDto): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
       title: 'Validation du paiement',
@@ -347,9 +446,10 @@ export class ListePaiementsComponent implements OnInit {
   fermerModalDetails(): void {
     this.showModalDetails = false;
     this.paiementDetails = null;
+    this.showCaptureModal = false;
   }
 
-  // Helpers
+  // ==================== HELPERS ====================
   formatMontant(montant: number): string {
     return formatMontantTND(montant);
   }
@@ -359,16 +459,27 @@ export class ListePaiementsComponent implements OnInit {
   }
 
   getStatutLabel(statut: StatutPaiement): string {
-    return this.statutLabels[statut];
+    return this.statutLabels[statut] || statut;
   }
 
   getStatutBadgeClass(statut: StatutPaiement): string {
-    return this.statutBadgeClasses[statut];
+    return this.statutBadgeClasses[statut] || 'badge-secondary';
+  }
+
+  getModePaiementLabel(mode: ModePaiement): string {
+    return this.modePaiementLabels[mode] || mode;
   }
 
   calculerPourcentagePaye(paiement: PaiementResponseDto): number {
     const total = paiement.montantTotalReservation;
+    if (!total || total <= 0) return 0;
     const paye = total - paiement.montantRestantApres;
-    return (paye / total) * 100;
+    return Math.min(100, Math.max(0, (paye / total) * 100));
+  }
+
+  getCaptureUrl(path?: string): string {
+    if (!path) return '';
+    if (path.startsWith('http') || path.startsWith('data:')) return path;
+    return `${variables.apiImg}${path.startsWith('/') ? '' : '/'}${path}`;
   }
 }

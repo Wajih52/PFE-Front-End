@@ -618,7 +618,7 @@ export class OnboardingTourService {
         popover: {
           title: '4. Référence de transaction',
           description:
-            'Indiquez ici le numéro de transaction D17, la référence Flouci ou la référence de votre virement (obligatoire pour ces trois modes, optionnel pour les espèces).',
+            'Indiquez ici le numéro de transaction D17, la référence Flouci ou la référence de votre virement et joignez la capture d\'écran justificative (obligatoires pour ces trois modes, optionnels pour les espèces)',
           side: 'top',
           align: 'center'
         }

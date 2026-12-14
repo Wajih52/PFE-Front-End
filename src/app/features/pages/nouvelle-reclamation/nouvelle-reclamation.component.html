@@ -180,6 +180,47 @@
         }
       </div>
 
+      <div class="form-section">
+        <h2 class="section-title">Photo justificative (optionnel)</h2>
+        <p class="field-hint">Ajoutez une photo du produit ou de la situation pour accélérer le traitement (JPG, PNG - max 5 Mo).</p>
+
+        <input
+          type="file"
+          #photoInput
+          accept="image/*"
+          (change)="onFileSelected($event)"
+          hidden
+        />
+
+        @if (!previewImage()) {
+          <button
+            type="button"
+            class="btn-upload-photo"
+            (click)="photoInput.click()"
+            [disabled]="isCompressingImage()"
+          >
+            <span class="material-symbols-outlined">add_a_photo</span>
+            <span>{{ isCompressingImage() ? 'Traitement de la photo...' : 'Joindre une photo' }}</span>
+          </button>
+        } @else {
+          <div class="photo-preview-card">
+            <img [src]="previewImage()" alt="Aperçu pièce jointe" class="photo-preview-img" />
+            <div class="photo-preview-actions">
+              <button type="button" class="btn-change-photo" (click)="photoInput.click()">
+                <span class="material-symbols-outlined">sync</span> Changer
+              </button>
+              <button type="button" class="btn-remove-photo" (click)="supprimerPhoto()">
+                <span class="material-symbols-outlined">delete</span> Supprimer
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (imageError()) {
+          <div class="field-error">{{ imageError() }}</div>
+        }
+      </div>
+
       <!-- Boutons d'action -->
       <div class="form-actions">
         <button

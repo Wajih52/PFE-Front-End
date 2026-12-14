@@ -8,6 +8,7 @@ import { ReservationService } from '../../../services/reservation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { TypeReclamation } from '../../../core/models/reclamation.enums';
 import { ReclamationRequest } from '../../../core/models/reclamation.model';
+import {ImageService} from '../../../core/services/image.service';
 
 @Component({
   selector: 'app-nouvelle-reclamation',
@@ -22,9 +23,15 @@ export class NouvelleReclamationComponent implements OnInit {
   private reclamationService = inject(ReclamationService);
   private reservationService = inject(ReservationService);
   private authService = inject(AuthService);
+  private imageService = inject(ImageService);
 
   // Form
   reclamationForm!: FormGroup;
+
+  //traitement Image
+  previewImage = signal<string | null>(null);
+  imageError = signal<string | null>(null);
+  isCompressingImage = signal<boolean>(false);
 
   // Signals
   isSubmitting = signal(false);
@@ -159,7 +166,8 @@ export class NouvelleReclamationComponent implements OnInit {
       contactEmail: formValue.contactEmail,
       contactTelephone: formValue.contactTelephone || undefined,
       typeReclamation: formValue.typeReclamation,
-      idReservation: formValue.idReservation || undefined
+      idReservation: formValue.idReservation || undefined,
+      pieceJointe: this.previewImage() || undefined
     };
 
     this.reclamationService.creerReclamation(request).subscribe({
@@ -168,6 +176,7 @@ export class NouvelleReclamationComponent implements OnInit {
         this.submitSuccess.set(true);
         this.codeReclamation.set(response.codeReclamation);
         this.reclamationForm.reset();
+        this.previewImage.set(null)
 
         // Rediriger après 3 secondes
         setTimeout(() => {
@@ -183,6 +192,43 @@ export class NouvelleReclamationComponent implements OnInit {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     });
+  }
+
+  // Image
+  async onFileSelected(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    this.imageError.set(null);
+
+    if (!file.type.startsWith('image/')) {
+      this.imageError.set('Veuillez sélectionner un fichier image valide (JPG, PNG, WEBP).');
+      input.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.imageError.set('La photo ne doit pas dépasser 5 Mo.');
+      input.value = '';
+      return;
+    }
+
+    try {
+      this.isCompressingImage.set(true);
+      const compressedBase64 = await this.imageService.compressImage(file);
+      this.previewImage.set(compressedBase64);
+    } catch {
+      this.imageError.set('Impossible de traiter cette image.');
+    } finally {
+      this.isCompressingImage.set(false);
+      input.value = '';
+    }
+  }
+
+  supprimerPhoto(): void {
+    this.previewImage.set(null);
+    this.imageError.set(null);
   }
 
   /**

@@ -17,6 +17,7 @@ import {
   TypeReclamationLabels,
   PrioriteReclamationLabels
 } from '../../../core/models/reclamation.enums';
+import {variables} from '../../../core/environement/variables';
 
 type TriReclamation =
   | 'date-desc'
@@ -345,5 +346,11 @@ export class MesReclamationsComponent implements OnInit {
   relancerGuide(): void {
     this.afficherPulseGuide.set(false);
     this.onboardingTour.lancerGuideReclamations(true);
+  }
+
+  getPieceJointeUrl(path?: string): string {
+    if (!path) return '';
+    if (path.startsWith('http') || path.startsWith('data:')) return path;
+    return `${variables.apiImg}${path.startsWith('/') ? '' : '/'}${path}`;
   }
 }

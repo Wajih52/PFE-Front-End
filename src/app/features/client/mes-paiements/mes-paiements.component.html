@@ -516,6 +516,21 @@
               </p>
             }
           </div>
+          @if (details.pieceJointe) {
+            <div class="detail-item full-width">
+              <span class="detail-label"><i class="fas fa-receipt"></i> Preuve de paiement (capture)</span>
+              <div class="capture-viewer">
+                <a [href]="getCaptureUrl(details.pieceJointe)" target="_blank" title="Ouvrir la capture en grand">
+                  <img
+                    [src]="getCaptureUrl(details.pieceJointe)"
+                    alt="Capture preuve de paiement"
+                    class="capture-detail-img"
+                  />
+                </a>
+                <small class="text-muted">Cliquez sur la capture pour l'ouvrir en taille réelle avant validation</small>
+              </div>
+            </div>
+          }
         </div>
       }
 
