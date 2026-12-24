@@ -1,146 +1,553 @@
-<!-- src/app/features/employee/dashboard-employe/dashboard-employe.component.html -->
-
-<div class="dashboard-employe">
-  <div class="dashboard-header">
-    <h1><span class="material-symbols-outlined md-48 cl-dark">dashboard</span> Mon Tableau de Bord</h1>
-    <p class="welcome-text">Bienvenue ! Voici votre activité du jour</p>
-  </div>
-
-  <!-- Loading State -->
-  <div *ngIf="isLoading()" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement de vos données...</p>
-  </div>
-
-  <!-- Dashboard Content -->
-  <div *ngIf="!isLoading()" class="dashboard-content">
-
-    <!-- Section: Pointage -->
-    <section class="pointage-section">
-      <div class="section-header">
-        <h2><span class="material-symbols-outlined md-36 cl-dark">ads_click</span> Mon Pointage</h2>
-        <a routerLink="/pointage" class="link-action">Voir détails →</a>
-      </div>
-
-      <div class="pointage-card">
-        <div *ngIf="pointageDuJour()" class="pointage-info">
-          <div class="pointage-item">
-            <span class="label">Arrivée :</span>
-            <span class="value">{{ pointageDuJour()!.heureDebut ? formatHeure(pointageDuJour()!.heureDebut!) : 'N/A' }}</span>
-          </div>
-          <div class="pointage-item" *ngIf="pointageDuJour()!.heureFin">
-            <span class="label">Départ :</span>
-            <span class="value">{{ formatHeure(pointageDuJour()!.heureFin!) }}</span>
-          </div>
-          <div class="pointage-item" *ngIf="!pointageDuJour()!.heureFin">
-            <span class="badge badge-success">En cours de travail</span>
-          </div>
+<div class="dashboard-page theme-employe">
+  <div class="dashboard-container">
+    <!-- ==================== HERO BANNER ==================== -->
+    <header class="dashboard-hero">
+      <div class="hero-left">
+        <div class="hero-meta">
+          <span class="role-badge">
+            <span class="material-symbols-outlined">badge</span>
+            <span>Espace Employé</span>
+          </span>
+          <span
+            class="live-indicator"
+            [class.offline]="!realtimeConnecte()"
+            role="status"
+            [attr.title]="realtimeConnecte() ? 'Synchronisation temps réel active' : 'Reconnexion en cours'">
+            <span class="live-dot"></span>
+            <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
+          </span>
+          @if (currentUser()?.poste) {
+            <span class="poste-chip">
+              <span class="material-symbols-outlined">work</span>
+              <span>{{ currentUser()?.poste }}</span>
+            </span>
+          }
         </div>
 
-        <div *ngIf="!pointageDuJour()" class="pointage-absent">
-          <p><span class="material-symbols-outlined md-36 cl-danger">close</span> Vous n'avez pas encore pointé aujourd'hui</p>
-          <a routerLink="/pointage" class="btn-primary">Pointer maintenant</a>
+        <h1 class="hero-title">
+          @if (userDisplayName()) {
+            {{ salutation() }}, <span class="user-name">{{ userDisplayName() }}</span>
+          } @else {
+            Mon Tableau de Bord
+          }
+        </h1>
+        <p class="hero-subtitle">
+          <span class="material-symbols-outlined">calendar_today</span>
+          <span>{{ dateActuelle() }}</span>
+          <span class="sep">·</span>
+          <span>Synthèse de vos missions, pointage et activité du jour</span>
+        </p>
+      </div>
+
+      <div class="hero-right">
+        <div class="clock-card" aria-label="Heure locale">
+          <span class="clock-label">Heure locale</span>
+          <span class="clock-value mono">{{ heureActuelle() }}</span>
         </div>
+        <button
+          type="button"
+          class="btn-hero-refresh"
+          (click)="chargerDashboard(true)"
+          [disabled]="isLoading() || isRefreshing()"
+          aria-label="Actualiser le tableau de bord">
+          <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+          <span>Actualiser</span>
+        </button>
       </div>
-    </section>
+    </header>
 
-    <!-- Section: Livraisons du Jour -->
-    <section class="livraisons-jour-section">
-      <div class="section-header">
-        <h2><span class="material-symbols-outlined md-36 cl-dark">local_shipping</span> Mes Livraisons Aujourd'hui</h2>
-        <span class="badge-count">{{ livraisonsAujourdhui().length }}</span>
+    <!-- ==================== ERREUR EVENTUELLE ==================== -->
+    @if (errorMessage()) {
+      <div class="alert-banner alert-danger" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <span class="alert-text">{{ errorMessage() }}</span>
+        <button type="button" class="btn-retry" (click)="chargerDashboard(false)">
+          <span class="material-symbols-outlined">refresh</span>
+          <span>Réessayer</span>
+        </button>
       </div>
+    }
 
-      <div *ngIf="livraisonsAujourdhui().length === 0" class="empty-state">
-        <p><span class="material-symbols-outlined cl-success">check_box</span> Aucune livraison prévue aujourd'hui</p>
-      </div>
-
-      <div *ngIf="livraisonsAujourdhui().length > 0" class="livraisons-list">
-        <div *ngFor="let livraison of livraisonsAujourdhui()"
-             class="livraison-card"
-             [routerLink]="['/admin/livraisons', livraison.idLivraison]">
-
-          <div class="livraison-header">
-            <h3>{{ livraison.titreLivraison }}</h3>
-            <span class="badge"
-                  [ngStyle]="{'background-color': getStatutColor(livraison.statutLivraison)}">
-              {{ getStatutLabel(livraison.statutLivraison) }}
+    <!-- ==================== LOADING ==================== -->
+    @if (isLoading()) {
+      <section class="card loading-state" role="status" aria-live="polite">
+        <div class="spinner"></div>
+        <p>Chargement de votre espace employé...</p>
+      </section>
+    } @else {
+      <!-- ==================== KPI ROW ==================== -->
+      <section class="kpi-grid" aria-label="Indicateurs clés">
+        <a [routerLink]="['/employe/livraisons']" class="kpi-card kpi-blue">
+          <div class="kpi-icon">
+            <span class="material-symbols-outlined">local_shipping</span>
+          </div>
+          <div class="kpi-body">
+            <span class="kpi-label">Missions du jour</span>
+            <strong class="kpi-value mono">{{ livraisonsAujourdhui().length }}</strong>
+            <span class="kpi-meta">
+              {{ nbAujourdhuiEnAttenteOuCours() }} à traiter · {{ livraisonsEnCours().length }} en cours
             </span>
           </div>
+        </a>
 
-          <div class="livraison-details">
-            <div class="detail-item">
-              <span class="icon"><span class="material-symbols-outlined cl-dark">timer</span></span>
-              <span>{{ formatHeure(livraison.heureLivraison) }}</span>
+        <a [routerLink]="['/employe/livraisons']" class="kpi-card kpi-indigo">
+          <div class="kpi-icon">
+            <span class="material-symbols-outlined">assignment_return</span>
+          </div>
+          <div class="kpi-body">
+            <span class="kpi-label">Retours & à venir</span>
+            <strong class="kpi-value mono">{{ nbRetoursAGerer() }}</strong>
+            <span class="kpi-meta">
+              {{ prochainesLivraisons().length }} livraison(s) planifiée(s)
+            </span>
+          </div>
+        </a>
+
+        <a [routerLink]="['/pointage']" class="kpi-card kpi-emerald">
+          <div class="kpi-icon">
+            <span class="material-symbols-outlined">schedule</span>
+          </div>
+          <div class="kpi-body">
+            <span class="kpi-label">Assiduité ce mois</span>
+            <strong class="kpi-value mono">
+              @if (statsPointageMois()) {
+                {{ tauxPresenceMois() }}%
+              } @else {
+                —
+              }
+            </strong>
+            @if (statsPointageMois(); as st) {
+              <div class="mini-progress">
+                <div
+                  class="mini-progress-fill"
+                  [ngClass]="getTauxPresenceClass(tauxPresenceMois())"
+                  [style.width.%]="tauxPresenceMois() > 100 ? 100 : tauxPresenceMois()">
+                </div>
+              </div>
+              <span class="kpi-meta">
+                {{ formatHeuresDuree(st.totalHeuresTravaillees) }} · {{ st.joursPresents }} j présent(s)
+              </span>
+            } @else {
+              <span class="kpi-meta">Aucune statistique disponible</span>
+            }
+          </div>
+        </a>
+
+        <a [routerLink]="['/employe/conges']" class="kpi-card kpi-amber">
+          <div class="kpi-icon">
+            <span class="material-symbols-outlined">beach_access</span>
+          </div>
+          <div class="kpi-body">
+            <span class="kpi-label">Solde congés</span>
+            <strong class="kpi-value mono">
+              @if (soldeConges() !== null) {
+                {{ soldeConges() }} <small>j</small>
+              } @else {
+                —
+              }
+            </strong>
+            <span class="kpi-meta">
+              {{ nbCongesEnAttente() }} demande(s) en attente
+            </span>
+          </div>
+        </a>
+      </section>
+
+      <!-- ==================== MAIN 2-COLUMN GRID ==================== -->
+      <div class="dashboard-grid">
+        <!-- ========== COLONNE GAUCHE ========== -->
+        <div class="col-main">
+          <!-- CARD : POINTAGE DU JOUR -->
+          <section class="card pointage-section">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="title-icon icon-emerald">
+                  <span class="material-symbols-outlined">ads_click</span>
+                </span>
+                <div>
+                  <h2>Mon pointage du jour</h2>
+                  <p class="card-subtitle">Suivi rapide de votre présence quotidienne</p>
+                </div>
+              </div>
+              <a [routerLink]="['/pointage']" class="link-action">
+                <span>Détails</span>
+                <span class="material-symbols-outlined">arrow_forward</span>
+              </a>
             </div>
-            <div class="detail-item">
-              <span class="icon"><span class="material-symbols-outlined  cl-dark">location_on</span></span>
-              <span>{{ livraison.adresseLivraison }}</span>
+
+            <div class="pointage-layout">
+              <div class="pointage-status-zone">
+                @if (pointageDuJour(); as pt) {
+                  <div class="pt-head-row">
+                    <span class="status-pill" [ngClass]="getPointageStatutClass(pt.statutPointage)">
+                      <span class="material-symbols-outlined">{{ getPointageStatutIcon(pt.statutPointage) }}</span>
+                      <span>{{ getPointageStatutLabel(pt.statutPointage) }}</span>
+                    </span>
+                    @if (pt.estEnRetard && pt.minutesRetard) {
+                      <span class="late-chip">+{{ pt.minutesRetard }} min de retard</span>
+                    }
+                  </div>
+
+                  <div class="timeline-row">
+                    <div class="tl-step" [class.done]="!!pt.heureDebut">
+                      <div class="tl-node">
+                        <span class="material-symbols-outlined">
+                          {{ pt.heureDebut ? 'login' : 'radio_button_unchecked' }}
+                        </span>
+                      </div>
+                      <div class="tl-info">
+                        <span class="tl-label">Arrivée</span>
+                        <strong class="tl-value mono">{{ formatHeure(pt.heureDebut) }}</strong>
+                      </div>
+                    </div>
+
+                    <div class="tl-connector" [class.filled]="!!pt.heureDebut">
+                      <span class="tl-duration mono">
+                        @if (estJourneeCompletee() && pt.totalHeures !== undefined && pt.totalHeures !== null) {
+                          {{ formatHeuresDuree(pt.totalHeures) }}
+                        } @else if (dureeEnCours()) {
+                          {{ dureeEnCours() }}
+                        } @else {
+                          —
+                        }
+                      </span>
+                    </div>
+
+                    <div class="tl-step" [class.done]="!!pt.heureFin">
+                      <div class="tl-node">
+                        <span class="material-symbols-outlined">
+                          {{ pt.heureFin ? 'logout' : 'radio_button_unchecked' }}
+                        </span>
+                      </div>
+                      <div class="tl-info">
+                        <span class="tl-label">Départ</span>
+                        <strong class="tl-value mono">{{ formatHeure(pt.heureFin) }}</strong>
+                      </div>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="pt-empty">
+                    <div class="pt-empty-icon">
+                      <span class="material-symbols-outlined">schedule</span>
+                    </div>
+                    <div>
+                      <h3>Aucun pointage enregistré</h3>
+                      <p>Démarrez votre journée dès maintenant pour suivre vos horaires en direct.</p>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="pointage-action-zone">
+                @if (peutPointerArrivee()) {
+                  <button
+                    type="button"
+                    class="btn-clock btn-arrivee"
+                    (click)="pointerArrivee()"
+                    [disabled]="isPointageSubmitting()">
+                    <span class="material-symbols-outlined" [class.spin]="isPointageSubmitting()">
+                      {{ isPointageSubmitting() ? 'progress_activity' : 'login' }}
+                    </span>
+                    <span>Pointer l’arrivée</span>
+                  </button>
+                } @else if (peutPointerDepart()) {
+                  <button
+                    type="button"
+                    class="btn-clock btn-depart"
+                    (click)="pointerDepart()"
+                    [disabled]="isPointageSubmitting()">
+                    <span class="material-symbols-outlined" [class.spin]="isPointageSubmitting()">
+                      {{ isPointageSubmitting() ? 'progress_activity' : 'logout' }}
+                    </span>
+                    <span>Pointer le départ</span>
+                  </button>
+                } @else if (estJourneeCompletee()) {
+                  <div class="clock-done-box">
+                    <span class="material-symbols-outlined">verified</span>
+                    <span>Journée clôturée</span>
+                  </div>
+                } @else {
+                  <a [routerLink]="['/pointage']" class="btn-clock btn-neutral-link">
+                    <span class="material-symbols-outlined">visibility</span>
+                    <span>Voir mon planning</span>
+                  </a>
+                }
+              </div>
             </div>
-          </div>
+          </section>
+
+          <!-- CARD : LIVRAISONS & TOURNÉES -->
+          <section class="card livraisons-section">
+            <div class="card-header">
+              <div class="card-title-group">
+                <span class="title-icon icon-blue">
+                  <span class="material-symbols-outlined">local_shipping</span>
+                </span>
+                <div>
+                  <h2>Mes missions de livraison</h2>
+                  <p class="card-subtitle">Tournées affectées à votre compte</p>
+                </div>
+              </div>
+              <a [routerLink]="['/employe/livraisons']" class="link-action">
+                <span>Tout voir</span>
+                <span class="material-symbols-outlined">arrow_forward</span>
+              </a>
+            </div>
+
+            <!-- Onglets de filtre -->
+            <div class="tabs-bar" role="tablist" aria-label="Filtrer les livraisons">
+              <button
+                type="button"
+                role="tab"
+                class="tab-btn"
+                [class.active]="ongletActif() === 'aujourdhui'"
+                [attr.aria-selected]="ongletActif() === 'aujourdhui'"
+                (click)="changerOnglet('aujourdhui')">
+                <span>Aujourd'hui</span>
+                <span class="tab-count">{{ livraisonsAujourdhui().length }}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="tab-btn"
+                [class.active]="ongletActif() === 'en-cours'"
+                [attr.aria-selected]="ongletActif() === 'en-cours'"
+                (click)="changerOnglet('en-cours')">
+                <span>En cours & Retours</span>
+                <span class="tab-count">{{ livraisonsEnCours().length }}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="tab-btn"
+                [class.active]="ongletActif() === 'a-venir'"
+                [attr.aria-selected]="ongletActif() === 'a-venir'"
+                (click)="changerOnglet('a-venir')">
+                <span>À venir</span>
+                <span class="tab-count">{{ prochainesLivraisons().length }}</span>
+              </button>
+            </div>
+
+            @if (livraisonsAffichees().length === 0) {
+              <div class="empty-state">
+                <span class="material-symbols-outlined empty-icon">
+                  {{ ongletActif() === 'aujourdhui' ? 'event_available' : 'inventory_2' }}
+                </span>
+                <h3>
+                  @switch (ongletActif()) {
+                    @case ('aujourdhui') { Aucune livraison prévue aujourd'hui }
+                    @case ('en-cours') { Aucune livraison en cours ni retour }
+                    @default { Aucune livraison planifiée prochainement }
+                  }
+                </h3>
+                <p>
+                  Dès qu’une mission vous sera affectée, elle apparaîtra automatiquement ici en temps réel.
+                </p>
+              </div>
+            } @else {
+              <div class="livraisons-list">
+                @for (liv of livraisonsAffichees(); track liv.idLivraison) {
+                  <article class="livraison-item">
+                    <div class="liv-time-col">
+                      <span class="liv-hour mono">{{ formatHeure(liv.heureLivraison) }}</span>
+                      @if (ongletActif() !== 'aujourdhui') {
+                        <span class="liv-date">{{ formatDateCourte(liv.dateLivraison) }}</span>
+                      }
+                    </div>
+
+                    <div class="liv-main-col">
+                      <div class="liv-top">
+                        <div class="liv-title-wrap">
+                          <h3>{{ liv.titreLivraison }}</h3>
+                          @if (liv.referenceReservation) {
+                            <span class="ref-chip mono">{{ liv.referenceReservation }}</span>
+                          }
+                        </div>
+                        <span
+                          class="status-pill"
+                          [ngClass]="getStatutLivraisonClass(liv.statutLivraison)">
+                          <span class="material-symbols-outlined">
+                            {{ getStatutLivraisonIcon(liv.statutLivraison) }}
+                          </span>
+                          <span>{{ getStatutLivraisonLabel(liv.statutLivraison) }}</span>
+                        </span>
+                      </div>
+
+                      <div class="liv-meta-grid">
+                        <span class="meta-item">
+                          <span class="material-symbols-outlined">person</span>
+                          <span>{{ liv.prenomClient }} {{ liv.nomClient }}</span>
+                        </span>
+                        <span class="meta-item">
+                          <span class="material-symbols-outlined">location_on</span>
+                          <span>{{ liv.adresseLivraison || 'Adresse non renseignée' }}</span>
+                        </span>
+                        @if (liv.telephoneClient) {
+                          <a class="meta-item meta-phone" [href]="'tel:' + liv.telephoneClient">
+                            <span class="material-symbols-outlined">call</span>
+                            <span class="mono">{{ liv.telephoneClient }}</span>
+                          </a>
+                        }
+                        <span class="meta-item">
+                          <span class="material-symbols-outlined">inventory_2</span>
+                          <span>{{ liv.nombreTotalArticles || 0 }} article(s)</span>
+                        </span>
+                      </div>
+
+                      @if (liv.observations) {
+                        <p class="liv-note">
+                          <span class="material-symbols-outlined">sticky_note_2</span>
+                          <span>{{ liv.observations }}</span>
+                        </p>
+                      }
+                    </div>
+
+                    <div class="liv-action-col">
+                      <a
+                        [routerLink]="['/admin/livraisons', liv.idLivraison]"
+                        class="btn-detail">
+                        <span>Ouvrir</span>
+                        <span class="material-symbols-outlined">chevron_right</span>
+                      </a>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+          </section>
         </div>
+
+        <!-- ========== COLONNE DROITE ========== -->
+        <aside class="col-side">
+          <!-- CARD : ACCÈS RAPIDES -->
+          <section class="card">
+            <div class="card-header compact">
+              <div class="card-title-group">
+                <span class="title-icon icon-blue">
+                  <span class="material-symbols-outlined">apps</span>
+                </span>
+                <h2>Accès rapides</h2>
+              </div>
+            </div>
+
+            <div class="quick-grid">
+              @for (item of quickLinks; track item.route) {
+                <a [routerLink]="item.route" class="quick-tile" [ngClass]="item.accentClass">
+                  <span class="quick-icon">
+                    <span class="material-symbols-outlined">{{ item.icon }}</span>
+                  </span>
+                  <div class="quick-text">
+                    <strong>{{ item.label }}</strong>
+                    <small>{{ item.description }}</small>
+                  </div>
+                </a>
+              }
+            </div>
+          </section>
+
+          <!-- CARD : NOTIFICATIONS NON LUES -->
+          <section class="card notifications-section">
+            <div class="card-header compact">
+              <div class="card-title-group">
+                <span class="title-icon icon-indigo">
+                  <span class="material-symbols-outlined">notifications</span>
+                </span>
+                <h2>Notifications</h2>
+                @if (notifications().length > 0) {
+                  <span class="badge-pill">{{ notifications().length }}</span>
+                }
+              </div>
+              @if (notifications().length > 0) {
+                <button
+                  type="button"
+                  class="btn-text-action"
+                  (click)="marquerToutesLues()"
+                  [disabled]="isMarkingAllNotifs()">
+                  {{ isMarkingAllNotifs() ? 'En cours...' : 'Tout lire' }}
+                </button>
+              }
+            </div>
+
+            @if (notificationsRecentes().length === 0) {
+              <div class="empty-state compact">
+                <span class="material-symbols-outlined empty-icon">notifications_off</span>
+                <p>Aucune nouvelle notification non lue.</p>
+              </div>
+            } @else {
+              <div class="notif-list">
+                @for (notif of notificationsRecentes(); track notif.idNotification) {
+                  <button
+                    type="button"
+                    class="notif-row"
+                    (click)="onNotificationClick(notif)">
+                    <span class="notif-icon" [ngClass]="getNotificationToneClass(notif.typeNotification)">
+                      <span class="material-symbols-outlined">
+                        {{ getNotificationIconName(notif.typeNotification) }}
+                      </span>
+                    </span>
+                    <div class="notif-body">
+                      <div class="notif-head">
+                        <strong>{{ notif.titre }}</strong>
+                        <span class="notif-time">{{ getTempsRelatif(notif.dateCreation) }}</span>
+                      </div>
+                      <p>{{ notif.message }}</p>
+                    </div>
+                  </button>
+                }
+              </div>
+            }
+
+            <div class="card-footer-link">
+              <a [routerLink]="['/notifications']" class="link-action">
+                <span>Centre de notifications</span>
+                <span class="material-symbols-outlined">arrow_forward</span>
+              </a>
+            </div>
+          </section>
+
+          <!-- CARD : APERÇU CONGÉS -->
+          <section class="card conges-section">
+            <div class="card-header compact">
+              <div class="card-title-group">
+                <span class="title-icon icon-amber">
+                  <span class="material-symbols-outlined">beach_access</span>
+                </span>
+                <h2>Mes congés</h2>
+              </div>
+              <a [routerLink]="['/employe/conges']" class="link-action">
+                <span>Gérer</span>
+                <span class="material-symbols-outlined">arrow_forward</span>
+              </a>
+            </div>
+
+            @if (dernieresDemandesConge().length === 0) {
+              <div class="empty-state compact">
+                <span class="material-symbols-outlined empty-icon">calendar_month</span>
+                <p>Aucune demande de congé enregistrée.</p>
+                <a [routerLink]="['/employe/conges']" class="btn-soft">
+                  Déposer une demande
+                </a>
+              </div>
+            } @else {
+              <div class="conge-list">
+                @for (dem of dernieresDemandesConge(); track dem.idDemande) {
+                  <div class="conge-row">
+                    <div class="conge-dates">
+                      <strong class="mono">
+                        {{ formatDateCourte(dem.dateDebut) }} → {{ formatDateCourte(dem.dateFin) }}
+                      </strong>
+                      <small>{{ dem.nombreJoursOuvrables }} jour(s) ouvrable(s)</small>
+                    </div>
+                    <span class="status-pill compact" [ngClass]="getCongeStatutClass(dem.statut)">
+                      {{ getCongeStatutLabel(dem.statut) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        </aside>
       </div>
-    </section>
-
-    <!-- Section: Prochaines Livraisons -->
-    <section class="prochaines-livraisons-section">
-      <div class="section-header">
-        <h2><span class="material-symbols-outlined cl-dark">calendar_month</span> Mes Prochaines Livraisons</h2>
-        <a routerLink="/employe/livraisons" class="link-action">Voir toutes →</a>
-      </div>
-
-      <div *ngIf="prochainesLivraisons().length === 0" class="empty-state">
-        <p>Aucune livraison à venir</p>
-      </div>
-
-      <div *ngIf="prochainesLivraisons().length > 0" class="livraisons-list compact">
-        <div *ngFor="let livraison of prochainesLivraisons()"
-             class="livraison-card-compact"
-             [routerLink]="['/admin/livraisons', livraison.idLivraison]">
-
-          <div class="compact-date">
-            <span class="day">{{ formatDate(livraison.dateLivraison).split(' ')[0] }}</span>
-            <span class="month">{{ formatDate(livraison.dateLivraison).split(' ')[1] }}</span>
-          </div>
-
-          <div class="compact-info">
-            <h4>{{ livraison.titreLivraison }}</h4>
-            <p><span class="material-symbols-outlined  cl-dark">timer</span> {{ formatHeure(livraison.heureLivraison) }} • <span class="material-symbols-outlined cl-dark">location_on</span> {{ livraison.adresseLivraison }}</p>
-          </div>
-
-          <span class="badge"
-                [ngStyle]="{'background-color': getStatutColor(livraison.statutLivraison)}">
-            {{ getStatutLabel(livraison.statutLivraison) }}
-          </span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Section: Notifications Récentes -->
-    <section class="notifications-section">
-      <div class="section-header">
-        <h2><span class="material-symbols-outlined md-36 cl-dark">notifications</span> Notifications Récentes</h2>
-        <a routerLink="/notifications" class="link-action">Voir toutes →</a>
-      </div>
-
-      <div *ngIf="notificationsRecentes().length === 0" class="empty-state">
-        <p>Aucune notification récente</p>
-      </div>
-
-      <div *ngIf="notificationsRecentes().length > 0" class="notifications-list">
-        <div *ngFor="let notif of notificationsRecentes()"
-             class="notification-item"
-             [class.non-lue]="!notif.lue">
-
-          <div class="notif-icon"><span class="material-symbols-outlined  cl-dark">notifications</span></div>
-          <div class="notif-content">
-            <h4>{{ notif.titre }}</h4>
-            <p>{{ notif.message }}</p>
-            <span class="notif-date">{{ formatDate(notif.dateCreation) }}</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
+    }
   </div>
 </div>

@@ -1,420 +1,802 @@
-<!-- src/app/features/pages/catalogue-list/catalogue-list.component.html -->
-
-<div class="catalogue-container">
-
-  <!-- ========== HEADER ========== -->
-  <div class="catalogue-header">
-    <div class="titre-avec-aide">
-      <h1>Notre Catalogue</h1>
-      <button
-        type="button"
-        class="btn-guide-aide"
-        [class.pulse-aide]="afficherPulseGuide()"
-        (click)="relancerGuide()"
-        title="Guide d'utilisation"
-        aria-label="Ouvrir le guide d'utilisation"
-      >
-        <i class="fas fa-question"></i>
-      </button>
-    </div>
-    <p class="subtitle">Découvrez notre sélection de produits disponibles pour vos événements</p>
-    <!--  SÉLECTEUR DE DATES CRITIQUES -->
-    <div id="tour-dates" class="date-selector">
-      <div class="date-input-group">
-        <label for="dateDebut">
-          <i class="fas fa-calendar-alt"></i>
-          Date de début
-        </label>
-        <input
-          type="date"
-          id="dateDebut"
-          [(ngModel)]="dateDebutLocation"
-          (change)="onDatesChange()"
-          class="date-input"
-          [min]="minDate"
-        />
-      </div>
-
-      <div class="date-input-group">
-        <label for="dateFin">
-          <i class="fas fa-calendar-check"></i>
-          Date de fin
-        </label>
-        <input
-          type="date"
-          id="dateFin"
-          [(ngModel)]="dateFinLocation"
-          (change)="onDatesChange()"
-          class="date-input"
-          [min]="dateDebutLocation"
-        />
-      </div>
-
-      <button
-        class="btn-refresh"
-        (click)="chargerCatalogue()"
-        title="Rafraîchir"
-        [disabled]="!dateDebutLocation || !dateFinLocation || isDateDebutSuperieureDateFin()"
-      >
-        <i class="fas fa-sync-alt"></i>
-        Rechercher
-      </button>
-    </div>
-
-    <!-- Badge Panier -->
-    <a id="tour-panier" routerLink="/client/panier" class="panier-badge">
-      <i class="fas fa-shopping-cart"></i>
-      @if (nombreProduits() > 0) {
-        <span class="badge">{{ nombreProduits() }}</span>
-      }
-    </a>
-
-    <div id="tour-ai-banner" class="ai-recommendation-banner">
-      <div class="ai-banner-content">
-        <div class="ai-banner-text">
-      <span class="ai-badge">
-        <i class="fas fa-wand-magic-sparkles"></i>
-      </span>
-
-          <div>
-            <h3>Besoin d’aide pour choisir vos produits ?</h3>
-            <p>Obtenez une recommandation intelligente selon votre événement, vos dates et votre budget.</p>
+<div class="catalogue-page">
+  <div class="catalogue-container">
+    <!-- ==================== EN-TÊTE BOUTIQUE IVOIRE & OR ==================== -->
+    <header class="catalogue-hero">
+      <div class="hero-top-row">
+        <div class="hero-title-block">
+          <span class="hero-eyebrow">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            Collection Événementielle
+          </span>
+          <div class="titre-avec-aide">
+            <h1>Notre Catalogue</h1>
+            <button
+              type="button"
+              class="btn-guide-aide"
+              [class.pulse-aide]="afficherPulseGuide()"
+              (click)="relancerGuide()"
+              title="Guide d'utilisation"
+              aria-label="Ouvrir le guide d'utilisation"
+            >
+              <span class="material-symbols-outlined">help</span>
+            </button>
           </div>
+          <p class="subtitle">
+            Découvrez notre sélection de mobilier, décorations et équipements disponibles selon les dates de votre événement.
+          </p>
         </div>
 
-        <app-ai-recommendation-widget
-          [startDate]="dateDebutLocation"
-          [endDate]="dateFinLocation"
-          [datesValid]="!!dateDebutLocation && !!dateFinLocation && !isDateDebutSuperieureDateFin()"
-        ></app-ai-recommendation-widget>
+        <!-- Badge Panier (sélecteur conservé pour le guide interactif) -->
+        <a id="tour-panier" routerLink="/client/panier" class="panier-badge" aria-label="Accéder à mon panier">
+          <span class="panier-icon-box">
+            <span class="material-symbols-outlined">shopping_bag</span>
+            @if (nombreProduits() > 0) {
+              <span class="badge">{{ nombreProduits() }}</span>
+            }
+          </span>
+          <span class="panier-meta">
+            <span class="panier-label">Mon panier</span>
+            <strong class="panier-total">
+              @if (nombreProduits() > 0) {
+                {{ montantPanier() | number:'1.2-2' }} TND
+              } @else {
+                Vide
+              }
+            </strong>
+          </span>
+          <span class="material-symbols-outlined panier-arrow">arrow_forward</span>
+        </a>
       </div>
-    </div>
-  </div>
 
-  <!-- ========== MESSAGE D'ERREUR ========== -->
-  @if (errorMessage()) {
-    <div class="error-message">
-      <i class="fas fa-exclamation-triangle"></i>
-      {{ errorMessage() }}
-    </div>
-  }
-
-  <!-- ========== LOADING ========== -->
-  @if (isLoading()) {
-    <div class="loading-container">
-      <div class="loader"></div>
-      <p>Chargement des produits disponibles...</p>
-    </div>
-  }
-
-  <!-- ========== CONTENU PRINCIPAL ========== -->
-  @if (!isLoading()) {
-    <div class="catalogue-content">
-
-      <!-- ========== SIDEBAR FILTRES ========== -->
-      <aside id="tour-filtres" class="filtres-sidebar">
-        <div class="filtre-section">
-          <h3>
-            <i class="fas fa-filter"></i>
-            Filtres
-          </h3>
-
-          <!-- Recherche par nom -->
-          <div class="filtre-group">
-            <label for="recherche">Rechercher un produit</label>
+      <!-- Sélecteur de période (sélecteur conservé pour le guide interactif) -->
+      <div id="tour-dates" class="date-selector-card">
+        <div class="date-selector-fields">
+          <div class="date-input-group">
+            <label for="dateDebut">
+              <span class="material-symbols-outlined">calendar_today</span>
+              Date de début
+            </label>
             <input
-              type="text"
-              id="recherche"
-              placeholder="Nom du produit..."
-              [(ngModel)]="rechercheNom"
-              class="search-input"
+              type="date"
+              id="dateDebut"
+              [(ngModel)]="dateDebutLocation"
+              (change)="onDatesChange()"
+              class="date-input"
+              [min]="minDate"
             />
           </div>
 
-          <!--  Catégories avec sélection fonctionnelle -->
-          <div class="filtre-group">
-            <label>Catégories</label>
-            <div class="categorie-list">
-              <button
-                class="categorie-btn"
-                [class.active]="categorieSelectionnee() === null"
-                (click)="selectionnerCategorie(null)"
-              >
-                <i class="fas fa-th"></i>
-                Toutes
-              </button>
-
-              @for (categorie of categories; track categorie) {
-                <button
-                  class="categorie-btn"
-                  [class.active]="categorieSelectionnee() === categorie"
-                  (click)="selectionnerCategorie(categorie)"
-                >
-                  {{ getCategorieLabel(categorie) }}
-                </button>
-              }
-            </div>
+          <div class="date-divider" aria-hidden="true">
+            <span class="material-symbols-outlined">arrow_right_alt</span>
           </div>
 
-          <!-- Filtre prix -->
-          <div class="filtre-group">
-            <label>
-              <i class="fas fa-tag"></i>
-              Prix (TND)
+          <div class="date-input-group">
+            <label for="dateFin">
+              <span class="material-symbols-outlined">event_available</span>
+              Date de fin
             </label>
-
-            <div class="prix-range">
-              <div class="prix-input-group">
-                <label for="prixMin" class="small-label">Min</label>
-                <input
-                  type="number"
-                  id="prixMin"
-                  [(ngModel)]="prixMin"
-                  placeholder="0"
-                  min="0"
-                  class="prix-input"
-                />
-              </div>
-
-              <span class="prix-separator">—</span>
-
-              <div class="prix-input-group">
-                <label for="prixMax" class="small-label">Max</label>
-                <input
-                  type="number"
-                  id="prixMax"
-                  [(ngModel)]="prixMax"
-                  placeholder="1000"
-                  min="0"
-                  class="prix-input"
-                />
-              </div>
-            </div>
+            <input
+              type="date"
+              id="dateFin"
+              [(ngModel)]="dateFinLocation"
+              (change)="onDatesChange()"
+              class="date-input"
+              [min]="dateDebutLocation || minDate"
+            />
           </div>
 
-          <!-- Bouton réinitialiser -->
-          <button class="btn-reset" (click)="reinitialiserFiltres()">
-            <i class="fas fa-redo"></i>
-            Réinitialiser les filtres
+          <button
+            type="button"
+            class="btn-refresh"
+            (click)="chargerCatalogue()"
+            title="Actualiser les disponibilités"
+            [disabled]="!dateDebutLocation || !dateFinLocation || isDateDebutSuperieureDateFin()"
+          >
+            <span class="material-symbols-outlined" [class.spin]="isLoading()">search</span>
+            <span>Rechercher</span>
           </button>
         </div>
-      </aside>
 
-      <!-- ========== GRILLE DE PRODUITS ========== -->
-      <main class="produits-grid-container">
-
-        <!--  Header avec tri à droite -->
-        <div class="resultats-header">
-          <div class="resultats-info">
-            <p>
-              <strong>{{ produitsFiltres().length }}</strong>
-              produit{{ produitsFiltres().length > 1 ? 's' : '' }} disponible{{ produitsFiltres().length > 1 ? 's' : '' }}
-              <br>
-              Du <strong>{{ dateDebutLocation }}</strong> au <strong>{{ dateFinLocation }}</strong>
-            </p>
-          </div>
-
-          <!--  Tri  -->
-          <div class="tri-container">
-            <label for="tri">
-              <i class="fas fa-sort"></i>
-              Trier par
-            </label>
-            <select
-              id="tri"
-              [(ngModel)]="triSelectionne"
-              class="select-tri"
+        <div class="date-selector-footer">
+          <div class="quick-dates">
+            <span class="quick-label">Raccourcis :</span>
+            <button
+              type="button"
+              class="quick-chip"
+              [class.active]="isRaccourciActif('aujourdhui')"
+              (click)="appliquerRaccourciPeriode('aujourdhui')"
             >
-              <option value="">Par défaut</option>
-              <option value="prix-asc">Prix croissant ↑</option>
-              <option value="prix-desc">Prix décroissant ↓</option>
-              <option value="nom-asc">Nom A→Z</option>
-              <option value="nom-desc">Nom Z→A</option>
-            </select>
+              Aujourd'hui
+            </button>
+            <button
+              type="button"
+              class="quick-chip"
+              [class.active]="isRaccourciActif('demain')"
+              (click)="appliquerRaccourciPeriode('demain')"
+            >
+              Demain
+            </button>
+            <button
+              type="button"
+              class="quick-chip"
+              [class.active]="isRaccourciActif('weekend')"
+              (click)="appliquerRaccourciPeriode('weekend')"
+            >
+              Ce week-end
+            </button>
+            <button
+              type="button"
+              class="quick-chip"
+              [class.active]="isRaccourciActif('3jours')"
+              (click)="appliquerRaccourciPeriode('3jours')"
+            >
+              3 jours
+            </button>
           </div>
+
+          @if (getNombreJours() > 0) {
+            <span class="duree-pill">
+              <span class="material-symbols-outlined">schedule</span>
+              {{ getNombreJours() }} jour{{ getNombreJours() > 1 ? 's' : '' }} de location
+            </span>
+          }
         </div>
+      </div>
 
-        <!-- Aucun produit trouvé -->
-        @if (produitsFiltres().length === 0) {
-          <div class="empty-state">
-            <i class="fas fa-inbox"></i>
-            <h3>Aucun produit disponible</h3>
-            <p>Essayez de modifier vos dates ou vos filtres de recherche.</p>
-          </div>
-        }
-
-        <!-- Grille de produits -->
-        @if (produitsFiltres().length > 0) {
-          <div class="produits-grid">
-            @for (produit of produitsFiltres(); track produit.idProduit) {
-              <div class="product-card">
-
-                <!-- Image -->
-                <div class="product-image" (click)="voirDetails(produit.idProduit)">
-                  <img
-                    [src]="getImageUrl(produit)"
-                    [alt]="produit.nomProduit"
-                    (error)="onImageError($event)"
-                  />
-
-                  <!-- Badge de quantité  -->
-                  @if (getQuantiteDisponible(produit.idProduit) !== null) {
-                    @if (getQuantiteDisponible(produit.idProduit) === 0) {
-                      <div class="badge-disponibilite indisponible">
-                        <i class="fas fa-times-circle"></i>
-                        Indisponible
-                      </div>
-                    } @else if (getQuantiteDisponible(produit.idProduit)! <= 5) {
-                      <div class="badge-disponibilite stock-faible">
-                        <i class="fas fa-exclamation-circle"></i>
-                        {{ getQuantiteDisponible(produit.idProduit) }} restant(s)
-                      </div>
-                    } @else {
-                      <div class="badge-disponibilite disponible">
-                        <i class="fas fa-check-circle"></i>
-                        {{ getQuantiteDisponible(produit.idProduit) }} disponible(s)
-                      </div>
-                    }
-                  }
-
-                  <!-- Badge catégorie -->
-                  <div class="badge-categorie">
-                    {{ getCategorieLabel(produit.categorieProduit) }}
-                  </div>
-                </div>
-
-                <!-- Contenu -->
-                <div class="product-content">
-                  <h3 class="product-name" (click)="voirDetails(produit.idProduit)">
-                    {{ produit.nomProduit }}
-                  </h3>
-
-                  <p class="product-description">
-                    {{ produit.descriptionProduit || 'Aucune description disponible' }}
-                  </p>
-
-                  <!-- Footer avec prix et actions -->
-                  <div class="product-footer">
-                    <div class="product-price">
-                      <span class="price-amount">{{ produit.prixUnitaire | number:'1.2-2' }} TND</span>
-                      <span class="price-unit">/ jour</span>
-                    </div>
-
-                    <div class="product-actions">
-                      <!-- Bouton voir détails -->
-                      <button
-                        class="btn-view"
-                        (click)="voirDetails(produit.idProduit)"
-                        title="Voir les détails"
-                      >
-                        <i class="fas fa-eye"></i>
-                      </button>
-
-                      <!--  Bouton ajouter désactivé si indisponible -->
-                      <button
-                        class="btn-add-cart"
-                        (click)="ajouterAuPanier(produit)"
-                        [disabled]="!peutAjouterAuPanier(produit)"
-                        [title]="!peutAjouterAuPanier(produit) ? 'Produit indisponible' : 'Ajouter au panier'"
-                      >
-                        <i class="fas fa-shopping-cart"></i>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
-        }
-      </main>
-    </div>
-  }
-
-  <!-- Modal détails produit -->
-  @if (showProduitModal() && produitSelectionne()) {
-    <div class="modal-overlay" (click)="fermerModal()">
-      <div class="modal-produit" (click)="$event.stopPropagation()">
-        <!-- Header -->
-        <div class="modal-header">
-          <h2>{{ produitSelectionne()!.nomProduit }}</h2>
-          <button class="btn-close-modal" (click)="fermerModal()">
-            <i class="fas fa-times"></i>
-          </button>
-        </div>
-
-        <!-- Body -->
-        <div class="modal-body">
-          <!-- Image et infos principales -->
-          <div class="produit-main-info">
-            @if (produitSelectionne()!.imageProduit) {
-              <div class="produit-image-large">
-                <img
-                  [src]="'http://localhost:8080' + produitSelectionne()!.imageProduit"
-                  [alt]="produitSelectionne()!.nomProduit"
-                />
-              </div>
-            }
-
-            <div class="produit-details">
-              <div class="detail-row">
-                <span class="detail-label">Catégorie :</span>
-                <span class="detail-value">{{ getCategorieLabel(produitSelectionne()!.categorieProduit) }}</span>
-              </div>
-
-              <div class="detail-row">
-                <span class="detail-label">Code :</span>
-                <span class="detail-value">{{ produitSelectionne()!.codeProduit }}</span>
-              </div>
-
-              <div class="detail-row">
-                <span class="detail-label">Prix :</span>
-                <span class="detail-value price">{{ produitSelectionne()!.prixUnitaire | number:'1.2-2' }} TND / jour</span>
-              </div>
-
-              @if (getQuantiteDisponible(produitSelectionne()!.idProduit) !== null) {
-                <div class="detail-row">
-                  <span class="detail-label">Disponibilité :</span>
-                  <span class="detail-value"
-                        [class.text-success]="getQuantiteDisponible(produitSelectionne()!.idProduit)! > 5"
-                        [class.text-warning]="getQuantiteDisponible(produitSelectionne()!.idProduit)! <= 5 && getQuantiteDisponible(produitSelectionne()!.idProduit)! > 0"
-                        [class.text-danger]="getQuantiteDisponible(produitSelectionne()!.idProduit) === 0">
-                  {{ getQuantiteDisponible(produitSelectionne()!.idProduit) }} disponible(s)
-                </span>
-                </div>
-              }
-
-              @if (produitSelectionne()!.descriptionProduit) {
-                <div class="description-section">
-                  <h3>Description</h3>
-                  <p>{{ produitSelectionne()!.descriptionProduit }}</p>
-                </div>
-              }
-
-              <!-- Bouton ajouter au panier -->
-              <button
-                class="btn-add-to-cart-modal"
-                (click)="ajouterAuPanier(produitSelectionne()!); fermerModal()"
-                [disabled]="!peutAjouterAuPanier(produitSelectionne()!)">
-                <i class="fas fa-shopping-cart"></i>
-                {{ peutAjouterAuPanier(produitSelectionne()!) ? 'Ajouter au panier' : 'Indisponible' }}
-              </button>
+      <!-- Bannière Assistant IA (sélecteur conservé pour le guide interactif) -->
+      <div id="tour-ai-banner" class="ai-recommendation-banner">
+        <div class="ai-banner-content">
+          <div class="ai-banner-text">
+            <span class="ai-badge" aria-hidden="true">
+              <span class="material-symbols-outlined">auto_awesome</span>
+            </span>
+            <div>
+              <h3>Besoin d'inspiration pour votre événement ?</h3>
+              <p>
+                Laissez notre assistant IA composer une sélection sur mesure selon vos dates, votre nombre d'invités et votre budget.
+              </p>
             </div>
           </div>
 
-          <!-- Section avis -->
-          <div class="avis-section">
-            <h3>
-              <i class="fas fa-star"></i>
-              Avis des clients
-            </h3>
-            <app-produit-avis-public
-              [idProduit]="produitSelectionne()!.idProduit"
-            ></app-produit-avis-public>
+          <app-ai-recommendation-widget
+            [startDate]="dateDebutLocation"
+            [endDate]="dateFinLocation"
+            [datesValid]="!!dateDebutLocation && !!dateFinLocation && !isDateDebutSuperieureDateFin()"
+          ></app-ai-recommendation-widget>
+        </div>
+      </div>
+    </header>
+
+    <!-- Message d'erreur -->
+    @if (errorMessage()) {
+      <div class="error-message" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+    }
+
+    <!-- Skeleton Loaders -->
+    @if (isLoading()) {
+      <div class="catalogue-content">
+        <aside class="filtres-sidebar skeleton-sidebar" aria-hidden="true">
+          <div class="skeleton-line title"></div>
+          <div class="skeleton-line input"></div>
+          <div class="skeleton-line cat"></div>
+          <div class="skeleton-line cat"></div>
+          <div class="skeleton-line cat"></div>
+          <div class="skeleton-line cat"></div>
+        </aside>
+        <div class="produits-grid-container">
+          <div class="produits-grid" aria-busy="true" aria-label="Chargement des produits disponibles">
+            @for (item of skeletons; track item) {
+              <div class="product-card skeleton-card">
+                <div class="skeleton-media"></div>
+                <div class="skeleton-body">
+                  <div class="skeleton-line title"></div>
+                  <div class="skeleton-line desc"></div>
+                  <div class="skeleton-line desc short"></div>
+                  <div class="skeleton-footer">
+                    <div class="skeleton-line price"></div>
+                    <div class="skeleton-btns"></div>
+                  </div>
+                </div>
+              </div>
+            }
           </div>
         </div>
       </div>
-    </div>
-  }
-</div>
+    }
 
+    <!-- Contenu principal -->
+    @if (!isLoading()) {
+      <!-- Bouton toggle filtres mobile -->
+      <div class="mobile-filter-bar">
+        <button
+          type="button"
+          class="btn-toggle-filtres"
+          (click)="toggleFiltresMobiles()"
+          [attr.aria-expanded]="filtresMobilesOuverts()"
+        >
+          <span class="material-symbols-outlined">tune</span>
+          <span>
+            Filtres
+            @if (nombreFiltresActifs() > 0) {
+              ({{ nombreFiltresActifs() }})
+            }
+          </span>
+          <span class="material-symbols-outlined chevron">
+            {{ filtresMobilesOuverts() ? 'expand_less' : 'expand_more' }}
+          </span>
+        </button>
+
+        @if (hasFiltresActifs()) {
+          <button type="button" class="btn-reset-inline" (click)="reinitialiserFiltres()">
+            Tout effacer
+          </button>
+        }
+      </div>
+
+      <div class="catalogue-content">
+        <!-- Sidebar Filtres (sélecteur conservé pour le guide interactif) -->
+        <aside
+          id="tour-filtres"
+          class="filtres-sidebar"
+          [class.mobile-open]="filtresMobilesOuverts()"
+        >
+          <div class="filtre-section">
+            <div class="sidebar-header">
+              <h3>
+                <span class="material-symbols-outlined">tune</span>
+                Filtres
+              </h3>
+              @if (hasFiltresActifs()) {
+                <span class="active-count-badge">{{ nombreFiltresActifs() }}</span>
+              }
+            </div>
+
+            <!-- Recherche -->
+            <div class="filtre-group">
+              <label for="recherche">Rechercher</label>
+              <div class="input-with-icon">
+                <span class="material-symbols-outlined icon-left">search</span>
+                <input
+                  type="text"
+                  id="recherche"
+                  placeholder="Nom ou description..."
+                  [ngModel]="rechercheNom()"
+                  (ngModelChange)="rechercheNom.set($event)"
+                  class="search-input"
+                />
+                @if (rechercheNom()) {
+                  <button
+                    type="button"
+                    class="clear-input-btn"
+                    (click)="rechercheNom.set('')"
+                    aria-label="Effacer la recherche"
+                  >
+                    <span class="material-symbols-outlined">close</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Catégories -->
+            <div class="filtre-group">
+              <label>Catégories</label>
+              <div class="categorie-list">
+                <button
+                  type="button"
+                  class="categorie-btn"
+                  [class.active]="categorieSelectionnee() === null"
+                  (click)="selectionnerCategorie(null)"
+                >
+                  <span class="cat-left">
+                    <span class="material-symbols-outlined">grid_view</span>
+                    <span>Toutes les catégories</span>
+                  </span>
+                  @if (getNombrePourCategorie(categories[0]) !== null) {
+                    <span class="cat-count">{{ produits().length && !categorieSelectionnee() ? produits().length : '' }}</span>
+                  }
+                </button>
+
+                @for (categorie of categories; track categorie) {
+                  <button
+                    type="button"
+                    class="categorie-btn"
+                    [class.active]="categorieSelectionnee() === categorie"
+                    (click)="selectionnerCategorie(categorie)"
+                  >
+                    <span class="cat-left">
+                      <span class="material-symbols-outlined">{{ getCategorieIcon(categorie) }}</span>
+                      <span>{{ getCategorieLabel(categorie) }}</span>
+                    </span>
+                    @if (getNombrePourCategorie(categorie); as totalCat) {
+                      <span class="cat-count">{{ totalCat }}</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Prix -->
+            <div class="filtre-group">
+              <label>Tarif journalier (TND)</label>
+              <div class="prix-range">
+                <div class="prix-input-group">
+                  <label for="prixMin" class="small-label">Min</label>
+                  <input
+                    type="number"
+                    id="prixMin"
+                    [ngModel]="prixMin()"
+                    (ngModelChange)="onPrixMinChange($event)"
+                    placeholder="0"
+                    min="0"
+                    class="prix-input"
+                  />
+                </div>
+                <span class="prix-separator">—</span>
+                <div class="prix-input-group">
+                  <label for="prixMax" class="small-label">Max</label>
+                  <input
+                    type="number"
+                    id="prixMax"
+                    [ngModel]="prixMax()"
+                    (ngModelChange)="onPrixMaxChange($event)"
+                    placeholder="Max"
+                    min="0"
+                    class="prix-input"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <!-- Disponibles uniquement -->
+            <div class="filtre-group">
+              <label class="toggle-row" for="toggleDispo">
+                <span class="toggle-text">
+                  <span class="material-symbols-outlined">verified</span>
+                  <span>Disponibles uniquement</span>
+                </span>
+                <input
+                  id="toggleDispo"
+                  type="checkbox"
+                  [ngModel]="uniquementDisponibles()"
+                  (ngModelChange)="uniquementDisponibles.set($event)"
+                  class="toggle-checkbox"
+                />
+                <span class="toggle-slider" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <button
+              type="button"
+              class="btn-reset"
+              (click)="reinitialiserFiltres()"
+              [disabled]="!hasFiltresActifs()"
+            >
+              <span class="material-symbols-outlined">restart_alt</span>
+              <span>Réinitialiser les filtres</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Zone Produits -->
+        <main class="produits-grid-container">
+          <div class="resultats-header">
+            <div class="resultats-info">
+              <p class="resultats-count">
+                <strong>{{ produitsFiltres().length }}</strong>
+                article{{ produitsFiltres().length > 1 ? 's' : '' }}
+                @if (categorieSelectionnee()) {
+                  dans <strong>{{ getCategorieLabel(categorieSelectionnee()!) }}</strong>
+                } @else {
+                  disponible{{ produitsFiltres().length > 1 ? 's' : '' }}
+                }
+              </p>
+              @if (dateDebutLocation && dateFinLocation && !isDateDebutSuperieureDateFin()) {
+                <span class="periode-resume">
+                  <span class="material-symbols-outlined">date_range</span>
+                  Du {{ formatDateAffichage(dateDebutLocation) }} au {{ formatDateAffichage(dateFinLocation) }}
+                </span>
+              }
+            </div>
+
+            <div class="tri-container">
+              <label for="tri">
+                <span class="material-symbols-outlined">swap_vert</span>
+                <span>Trier</span>
+              </label>
+              <select
+                id="tri"
+                [ngModel]="triSelectionne()"
+                (ngModelChange)="triSelectionne.set($event)"
+                class="select-tri"
+              >
+                <option value="">Par défaut</option>
+                <option value="prix-asc">Prix croissant</option>
+                <option value="prix-desc">Prix décroissant</option>
+                <option value="dispo-desc">Stock disponible</option>
+                <option value="note-desc">Mieux notés</option>
+                <option value="nom-asc">Nom A → Z</option>
+                <option value="nom-desc">Nom Z → A</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Chips des filtres actifs -->
+          @if (hasFiltresActifs()) {
+            <div class="active-chips-row">
+              @if (categorieSelectionnee()) {
+                <button type="button" class="filter-chip" (click)="selectionnerCategorie(null)">
+                  <span>{{ getCategorieLabel(categorieSelectionnee()!) }}</span>
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+              @if (rechercheNom().trim()) {
+                <button type="button" class="filter-chip" (click)="rechercheNom.set('')">
+                  <span>« {{ rechercheNom().trim() }} »</span>
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+              @if (prixMin() !== null) {
+                <button type="button" class="filter-chip" (click)="prixMin.set(null)">
+                  <span>Min {{ prixMin() }} TND</span>
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+              @if (prixMax() !== null) {
+                <button type="button" class="filter-chip" (click)="prixMax.set(null)">
+                  <span>Max {{ prixMax() }} TND</span>
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+              @if (uniquementDisponibles()) {
+                <button type="button" class="filter-chip" (click)="uniquementDisponibles.set(false)">
+                  <span>En stock uniquement</span>
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+              <button type="button" class="chip-clear-all" (click)="reinitialiserFiltres()">
+                Tout effacer
+              </button>
+            </div>
+          }
+
+          <!-- État vide -->
+          @if (produitsFiltres().length === 0) {
+            <div class="empty-state">
+              <div class="empty-icon-box">
+                <span class="material-symbols-outlined">inventory_2</span>
+              </div>
+              <h3>Aucun article ne correspond à votre sélection</h3>
+              <p>Essayez d'élargir vos dates de location ou d'ajuster vos filtres de recherche.</p>
+              @if (hasFiltresActifs()) {
+                <button type="button" class="btn-empty-reset" (click)="reinitialiserFiltres()">
+                  <span class="material-symbols-outlined">restart_alt</span>
+                  <span>Réinitialiser les filtres</span>
+                </button>
+              }
+            </div>
+          }
+
+          <!-- Grille Produits -->
+          @if (produitsFiltres().length > 0) {
+            <div class="produits-grid">
+              @for (produit of produitsFiltres(); track produit.idProduit) {
+                <article
+                  class="product-card"
+                  [class.produit-indisponible]="estIndisponiblePourPeriode(produit.idProduit)"
+                >
+                  <!-- Zone Image -->
+                  <div class="product-image" (click)="voirDetails(produit.idProduit)">
+                    <img
+                      [src]="getImageUrl(produit)"
+                      [alt]="produit.nomProduit"
+                      loading="lazy"
+                      (error)="onImageError($event)"
+                    />
+
+                    <!-- Badge Catégorie -->
+                    <span class="badge-categorie">
+                      {{ getCategorieLabel(produit.categorieProduit) }}
+                    </span>
+
+                    <!-- Badge Disponibilité -->
+                    @if (estDisponibiliteEnErreur(produit.idProduit)) {
+                      <span class="badge-disponibilite erreur">
+                        <span class="material-symbols-outlined">help</span>
+                        À vérifier
+                      </span>
+                    } @else if (getQuantiteDisponible(produit.idProduit) === null) {
+                      <span class="badge-disponibilite loading">
+                        <span class="mini-dot"></span>
+                        Stock...
+                      </span>
+                    } @else if (estIndisponiblePourPeriode(produit.idProduit)) {
+                      <span class="badge-disponibilite indisponible">
+                        <span class="material-symbols-outlined">block</span>
+                        Indisponible
+                      </span>
+                    } @else if (estStockLimite(produit.idProduit)) {
+                      <span class="badge-disponibilite limite">
+                        <span class="material-symbols-outlined">bolt</span>
+                        Plus que {{ getQuantiteDisponible(produit.idProduit) }}
+                      </span>
+                    } @else {
+                      <span class="badge-disponibilite disponible">
+                        <span class="material-symbols-outlined">check_circle</span>
+                        {{ getQuantiteDisponible(produit.idProduit) }} dispo
+                      </span>
+                    }
+
+                    <!-- Voile discret au survol -->
+                    <div class="image-hover-hint">
+                      <span>Voir fiche</span>
+                      <span class="material-symbols-outlined">arrow_outward</span>
+                    </div>
+                  </div>
+
+                  <!-- Corps de carte -->
+                  <div class="product-content">
+                    <div class="product-title-row">
+                      <h3 class="product-name" (click)="voirDetails(produit.idProduit)">
+                        {{ produit.nomProduit }}
+                      </h3>
+                      @if (produit.moyenneNotes && produit.moyenneNotes > 0) {
+                        <span class="card-rating" title="Note moyenne des clients">
+                          <span class="material-symbols-outlined">star</span>
+                          {{ produit.moyenneNotes | number:'1.1-1' }}
+                        </span>
+                      }
+                    </div>
+
+                    <p class="product-description">
+                      {{ produit.descriptionProduit || 'Pièce sélectionnée par Elegant Hive pour sublimer vos réceptions.' }}
+                    </p>
+
+                    @if (getQuantiteDansPanier(produit.idProduit) > 0) {
+                      <div class="in-cart-pill">
+                        <span class="material-symbols-outlined">shopping_bag</span>
+                        <span>
+                          {{ getQuantiteDansPanier(produit.idProduit) }} déjà dans votre panier
+                        </span>
+                      </div>
+                    }
+
+                    <div class="product-footer">
+                      <div class="product-price">
+                        <span class="price-amount">{{ produit.prixUnitaire | number:'1.2-2' }} <small>TND</small></span>
+                        <span class="price-unit">par jour</span>
+                      </div>
+
+                      <div class="product-actions">
+                        <!-- Sélecteur .btn-view conservé pour le guide interactif -->
+                        <button
+                          type="button"
+                          class="btn-view"
+                          (click)="voirDetails(produit.idProduit)"
+                          title="Voir la fiche et les avis"
+                          [attr.aria-label]="'Voir les détails de ' + produit.nomProduit"
+                        >
+                          <span class="material-symbols-outlined">visibility</span>
+                        </button>
+
+                        <!-- Sélecteur .btn-add-cart conservé pour le guide interactif -->
+                        <button
+                          type="button"
+                          class="btn-add-cart"
+                          (click)="ajouterAuPanier(produit)"
+                          [disabled]="!peutAjouterAuPanier(produit)"
+                          [title]="getTooltipAjout(produit)"
+                          [attr.aria-label]="getTooltipAjout(produit) + ' : ' + produit.nomProduit"
+                        >
+                          <span
+                            class="material-symbols-outlined"
+                            [class.spin]="ajoutEnCoursId() === produit.idProduit"
+                          >
+                            {{
+                              ajoutEnCoursId() === produit.idProduit
+                                ? 'progress_activity'
+                                : 'add_shopping_cart'
+                            }}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              }
+            </div>
+          }
+        </main>
+      </div>
+    }
+
+    <!-- ==================== MODALE DÉTAILS PRODUIT ==================== -->
+    @if (showProduitModal() && produitSelectionne(); as produit) {
+      <div class="modal-overlay" (click)="fermerModal()">
+        <div
+          class="modal-produit"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="modal-produit-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-cat-chip">{{ getCategorieLabel(produit.categorieProduit) }}</span>
+              <h2 id="modal-produit-title">{{ produit.nomProduit }}</h2>
+            </div>
+            <button
+              type="button"
+              class="btn-close-modal"
+              (click)="fermerModal()"
+              aria-label="Fermer la fiche produit"
+            >
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+
+          <div class="modal-body">
+            <div class="produit-main-info">
+              <div class="modal-media">
+                <img
+                  [src]="getImageUrl(produit)"
+                  [alt]="produit.nomProduit"
+                  (error)="onImageError($event)"
+                />
+                @if (estIndisponiblePourPeriode(produit.idProduit)) {
+                  <span class="modal-status-overlay indispo">
+                    <span class="material-symbols-outlined">block</span>
+                    Indisponible
+                  </span>
+                }
+              </div>
+
+              <div class="modal-details-panel">
+                <div class="modal-price-card">
+                  <div>
+                    <span class="price-label">Tarif journalier</span>
+                    <div class="modal-price-main">
+                      {{ produit.prixUnitaire | number:'1.2-2' }} <span>TND / jour</span>
+                    </div>
+                  </div>
+                  @if (getNombreJours() > 0) {
+                    <div class="estimation-box">
+                      <span class="price-label">
+                        Estimation ({{ quantiteModal() }} × {{ getNombreJours() }} j)
+                      </span>
+                      <strong>
+                        {{ (produit.prixUnitaire * quantiteModal() * getNombreJours()) | number:'1.2-2' }} TND
+                      </strong>
+                    </div>
+                  }
+                </div>
+
+                <div class="modal-meta-list">
+                  <div class="meta-row">
+                    <span class="meta-label">
+                      <span class="material-symbols-outlined">date_range</span>
+                      Période choisie
+                    </span>
+                    <span class="meta-value">
+                      {{ formatDateAffichage(dateDebutLocation) }} → {{ formatDateAffichage(dateFinLocation) }}
+                    </span>
+                  </div>
+
+                  @if (getQuantiteDisponible(produit.idProduit) !== null) {
+                    <div class="meta-row">
+                      <span class="meta-label">
+                        <span class="material-symbols-outlined">inventory</span>
+                        Stock disponible
+                      </span>
+                      <span
+                        class="stock-pill"
+                        [class.ok]="getQuantiteDisponible(produit.idProduit)! > 5"
+                        [class.warn]="estStockLimite(produit.idProduit)"
+                        [class.ko]="estIndisponiblePourPeriode(produit.idProduit)"
+                      >
+                        {{ getQuantiteDisponible(produit.idProduit) }} unité(s)
+                      </span>
+                    </div>
+                  }
+
+                  @if (getQuantiteDansPanier(produit.idProduit) > 0) {
+                    <div class="meta-row">
+                      <span class="meta-label">
+                        <span class="material-symbols-outlined">shopping_bag</span>
+                        Déjà au panier
+                      </span>
+                      <span class="meta-value highlight-gold">
+                        {{ getQuantiteDansPanier(produit.idProduit) }} unité(s)
+                      </span>
+                    </div>
+                  }
+                </div>
+
+                @if (produit.descriptionProduit) {
+                  <div class="description-section">
+                    <h3>Description</h3>
+                    <p>{{ produit.descriptionProduit }}</p>
+                  </div>
+                }
+
+                <div class="modal-purchase-bar">
+                  @if (getMaxAjoutable(produit) > 0) {
+                    <div class="qty-picker" aria-label="Sélectionner la quantité">
+                      <button
+                        type="button"
+                        (click)="decrementerQuantiteModal()"
+                        [disabled]="quantiteModal() <= 1"
+                        aria-label="Diminuer la quantité"
+                      >
+                        <span class="material-symbols-outlined">remove</span>
+                      </button>
+                      <input
+                        type="number"
+                        [ngModel]="quantiteModal()"
+                        (ngModelChange)="onQuantiteModalInput(produit, $event)"
+                        min="1"
+                        [max]="getMaxAjoutable(produit)"
+                      />
+                      <button
+                        type="button"
+                        (click)="incrementerQuantiteModal(produit)"
+                        [disabled]="quantiteModal() >= getMaxAjoutable(produit)"
+                        aria-label="Augmenter la quantité"
+                      >
+                        <span class="material-symbols-outlined">add</span>
+                      </button>
+                    </div>
+                  }
+
+                  <button
+                    type="button"
+                    class="btn-add-to-cart-modal"
+                    (click)="ajouterAuPanier(produit, quantiteModal(), true)"
+                    [disabled]="!peutAjouterAuPanier(produit, quantiteModal())"
+                  >
+                    <span
+                      class="material-symbols-outlined"
+                      [class.spin]="ajoutEnCoursId() === produit.idProduit"
+                    >
+                      {{
+                        ajoutEnCoursId() === produit.idProduit
+                          ? 'progress_activity'
+                          : 'add_shopping_cart'
+                      }}
+                    </span>
+                    <span>
+                      @if (ajoutEnCoursId() === produit.idProduit) {
+                        Vérification...
+                      } @else if (peutAjouterAuPanier(produit, quantiteModal())) {
+                        Ajouter au panier
+                      } @else if (estIndisponiblePourPeriode(produit.idProduit)) {
+                        Indisponible à ces dates
+                      } @else {
+                        Maximum déjà au panier
+                      }
+                    </span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section Avis intégrée -->
+            <section class="avis-section">
+              <div class="avis-section-head">
+                <span class="material-symbols-outlined">star</span>
+                <h3>Avis des clients</h3>
+              </div>
+              <app-produit-avis-public
+                [idProduit]="produit.idProduit"
+                [embedded]="true"
+              ></app-produit-avis-public>
+            </section>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+</div>
 <app-footer></app-footer>

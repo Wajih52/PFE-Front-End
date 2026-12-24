@@ -1,103 +1,189 @@
-<!-- src/app/features/dashboard/dashboard.component.html -->
-
 <div class="dashboard-container">
-  <!-- Loading State -->
-  <div *ngIf="isLoading" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement de vos informations...</p>
-  </div>
+  <!-- En-tête de bienvenue Admin -->
+  <header class="dashboard-hero">
+    <div class="hero-identity">
+      <div class="avatar-wrapper">
+        @if (userImage()) {
+          <img [src]="userImage()" [alt]="userName()" class="avatar-img" (error)="userImage.set('')" />
+        } @else {
+          <span class="avatar-initials">{{ userInitials() }}</span>
+        }
+        <span class="status-dot" title="Session active"></span>
+      </div>
 
-  <!-- Main Content -->
-  <main *ngIf="!isLoading" class="dashboard-main">
-
-    <!-- Welcome Section -->
-    <section class="welcome-section">
-      <div class="avatar">
-        <img *ngIf="userImage" [src]="userImage" [alt]="userName">
-        <div *ngIf="!userImage" class="avatar-placeholder">
-          {{ getUserInitials() }}
+      <div class="identity-details">
+        <div class="badge-row">
+          <span class="role-pill">
+            <span class="material-symbols-outlined">shield_person</span>
+            {{ userRoles().join(' · ') || 'ADMIN' }}
+          </span>
+          @if (userCode()) {
+            <span class="code-pill">{{ userCode() }}</span>
+          }
         </div>
+        <h1>Bonjour, {{ userName() }}</h1>
+        <p class="subtitle">
+          <span class="material-symbols-outlined">mail</span>
+          {{ userEmail() }}
+          <span class="separator">•</span>
+          <span>Mis à jour à {{ lastUpdated() | date:'HH:mm' }}</span>
+        </p>
       </div>
-      <div class="welcome-text">
-        <h1> Bienvenue, {{ userName }} !</h1>
-        <p>Vous êtes connecté avec succès à votre espace.</p>
-      </div>
+    </div>
+
+    <div class="hero-actions">
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="chargerIndicateurs(true)"
+        [disabled]="isRefreshing()"
+        title="Actualiser les données">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+        <span>Actualiser</span>
+      </button>
+
+      <a routerLink="/admin/statistiques" class="btn-analytics">
+        <span class="material-symbols-outlined">monitoring</span>
+        <span>Analytique & IA</span>
+      </a>
+
+      <button
+        type="button"
+        class="btn-logout"
+        (click)="logout()"
+        [disabled]="isLoggingOut()">
+        <span class="material-symbols-outlined">logout</span>
+        <span>{{ isLoggingOut() ? 'Déconnexion...' : 'Déconnexion' }}</span>
+      </button>
+    </div>
+  </header>
+
+  @if (isLoading()) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Chargement de votre espace d'administration...</p>
+    </div>
+  } @else {
+    <!-- Ligne 1 : Cartes KPIs principales -->
+    <section class="kpi-grid">
+      <a routerLink="/admin/reservations" class="kpi-card kpi-gold">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">event_available</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Réservations confirmées</span>
+          <div class="kpi-value">{{ reservationsConfirmees() }}</div>
+          <span class="kpi-meta">Sur {{ totalReservations() }} réservations totales</span>
+        </div>
+      </a>
+
+      <a routerLink="/admin/devis-validation" class="kpi-card kpi-amber" [class.has-alert]="devisEnAttente() > 0">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">request_quote</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Devis en attente</span>
+          <div class="kpi-value">{{ devisEnAttente() }}</div>
+          <span class="kpi-meta">
+            {{ devisEnAttente() > 0 ? 'Validation requise' : 'Aucun devis en attente' }}
+          </span>
+        </div>
+      </a>
+
+      <a routerLink="/admin/paiements" class="kpi-card kpi-emerald">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">account_balance_wallet</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Encaissements validés</span>
+          <div class="kpi-value">{{ chiffreAffairesEncaisse() | number:'1.0-0' }} <small>TND</small></div>
+          <span class="kpi-meta">{{ paiementsEnAttente() }} paiement(s) à vérifier</span>
+        </div>
+      </a>
+
+      <a routerLink="/admin/reclamations" class="kpi-card kpi-slate">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">support_agent</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-label">Qualité & Support</span>
+          <div class="kpi-value">{{ reclamationsActives() + avisEnAttente() }}</div>
+          <span class="kpi-meta">{{ reclamationsActives() }} réclamation(s) · {{ avisEnAttente() }} avis</span>
+        </div>
+      </a>
     </section>
 
-    <!-- User Info Card -->
-    <section class="info-section">
-      <div class="info-card">
-        <h2><span class="material-symbols-outlined md-48 cl-dark">article_person</span> Informations du compte</h2>
-
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="info-label">Email :</span>
-            <span class="info-value">{{ userEmail }}</span>
+    <!-- Ligne 2 : Centre d'Actions Prioritaires -->
+    <section class="priority-section">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="material-symbols-outlined">notifications_active</span>
+          <div>
+            <h2>Centre d'actions prioritaires</h2>
+            <p>Éléments nécessitant votre validation ou suivi immédiat</p>
           </div>
+        </div>
+        <span class="pending-counter" [class.all-clear]="totalActionsRequises() === 0">
+          {{ totalActionsRequises() }} action(s) en attente
+        </span>
+      </div>
 
-          <div class="info-item">
-            <span class="info-label">Code utilisateur :</span>
-            <span class="info-value">{{ userCode }}</span>
-          </div>
+      <div class="priority-list">
+        @for (item of actionsPrioritaires(); track item.route) {
+          <a [routerLink]="item.route" class="priority-row" [class.is-active]="item.count > 0">
+            <div class="priority-left">
+              <div class="priority-icon" [ngClass]="'severity-' + item.severity">
+                <span class="material-symbols-outlined">{{ item.icon }}</span>
+              </div>
+              <div class="priority-info">
+                <h3>{{ item.label }}</h3>
+                <p>{{ item.description }}</p>
+              </div>
+            </div>
 
-          <div class="info-item" *ngIf="userPhone">
-            <span class="info-label">Téléphone :</span>
-            <span class="info-value">{{ userPhone }}</span>
-          </div>
-
-          <div class="info-item">
-            <span class="info-label">Rôle(s) :</span>
-            <span class="info-value">
-              <span
-                *ngFor="let role of userRoles"
-                class="role-badge"
-                [class.role-admin]="role === 'ADMIN'"
-                [class.role-client]="role === 'CLIENT'"
-                [class.role-employe]="role === 'EMPLOYE'"
-              >
-                {{ role }}
+            <div class="priority-right">
+              <span class="count-badge" [class.zero]="item.count === 0">
+                {{ item.count }}
               </span>
-            </span>
+              <span class="material-symbols-outlined arrow-icon">chevron_right</span>
+            </div>
+          </a>
+        }
+      </div>
+    </section>
+
+    <!-- Ligne 3 : Navigation rapide par pôles -->
+    <section class="modules-section">
+      <div class="section-header">
+        <div class="section-title">
+          <span class="material-symbols-outlined">grid_view</span>
+          <div>
+            <h2>Accès rapides aux modules</h2>
+            <p>Naviguez directement vers les espaces de gestion de l'agence</p>
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- Quick Actions -->
-    <section class="actions-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">drag_indicator</span> Actions rapides</h2>
+      <div class="modules-grid">
+        @for (group of moduleGroups; track group.title) {
+          <div class="module-card">
+            <div class="module-card-header">
+              <span class="material-symbols-outlined">{{ group.icon }}</span>
+              <h3>{{ group.title }}</h3>
+            </div>
 
-      <div class="actions-grid">
-        <div class="action-card" *ngIf="hasRole('CLIENT')">
-          <h3>🎊 Mes Réservations</h3>
-          <p>Consultez vos événements</p>
-          <button class="btn-action">Voir</button>
-        </div>
-
-        <div class="action-card" *ngIf="hasRole('CLIENT')">
-          <h3><span class="material-symbols-outlined  cl-dark">box</span> Catalogue</h3>
-          <p>Parcourir les produits</p>
-          <button class="btn-action">Explorer</button>
-        </div>
-
-        <div class="action-card" *ngIf="hasRole('ADMIN')">
-          <h3><span class="material-symbols-outlined  cl-dark">supervised_user_circle</span> Utilisateurs</h3>
-          <p>Gérer les utilisateurs</p>
-          <button class="btn-action" routerLink="/admin/users">Gérer</button>
-        </div>
-
-        <div class="action-card">
-          <h3><span class="material-symbols-outlined  cl-dark">settings</span> Mon Profil</h3>
-          <p>Modifier mes informations</p>
-          <button class="btn-action" routerLink="/profile">Éditer</button>
-        </div>
+            <div class="module-links">
+              @for (link of group.links; track link.route) {
+                <a [routerLink]="link.route" class="module-link">
+                  <span class="material-symbols-outlined link-icon">{{ link.icon }}</span>
+                  <span class="link-label">{{ link.label }}</span>
+                  <span class="material-symbols-outlined link-arrow">arrow_forward</span>
+                </a>
+              }
+            </div>
+          </div>
+        }
       </div>
     </section>
-
-  </main>
-
-  <!-- Footer -->
-  <footer class="dashboard-footer">
-    <p>&copy; 2025 Elegant Hive - Agence Événementielle</p>
-  </footer>
+  }
 </div>

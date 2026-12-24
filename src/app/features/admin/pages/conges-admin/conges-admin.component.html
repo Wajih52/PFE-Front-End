@@ -1,97 +1,186 @@
-<link rel="stylesheet" href="conges-admin.component.scss">
 <div class="conges-admin-container">
-  <!-- En-tête -->
-  <div class="admin-header">
-    <div class="header-title">
-      <h1>
-        <span class="material-symbols-outlined md-48">beach_access</span>
-        Gestion des Congés & Soldes
-      </h1>
-      <p>Validez les demandes de congés et gérez le quota annuel de vos employés</p>
+  <!-- ==========================================
+       EN-TÊTE
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">beach_access</span>
+      </div>
+      <div>
+        <h1>Gestion des Congés &amp; Soldes</h1>
+        <p class="subtitle">Validation des demandes d'absence et suivi des quotas annuels de l'équipe</p>
+      </div>
     </div>
-    <a routerLink="/admin/pointages" class="btn-back">
-      <span class="material-symbols-outlined">arrow_back</span>
-      Retour aux Pointages
-    </a>
-  </div>
 
-  <!-- Cartes KPI -->
-  <div class="stats-grid">
-    <div class="stat-card stat-attente">
-      <span class="material-symbols-outlined stat-icon">hourglass_top</span>
-      <div>
-        <div class="stat-value">{{ stats().enAttente }}</div>
-        <div class="stat-label">En attente</div>
-      </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-action btn-refresh-icon"
+        (click)="rafraichirTout()"
+        [disabled]="isRefreshing() || isLoading()"
+        title="Actualiser les données">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+      </button>
+
+      <a routerLink="/admin/pointages" class="btn-action btn-back">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Retour aux Pointages</span>
+      </a>
     </div>
-    <div class="stat-card stat-acceptees">
-      <span class="material-symbols-outlined stat-icon">check_circle</span>
-      <div>
-        <div class="stat-value">{{ stats().acceptees }}</div>
-        <div class="stat-label">Acceptées</div>
+  </header>
+
+  <!-- ==========================================
+       CARTES KPI INTERACTIVES
+       ========================================== -->
+  <section class="stats-grid">
+    <div
+      class="stat-card stat-total"
+      [class.selected]="activeTab() === 'demandes' && filtreStatut() === 'TOUTES'"
+      (click)="filtrerParKpi('TOUTES')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">folder_managed</span>
       </div>
-    </div>
-    <div class="stat-card stat-refusees">
-      <span class="material-symbols-outlined stat-icon">cancel</span>
-      <div>
-        <div class="stat-value">{{ stats().refusees }}</div>
-        <div class="stat-label">Refusées</div>
-      </div>
-    </div>
-    <div class="stat-card stat-total">
-      <span class="material-symbols-outlined stat-icon">folder_Shared</span>
-      <div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats().total }}</div>
-        <div class="stat-label">Total demandes</div>
+        <div class="stat-label">Total des demandes</div>
       </div>
     </div>
-  </div>
 
-  <!-- Onglets de navigation -->
-  <div class="view-navigation">
-    <button class="nav-btn" [class.active]="activeTab() === 'demandes'" (click)="activeTab.set('demandes')">
-      <span class="material-symbols-outlined">list_alt</span>
-      Demandes & Historique ({{ stats().enAttente }} en attente)
-    </button>
-    <button class="nav-btn" [class.active]="activeTab() === 'soldes'" (click)="activeTab.set('soldes')">
-      <span class="material-symbols-outlined">manage_accounts</span>
-      Quotas & Soldes par Employé
-    </button>
-  </div>
+    <div
+      class="stat-card stat-attente"
+      [class.selected]="activeTab() === 'demandes' && filtreStatut() === StatutDemandeConge.EN_ATTENTE"
+      (click)="filtrerParKpi(StatutDemandeConge.EN_ATTENTE)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">hourglass_top</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().enAttente }}</div>
+        <div class="stat-label">En attente de validation</div>
+      </div>
+    </div>
 
-  <!-- ========================================== -->
-  <!-- ONGLET 1 : DEMANDES & HISTORIQUE           -->
-  <!-- ========================================== -->
+    <div
+      class="stat-card stat-acceptee"
+      [class.selected]="activeTab() === 'demandes' && filtreStatut() === StatutDemandeConge.ACCEPTEE"
+      (click)="filtrerParKpi(StatutDemandeConge.ACCEPTEE)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().acceptees }}</div>
+        <div class="stat-label">Demandes acceptées</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-refusee"
+      [class.selected]="activeTab() === 'demandes' && filtreStatut() === StatutDemandeConge.REFUSEE"
+      (click)="filtrerParKpi(StatutDemandeConge.REFUSEE)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">cancel</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().refusees }}</div>
+        <div class="stat-label">Demandes refusées</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       NAVIGATION PAR ONGLETS
+       ========================================== -->
+  <nav class="views-navigation">
+    <button
+      type="button"
+      class="view-tab"
+      [class.active]="activeTab() === 'demandes'"
+      (click)="activeTab.set('demandes')">
+      <span class="material-symbols-outlined">fact_check</span>
+      <span>Demandes de congés</span>
+      @if (stats().enAttente > 0) {
+        <span class="tab-count pending">{{ stats().enAttente }}</span>
+      } @else {
+        <span class="tab-count">{{ demandes().length }}</span>
+      }
+    </button>
+
+    <button
+      type="button"
+      class="view-tab"
+      [class.active]="activeTab() === 'soldes'"
+      (click)="activeTab.set('soldes')">
+      <span class="material-symbols-outlined">account_balance_wallet</span>
+      <span>Soldes &amp; Quotas annuels</span>
+      <span class="tab-count">{{ employes().length }}</span>
+    </button>
+  </nav>
+
+  <!-- ==========================================
+       ONGLET 1 : DEMANDES DE CONGÉS
+       ========================================== -->
   @if (activeTab() === 'demandes') {
-    <div class="card">
-      <div class="filters-bar">
-        <div class="filter-buttons">
-          <button class="filter-btn" [class.active]="filtreStatut() === 'TOUTES'" (click)="filtreStatut.set('TOUTES')">
-            Toutes
-          </button>
-          <button class="filter-btn" [class.active]="filtreStatut() === StatutDemandeConge.EN_ATTENTE" (click)="filtreStatut.set(StatutDemandeConge.EN_ATTENTE)">
-            En attente
-          </button>
-          <button class="filter-btn" [class.active]="filtreStatut() === StatutDemandeConge.ACCEPTEE" (click)="filtreStatut.set(StatutDemandeConge.ACCEPTEE)">
-            Acceptées
-          </button>
-          <button class="filter-btn" [class.active]="filtreStatut() === StatutDemandeConge.REFUSEE" (click)="filtreStatut.set(StatutDemandeConge.REFUSEE)">
-            Refusées
-          </button>
+    <!-- Barre de filtres -->
+    <section class="card filters-card">
+      <div class="filters-toolbar">
+        <div class="search-box">
+          <span class="material-symbols-outlined search-icon">search</span>
+          <input
+            type="text"
+            placeholder="Rechercher un employé, un poste ou un motif..."
+            [ngModel]="rechercheTexte()"
+            (ngModelChange)="rechercheTexte.set($event); currentPage.set(1)" />
         </div>
 
-        <input
-          type="text"
-          class="search-input"
-          placeholder="🔍 Rechercher un employé ou motif..."
-          [ngModel]="rechercheTexte()"
-          (ngModelChange)="rechercheTexte.set($event)">
-      </div>
+        <div class="filter-controls">
+          <select
+            [ngModel]="filtreStatut()"
+            (ngModelChange)="filtreStatut.set($event); currentPage.set(1)">
+            <option value="TOUTES">Tous les statuts ({{ stats().total }})</option>
+            <option [value]="StatutDemandeConge.EN_ATTENTE">
+              En attente ({{ stats().enAttente }})
+            </option>
+            <option [value]="StatutDemandeConge.ACCEPTEE">
+              Acceptées ({{ stats().acceptees }})
+            </option>
+            <option [value]="StatutDemandeConge.REFUSEE">
+              Refusées ({{ stats().refusees }})
+            </option>
+          </select>
 
-      @if (demandesFiltrees().length === 0) {
-        <div class="no-data">
-          <span class="material-symbols-outlined md-48">inbox</span>
-          <p>Aucune demande de congé trouvée.</p>
+          @if (filtreStatut() !== 'TOUTES' || rechercheTexte().trim() !== '') {
+            <button
+              type="button"
+              class="btn-reset-filters"
+              (click)="reinitialiserFiltresDemandes()">
+              <span class="material-symbols-outlined">restart_alt</span>
+              <span>Réinitialiser</span>
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Tableau des demandes -->
+    <section class="card table-card">
+      @if (isLoading()) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Chargement des demandes de congés...</p>
+        </div>
+      } @else if (demandesPaginees().length === 0) {
+        <div class="empty-state">
+          <span class="material-symbols-outlined">event_available</span>
+          <h3>Aucune demande trouvée</h3>
+          <p>Aucune demande de congé ne correspond à vos critères de filtrage.</p>
+          @if (filtreStatut() !== 'TOUTES' || rechercheTexte().trim() !== '') {
+            <button
+              type="button"
+              class="btn-secondary"
+              (click)="reinitialiserFiltresDemandes()">
+              Afficher toutes les demandes
+            </button>
+          }
         </div>
       } @else {
         <div class="table-responsive">
@@ -100,46 +189,91 @@
             <tr>
               <th>Employé</th>
               <th>Période demandée</th>
-              <th>Jours ouvrables</th>
+              <th>Durée</th>
               <th>Solde actuel</th>
               <th>Motif</th>
               <th>Statut</th>
-              <th>Actions</th>
+              <th class="text-right">Décision</th>
             </tr>
             </thead>
             <tbody>
-              @for (d of demandesFiltrees(); track d.idDemande) {
-                <tr>
-                  <td class="employe-col">
-                    <strong>{{ d.nomCompletEmploye }}</strong>
-                    @if (d.posteEmploye) {
-                      <small>{{ d.posteEmploye }}</small>
-                    }
-                  </td>
+              @for (d of demandesPaginees(); track d.idDemande) {
+                <tr [class.pending-row]="d.statut === StatutDemandeConge.EN_ATTENTE">
                   <td>
-                    Du <strong>{{ d.dateDebut | date:'dd/MM/yyyy' }}</strong>
-                    au <strong>{{ d.dateFin | date:'dd/MM/yyyy' }}</strong>
+                    <div class="employe-cell">
+                      <div class="mini-avatar">
+                        {{ getInitialsFromFullName(d.nomCompletEmploye) }}
+                      </div>
+                      <div>
+                        <strong>{{ d.nomCompletEmploye }}</strong>
+                        @if (d.posteEmploye) {
+                          <small>{{ d.posteEmploye }}</small>
+                        }
+                      </div>
+                    </div>
                   </td>
-                  <td><strong>{{ d.nombreJoursOuvrables }} j</strong></td>
+
                   <td>
-                    <span class="solde-pill">{{ d.soldeCongesRestant }} j restants</span>
+                    <div class="periode-cell">
+                      <span class="material-symbols-outlined">date_range</span>
+                      <span>
+                        Du <strong>{{ formatDateFr(d.dateDebut) }}</strong> au
+                        <strong>{{ formatDateFr(d.dateFin) }}</strong>
+                      </span>
+                    </div>
                   </td>
-                  <td>{{ d.motif }}</td>
+
                   <td>
-                    <span class="badge" [ngClass]="getBadgeClass(d.statut)">
-                      {{ statutLabels[d.statut] }}
+                    <span class="days-pill">{{ d.nombreJoursOuvrables }} j ouvrable(s)</span>
+                  </td>
+
+                  <td>
+                    <span
+                      class="solde-chip"
+                      [class.low-solde]="d.soldeCongesRestant < d.nombreJoursOuvrables && d.statut === StatutDemandeConge.EN_ATTENTE">
+                      {{ d.soldeCongesRestant }} j
                     </span>
                   </td>
+
+                  <td>
+                    <span class="motif-text" [title]="d.motif">{{ d.motif }}</span>
+                  </td>
+
+                  <td>
+                    <span class="statut-badge" [ngClass]="getBadgeClass(d.statut)">
+                      <span class="material-symbols-outlined">{{ getStatutIcon(d.statut) }}</span>
+                      <span>{{ statutLabels[d.statut] }}</span>
+                    </span>
+                  </td>
+
                   <td class="actions-col">
                     @if (d.statut === StatutDemandeConge.EN_ATTENTE) {
-                      <button class="btn-icon btn-accept" (click)="traiterDemande(d, true)" title="Accepter">
-                        <span class="material-symbols-outlined">check</span> Accepter
-                      </button>
-                      <button class="btn-icon btn-reject" (click)="traiterDemande(d, false)" title="Refuser">
-                        <span class="material-symbols-outlined">close</span> Refuser
-                      </button>
+                      <div class="decision-actions">
+                        <button
+                          type="button"
+                          class="btn-decision btn-accept"
+                          (click)="traiterDemande(d, true)"
+                          [disabled]="isLoading()"
+                          title="Accepter la demande">
+                          <span class="material-symbols-outlined">check</span>
+                          <span>Accepter</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          class="btn-decision btn-reject"
+                          (click)="traiterDemande(d, false)"
+                          [disabled]="isLoading()"
+                          title="Refuser la demande">
+                          <span class="material-symbols-outlined">close</span>
+                          <span>Refuser</span>
+                        </button>
+                      </div>
                     } @else {
-                      <span class="text-muted">Traitée</span>
+                      <span class="processed-label">
+                        <span class="material-symbols-outlined">verified</span>
+                        <span>Traitée</span>
+                      </span>
                     }
                   </td>
                 </tr>
@@ -147,63 +281,204 @@
             </tbody>
           </table>
         </div>
+
+        @if (demandesFiltrees().length > itemsPerPage) {
+          <div class="pagination-bar">
+            <div class="pagination-info">
+              Page <strong>{{ currentPage() }}</strong> sur <strong>{{ totalPages() }}</strong>
+              ({{ demandesFiltrees().length }} demandes)
+            </div>
+
+            <div class="pagination-controls">
+              <button
+                type="button"
+                class="page-btn"
+                [disabled]="currentPage() === 1"
+                (click)="currentPage.set(currentPage() - 1)">
+                Précédent
+              </button>
+
+              <button
+                type="button"
+                class="page-btn"
+                [disabled]="currentPage() === totalPages()"
+                (click)="currentPage.set(currentPage() + 1)">
+                Suivant
+              </button>
+            </div>
+          </div>
+        }
       }
-    </div>
+    </section>
   }
 
-  <!-- ========================================== -->
-  <!-- ONGLET 2 : QUOTAS & SOLDES DES EMPLOYÉS    -->
-  <!-- ========================================== -->
+  <!-- ==========================================
+       ONGLET 2 : SOLDES & QUOTAS ANNUELS
+       ========================================== -->
   @if (activeTab() === 'soldes') {
-    <div class="employes-grid">
-      @for (emp of employes(); track emp.idUtilisateur) {
-        <div class="employe-card">
-          <div class="emp-info">
-            <h3>{{ emp.prenom }} {{ emp.nom }}</h3>
-            <p>{{ emp.email }}</p>
-            <span class="badge-statut" [class.en-conge]="emp.statutEmploye === 'EnConge'">
-              {{ emp.statutEmploye === 'EnConge' ? '🏖️ En Congé' : '💼 En Travail' }}
-            </span>
-          </div>
-          <div class="emp-solde">
-            <div class="solde-number">{{ getSoldeEmploye(emp) }}</div>
-            <div class="solde-label">jours restants</div>
-            <button class="btn-edit-solde" (click)="ouvrirModalSolde(emp)">
-              <span class="material-symbols-outlined">edit</span> Modifier le quota
-            </button>
+    <section class="soldes-section">
+      <div class="section-toolbar">
+        <div>
+          <h2>Quotas de congés par employé ({{ employesFiltres().length }})</h2>
+          <p>Consultez et ajustez le solde annuel de jours de congés de chaque membre de l'équipe</p>
+        </div>
+
+        <div class="toolbar-filters">
+          <select
+            [ngModel]="filtreEtatEmploye()"
+            (ngModelChange)="filtreEtatEmploye.set($event)">
+            <option value="TOUS">Tous les états</option>
+            <option value="EnTravail">En Travail</option>
+            <option value="EnConge">En Congé</option>
+          </select>
+
+          <div class="search-box">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input
+              type="text"
+              placeholder="Rechercher un employé, poste..."
+              [ngModel]="rechercheEmploye()"
+              (ngModelChange)="rechercheEmploye.set($event)" />
           </div>
         </div>
+      </div>
+
+      @if (employesFiltres().length === 0) {
+        <div class="card">
+          <div class="empty-state">
+            <span class="material-symbols-outlined">person_search</span>
+            <h3>Aucun employé trouvé</h3>
+            <p>Aucun employé actif ne correspond à votre recherche.</p>
+          </div>
+        </div>
+      } @else {
+        <div class="soldes-grid">
+          @for (emp of employesFiltres(); track emp.idUtilisateur) {
+            <div class="solde-card">
+              <div class="solde-card-header">
+                <div class="emp-avatar">
+                  {{ getInitials(emp.prenom, emp.nom) }}
+                </div>
+
+                <div class="emp-info">
+                  <h3>{{ emp.prenom }} {{ emp.nom }}</h3>
+                  <span class="emp-pseudo">&#64;{{ emp.pseudo }}</span>
+                  @if (emp.poste) {
+                    <span class="emp-poste">{{ emp.poste }}</span>
+                  }
+                </div>
+
+                <span
+                  class="emp-status-pill"
+                  [class.en-conge]="emp.statutEmploye === 'EnConge'">
+                  {{ emp.statutEmploye === 'EnConge' ? 'En Congé' : 'En Travail' }}
+                </span>
+              </div>
+
+              <div class="solde-meter-box">
+                <div class="meter-top">
+                  <span class="meter-label">Solde restant</span>
+                  <strong class="meter-value">
+                    {{ getSoldeEmploye(emp) }} <span>jours</span>
+                  </strong>
+                </div>
+
+                <div class="meter-track">
+                  <div
+                    class="meter-fill"
+                    [class.low]="getSoldeEmploye(emp) <= 5"
+                    [style.width.%]="getSoldePourcentage(getSoldeEmploye(emp))">
+                  </div>
+                </div>
+              </div>
+
+              <div class="solde-card-footer">
+                <button
+                  type="button"
+                  class="btn-edit-solde"
+                  (click)="ouvrirModalSolde(emp)">
+                  <span class="material-symbols-outlined">tune</span>
+                  <span>Ajuster le solde</span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
       }
-    </div>
+    </section>
   }
 
-  <!-- ========================================== -->
-  <!-- MODAL : MODIFIER LE SOLDE ANNUEL           -->
-  <!-- ========================================== -->
+  <!-- ==========================================
+       MODALE : AJUSTER LE SOLDE ANNUEL
+       ========================================== -->
   @if (showSoldeModal() && selectedEmploye(); as emp) {
     <div class="modal-overlay" (click)="fermerModalSolde()">
-      <div class="modal-content" (click)="$event.stopPropagation()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3>Modifier le solde de congés</h3>
-          <button class="btn-close" (click)="fermerModalSolde()">✕</button>
-        </div>
-        <div class="modal-body">
-          <p>Employé : <strong>{{ emp.prenom }} {{ emp.nom }}</strong></p>
-          <div class="form-group">
-            <label>Nouveau solde de congés (en jours) :</label>
-            <input
-              type="number"
-              min="0"
-              max="365"
-              [ngModel]="nouveauSolde()"
-              (ngModelChange)="nouveauSolde.set($event)"
-              class="form-control">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <span class="material-symbols-outlined">account_balance_wallet</span>
+            </div>
+            <div>
+              <h2>Modifier le solde de congés</h2>
+              <p>
+                Employé : <strong>{{ emp.prenom }} {{ emp.nom }}</strong>
+              </p>
+            </div>
           </div>
+
+          <button type="button" class="btn-modal-close" (click)="fermerModalSolde()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
         </div>
-        <div class="modal-footer">
-          <button class="btn-cancel" (click)="fermerModalSolde()">Annuler</button>
-          <button class="btn-save" (click)="enregistrerSolde()">Enregistrer</button>
-        </div>
+
+        <form (ngSubmit)="enregistrerSolde()">
+          <div class="modal-body">
+            <div class="current-solde-summary">
+              <span>Solde actuel enregistré :</span>
+              <strong>{{ getSoldeEmploye(emp) }} jour(s)</strong>
+            </div>
+
+            <div class="form-field">
+              <label>Nouveau solde de congés (en jours) <span class="required">*</span></label>
+              <input
+                type="number"
+                name="nouveauSolde"
+                min="0"
+                max="365"
+                required
+                [ngModel]="nouveauSolde()"
+                (ngModelChange)="nouveauSolde.set($event)" />
+            </div>
+
+            <div class="quick-presets">
+              <span>Ajustement rapide :</span>
+              <div class="preset-buttons">
+                <button type="button" class="preset-btn" (click)="ajusterValeurSolde(-1)">
+                  -1 j
+                </button>
+                <button type="button" class="preset-btn" (click)="ajusterValeurSolde(1)">
+                  +1 j
+                </button>
+                <button type="button" class="preset-btn" (click)="ajusterValeurSolde(5)">
+                  +5 j
+                </button>
+                <button type="button" class="preset-btn gold" (click)="nouveauSolde.set(30)">
+                  Quota standard (30 j)
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="fermerModalSolde()">
+              Annuler
+            </button>
+            <button type="submit" class="btn-primary" [disabled]="isSavingSolde()">
+              {{ isSavingSolde() ? 'Enregistrement...' : 'Enregistrer le quota' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   }

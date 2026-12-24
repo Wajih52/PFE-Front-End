@@ -1,312 +1,840 @@
-<!-- src/app/features/client/mes-devis/mes-devis.component.html -->
-<div class="mes-devis-container">
-  <!-- Header -->
-  <div class="page-header">
-    <div class="titre-avec-aide">
-      <h1>
-        <i class="fas fa-file-invoice"></i>
-        Mes Devis
-      </h1>
+<div class="mes-devis-page theme-client">
+  <div class="mes-devis-container">
+
+    <!-- En-tête lumineux Espace Client -->
+    <header class="page-header">
+      <div class="header-main">
+        <span class="header-eyebrow">
+          <span class="material-symbols-outlined">auto_awesome</span>
+          Mon Espace · Validation de devis
+        </span>
+
+        <div class="titre-avec-aide">
+          <h1>
+            <span class="header-icon-box">
+              <span class="material-symbols-outlined">request_quote</span>
+            </span>
+            <span>Mes Devis</span>
+          </h1>
+          <button
+            type="button"
+            class="btn-guide-aide"
+            [class.pulse-aide]="afficherPulseGuide()"
+            (click)="relancerGuide()"
+            title="Guide d'utilisation des devis"
+            aria-label="Ouvrir le guide d'utilisation des devis"
+          >
+            <span class="material-symbols-outlined">help</span>
+          </button>
+        </div>
+
+        <p class="subtitle">
+          Comparez vos propositions, téléchargez le PDF et acceptez un devis avant expiration pour réserver votre matériel.
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="btn-header-ghost"
+          (click)="chargerMesDevis(false)"
+          [disabled]="isLoading() || isRefreshing()"
+          title="Actualiser mes devis"
+        >
+          <span class="material-symbols-outlined" [class.spin-icon]="isRefreshing()">refresh</span>
+          <span>Actualiser</span>
+        </button>
+
+        <a routerLink="/client/mes-commandes" class="btn-header-ghost">
+          <span class="material-symbols-outlined">inventory_2</span>
+          <span>Mes commandes</span>
+        </a>
+
+        <a routerLink="/client/catalogue" class="btn-header-gold">
+          <span class="material-symbols-outlined">storefront</span>
+          <span>Catalogue</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Statistiques KPI -->
+    <section class="stats-cards" aria-label="Résumé de vos devis">
       <button
         type="button"
-        class="btn-guide-aide"
-        [class.pulse-aide]="afficherPulseGuide()"
-        (click)="relancerGuide()"
-        title="Guide d'utilisation des devis"
-        aria-label="Ouvrir le guide d'utilisation des devis"
+        class="stat-card"
+        [class.active]="filtreStatut() === 'TOUS'"
+        (click)="filtrerParKpi('TOUS')"
       >
-        <i class="fas fa-question"></i>
+        <span class="stat-icon icon-gold">
+          <span class="material-symbols-outlined">description</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value">{{ stats().total }}</span>
+          <span class="stat-label">Devis en attente</span>
+        </span>
       </button>
-    </div>
-    <p class="subtitle">Consultez vos devis en attente de validation et acceptez-les pour confirmer vos réservations</p>
-  </div>
 
-  <!-- Messages -->
-  @if (successMessage()) {
-    <div class="alert alert-success">
-      <i class="fas fa-check-circle"></i>
-      {{ successMessage() }}
-    </div>
-  }
+      <button
+        type="button"
+        class="stat-card warning"
+        [class.active]="filtreStatut() === 'URGENT'"
+        (click)="filtrerParKpi('URGENT')"
+      >
+        <span class="stat-icon icon-warning">
+          <span class="material-symbols-outlined">alarm</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value">{{ stats().urgents }}</span>
+          <span class="stat-label">Urgents (≤ 2 j)</span>
+        </span>
+      </button>
 
-  @if (errorMessage()) {
-    <div class="alert alert-error">
-      <i class="fas fa-exclamation-triangle"></i>
-      {{ errorMessage() }}
-    </div>
-  }
+      <button
+        type="button"
+        class="stat-card success"
+        [class.active]="filtreStatut() === 'AVEC_REMISE'"
+        (click)="filtrerParKpi('AVEC_REMISE')"
+      >
+        <span class="stat-icon icon-success">
+          <span class="material-symbols-outlined">sell</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value">{{ stats().avecRemise }}</span>
+          <span class="stat-label">Avec remise</span>
+        </span>
+      </button>
 
-  <!-- Loader -->
-  @if (isLoading()) {
-    <div class="loading-container">
-      <div class="loader"></div>
-      <p>Chargement de vos devis...</p>
-    </div>
-  }
+      <div class="stat-card stat-card-summary" aria-label="Montant cumulé des devis en attente">
+        <span class="stat-icon icon-slate">
+          <span class="material-symbols-outlined">payments</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value stat-value-amount">{{ stats().montantCumule | number:'1.2-2' }} DT</span>
+          <span class="stat-label">Total estimé</span>
+        </span>
+      </div>
+    </section>
 
-  <!-- Liste des devis -->
-  @if (!isLoading() && devis().length > 0) {
-    <div class="devis-grid">
-      @for (d of devis(); track d.idReservation) {
-        <div class="devis-card">
-          <!-- Header -->
-          <div class="card-header">
-            <div>
-              <h3>{{ d.referenceReservation }}</h3>
-              <p class="date-creation">
-                <i class="fas fa-clock"></i>
-                Créé le {{ formatDateTime(d.dateCreation) }}
-              </p>
-            </div>
-            @if (estProcheExpiration(d.dateCreation)) {
-              <span class="badge badge-warning">
-                <i class="fas fa-exclamation"></i>
-                Expire dans {{ joursRestants(d.dateCreation) }} jour(s)
-              </span>
-            } @else {
-              <span class="badge badge-info">
-                <i class="fas fa-hourglass-half"></i>
-                En attente
-              </span>
+    <!-- Messages de confirmation / erreur -->
+    @if (successMessage()) {
+      <div class="alert-banner alert-success" role="status">
+        <span class="material-symbols-outlined">check_circle</span>
+        <p>{{ successMessage() }}</p>
+        <button type="button" class="btn-dismiss" (click)="effacerMessageSucces()" aria-label="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+    }
+
+    @if (errorMessage()) {
+      <div class="alert-banner alert-error" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="btn-dismiss" (click)="effacerMessageErreur()" aria-label="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+    }
+
+    <!-- Barre Filtres, Tri et Switch Affichage -->
+    <section class="filtres-section">
+      <div class="filtres-controls">
+        <div class="filtre-group filtre-search">
+          <label for="rechercheDevis">
+            <span class="material-symbols-outlined">search</span>
+            Rechercher
+          </label>
+          <div class="input-with-clear">
+            <input
+              type="text"
+              id="rechercheDevis"
+              [ngModel]="recherche()"
+              (ngModelChange)="recherche.set($event)"
+              placeholder="Référence, mois de l'événement, note..."
+              class="form-input"
+            />
+            @if (recherche()) {
+              <button
+                type="button"
+                class="btn-clear-input"
+                (click)="effacerRecherche()"
+                aria-label="Effacer la recherche"
+              >
+                <span class="material-symbols-outlined">close</span>
+              </button>
             }
           </div>
+        </div>
 
-          <!-- Détails de l'événement -->
-          <div class="card-body">
-            <div class="event-dates">
-              <i class="fas fa-calendar-alt"></i>
-              <div>
-                <p class="label">Dates de l'événement</p>
-                <p class="value">Du {{ formatDate(d.dateDebut) }} au {{ formatDate(d.dateFin) }}</p>
-                <p class="duration">{{ d.joursLocation }} jours</p>
-              </div>
-            </div>
+        <div class="filtre-group">
+          <label for="filtreDevis">
+            <span class="material-symbols-outlined">filter_list</span>
+            Filtrer
+          </label>
+          <select
+            id="filtreDevis"
+            [ngModel]="filtreStatut()"
+            (ngModelChange)="filtreStatut.set($event)"
+            class="form-select"
+          >
+            <option value="TOUS">Tous les devis</option>
+            <option value="URGENT">Urgents (expire ≤ 2 j)</option>
+            <option value="AVEC_REMISE">Avec remise appliquée</option>
+            <option value="SANS_REMISE">Sans remise</option>
+            <option value="AVEC_MESSAGE">Avec message de l'agence</option>
+          </select>
+        </div>
 
-            <div class="info-section">
-              <div class="info-row">
-                <span class="label">
-                  <i class="fas fa-box"></i>
-                  Produits
-                </span>
-                <span class="value">{{ d.nombreProduits }}</span>
-              </div>
+        <div class="filtre-group">
+          <label for="triDevis">
+            <span class="material-symbols-outlined">sort</span>
+            Trier par
+          </label>
+          <select
+            id="triDevis"
+            [ngModel]="triSelectionne()"
+            (ngModelChange)="triSelectionne.set($event)"
+            class="form-select"
+          >
+            <option value="expiration-asc">Expiration (Plus urgents)</option>
+            <option value="creation-desc">Création (Plus récents)</option>
+            <option value="creation-asc">Création (Plus anciens)</option>
+            <option value="event-asc">Date d'événement (Plus proche)</option>
+            <option value="montant-desc">Montant décroissant ↓</option>
+            <option value="montant-asc">Montant croissant ↑</option>
+            <option value="ref-asc">Référence (A → Z)</option>
+          </select>
+        </div>
 
-              @if (d.remisePourcentage || d.remiseMontant) {
-                <div class="info-row">
-                    <span class="label">
-                    <i class="fas fa-money-bill-wave"></i>
-                     Montant avant remise
-                    </span>
-                  <span class="value">{{ d.montantOriginal | number:'1.2-2' }} DT</span>
-                </div>
-                <div class="info-row remise">
-                     <span class="label">
-                       <i class="fas fa-tag"></i>
-                           Remise appliquée
-                     </span>
-                     <span class="value">
-                    @if (d.remisePourcentage) {
-                      -{{ d.remisePourcentage }}%
-                    }
-                    @if (d.remiseMontant) {
-                      -{{ d.remiseMontant | number:'1.2-2' }} DT
-                    }
-                     </span>
-                </div>
-              }
-
-              <div class="info-row total">
-                <span class="label">
-                  <i class="fas fa-calculator"></i>
-                  Montant Final
-                </span>
-                <span class="value highlight">{{ d.montantTotal | number:'1.2-2' }} DT</span>
-              </div>
-            </div>
-
-            @if (d.commentaireAdmin) {
-              <div class="commentaire-admin">
-                <div class="commentaire-header">
-                  <i class="fas fa-comment-dots"></i>
-                  <span>Message de l'agence</span>
-                </div>
-                <p>{{ d.commentaireAdmin }}</p>
-              </div>
-            }
-
-            @if (d.observationsClient) {
-              <div class="observations-client">
-                <p><strong>Vos observations :</strong> {{ d.observationsClient }}</p>
-              </div>
-            }
-          </div>
-
-          <!-- Actions -->
-          <div class="card-footer">
+        <div class="filtre-group view-toggle-group">
+          <label>Affichage</label>
+          <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des devis">
             <button
-              class="btn btn-details"
-              (click)="voirDetails(d.idReservation)"
+              type="button"
+              class="btn-view-mode"
+              [class.active]="modeAffichage() === 'cartes'"
+              (click)="changerModeAffichage('cartes')"
+              title="Affichage en cartes"
             >
-              <i class="fas fa-eye"></i>
-              Voir détails
+              <span class="material-symbols-outlined">grid_view</span>
+              <span>Cartes</span>
             </button>
             <button
-              class="btn btn-info"
-              (click)="telechargerFactureDevis(d)"
-              [disabled]="downloadingFacture() === d.idReservation"
+              type="button"
+              class="btn-view-mode"
+              [class.active]="modeAffichage() === 'tableau'"
+              (click)="changerModeAffichage('tableau')"
+              title="Affichage en tableau"
             >
-              <i class="fas fa-download"></i>
-              @if (downloadingFacture() === d.idReservation) {
-                <span>Téléchargement...</span>
-              } @else {
-                <span>Télécharger Devis</span>
-              }
-            </button>
-
-            <button
-              class="btn btn-success"
-              (click)="ouvrirModalAccepter(d)"
-            >
-              <i class="fas fa-check"></i>
-              Accepter
-            </button>
-
-            <button
-              class="btn btn-danger"
-              (click)="ouvrirModalRefuser(d)"
-            >
-              <i class="fas fa-times"></i>
-              Refuser
+              <span class="material-symbols-outlined">table_rows</span>
+              <span>Tableau</span>
             </button>
           </div>
         </div>
-      }
-    </div>
-  }
+      </div>
 
-  <!-- État vide -->
-  @if (!isLoading() && devis().length === 0) {
-    <div class="empty-state">
-      <i class="fas fa-file-invoice"></i>
-      <h3>Aucun devis en attente</h3>
-      <p>Vous n'avez actuellement aucun devis en attente de validation.</p>
-      <a routerLink="/client/catalogue" class="btn btn-primary">
-        <i class="fas fa-search"></i>
-        Explorer le catalogue
-      </a>
-    </div>
-  }
+      @if (!isLoading() && devis().length > 0) {
+        <div class="filtres-meta">
+          <span class="results-count">
+            <strong>{{ devisFiltres().length }}</strong>
+            {{ devisFiltres().length > 1 ? 'devis affichés' : 'devis affiché' }}
+            @if (devisFiltres().length !== devis().length) {
+              <span class="results-total">sur {{ devis().length }}</span>
+            }
+          </span>
+
+          @if (filtresActifs()) {
+            <button type="button" class="btn-reset-filters" (click)="reinitialiserFiltres()">
+              <span class="material-symbols-outlined">restart_alt</span>
+              <span>Réinitialiser les filtres</span>
+            </button>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Chargement -->
+    @if (isLoading()) {
+      <div class="loading-container">
+        <div class="loader"></div>
+        <p>Chargement de vos devis...</p>
+      </div>
+    }
+
+    <!-- Liste des devis -->
+    @if (!isLoading() && devisFiltres().length > 0) {
+      @if (modeAffichage() === 'cartes') {
+        <!-- ============ VUE CARTES (PAR DÉFAUT) ============ -->
+        <div class="devis-grid">
+          @for (d of devisFiltres(); track d.idReservation) {
+            @if (getExpirationInfo(d.dateCreation); as exp) {
+            <article class="devis-card" [ngClass]="getCardAccentClass(d)">
+
+              <!-- En-tête (.card-header conservé pour Driver.js) -->
+              <div class="card-header">
+                <div class="header-identity">
+                  <h3>{{ d.referenceReservation }}</h3>
+                  <p class="date-creation">
+                    <span class="material-symbols-outlined">history</span>
+                    <span>Demandé le {{ formatDateTime(d.dateCreation) }}</span>
+                  </p>
+                </div>
+
+                <span class="exp-badge" [ngClass]="exp.cssClass">
+                  <span class="material-symbols-outlined">{{ exp.icon }}</span>
+                  <span>{{ exp.label }}</span>
+                </span>
+              </div>
+
+              <!-- Corps (.card-body conservé pour Driver.js) -->
+              <div class="card-body">
+
+                <!-- Barre de validité -->
+                <div class="validity-strip" [ngClass]="exp.cssClass">
+                  <div class="validity-track">
+                    <div
+                      class="validity-fill"
+                      [style.width.%]="getPourcentageValidite(d.dateCreation)"
+                    ></div>
+                  </div>
+                  <span class="validity-hint">
+                    @if (joursRestants(d.dateCreation) <= 0) {
+                      Délai dépassé — contactez l'agence si besoin
+                    } @else {
+                      Devis valable 7 jours après création
+                    }
+                  </span>
+                </div>
+
+                <!-- Dates de l'événement -->
+                <div class="event-dates">
+                  <span class="event-icon">
+                    <span class="material-symbols-outlined">calendar_month</span>
+                  </span>
+                  <div class="event-details">
+                    <span class="event-label">Période de l'événement</span>
+                    <strong class="event-range">
+                      Du {{ formatDateCourte(d.dateDebut) }} au {{ formatDateCourte(d.dateFin) }}
+                    </strong>
+                    <div class="event-pills">
+                      <span class="mini-pill">
+                        <span class="material-symbols-outlined">schedule</span>
+                        {{ d.joursLocation }} {{ d.joursLocation > 1 ? 'jours' : 'jour' }}
+                      </span>
+                      <span class="mini-pill">
+                        <span class="material-symbols-outlined">inventory_2</span>
+                        {{ d.nombreProduits }} {{ d.nombreProduits > 1 ? 'articles' : 'article' }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Récapitulatif financier -->
+                <div class="finance-box" [class.has-remise]="aUneRemise(d)">
+                  @if (aUneRemise(d)) {
+                    @if (d.montantOriginal && d.montantOriginal > 0) {
+                      <div class="finance-row muted">
+                        <span>Montant initial</span>
+                        <span class="strike-amount">{{ d.montantOriginal | number:'1.2-2' }} DT</span>
+                      </div>
+                    }
+                    <div class="finance-row remise-row">
+                      <span>
+                        <span class="material-symbols-outlined">sell</span>
+                        Remise accordée
+                      </span>
+                      <span class="remise-pill">{{ getLibelleRemise(d) }}</span>
+                    </div>
+                  }
+
+                  <div class="finance-row total-row">
+                    <span class="total-label">Montant final</span>
+                    <div class="total-right">
+                      <strong class="total-amount">{{ d.montantTotal | number:'1.2-2' }} DT</strong>
+                      @if (getMontantEconomise(d) > 0) {
+                        <small class="savings-hint">
+                          Vous économisez {{ getMontantEconomise(d) | number:'1.2-2' }} DT
+                        </small>
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Message de l'agence -->
+                @if (aMessageAgence(d)) {
+                  <div class="commentaire-admin">
+                    <span class="material-symbols-outlined">chat_bubble</span>
+                    <div class="commentaire-content">
+                      <span class="commentaire-title">Message de l'agence</span>
+                      <p [class.expanded]="isCommentaireOuvert(d.idReservation)">
+                        {{ d.commentaireAdmin }}
+                      </p>
+                      @if (d.commentaireAdmin!.length > 100) {
+                        <button
+                          type="button"
+                          class="btn-toggle-note"
+                          (click)="toggleCommentaire(d.idReservation)"
+                        >
+                          {{ isCommentaireOuvert(d.idReservation) ? 'Réduire' : 'Lire la suite' }}
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <!-- Vos observations -->
+                @if (d.observationsClient?.trim()) {
+                  <div class="observations-client">
+                    <span class="material-symbols-outlined">sticky_note_2</span>
+                    <p>
+                      <strong>Vos remarques :</strong>
+                      {{ d.observationsClient }}
+                    </p>
+                  </div>
+                }
+              </div>
+
+              <!-- Actions structurées (classes btn-info, btn-success, btn-danger conservées pour Driver.js) -->
+              <div class="card-footer">
+                <div class="footer-row footer-row-secondary">
+                  <button
+                    type="button"
+                    class="btn btn-details"
+                    (click)="voirDetails(d.idReservation)"
+                  >
+                    <span class="material-symbols-outlined">visibility</span>
+                    <span>Voir détails</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-info"
+                    (click)="telechargerFactureDevis(d)"
+                    [disabled]="downloadingFacture() === d.idReservation"
+                  >
+                    @if (downloadingFacture() === d.idReservation) {
+                      <span class="mini-spinner"></span>
+                      <span>PDF...</span>
+                    } @else {
+                      <span class="material-symbols-outlined">picture_as_pdf</span>
+                      <span>Devis PDF</span>
+                    }
+                  </button>
+                </div>
+
+                <div class="footer-row footer-row-decision">
+                  <button
+                    type="button"
+                    class="btn btn-danger"
+                    (click)="ouvrirModalRefuser(d)"
+                  >
+                    <span class="material-symbols-outlined">close</span>
+                    <span>Refuser</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn btn-success"
+                    (click)="ouvrirModalAccepter(d)"
+                  >
+                    <span class="material-symbols-outlined">check_circle</span>
+                    <span>Accepter ce devis</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          }
+          }
+        </div>
+      } @else {
+        <!-- ============ VUE TABLEAU (7 COLONNES ALIGNÉES) ============ -->
+        <div class="devis-table-wrapper">
+          <table class="devis-table">
+            <thead>
+            <tr>
+              <th>Référence</th>
+              <th>Événement</th>
+              <th>Articles</th>
+              <th>Validité</th>
+              <th>Montant final</th>
+              <th>Notes</th>
+              <th class="text-center">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (d of devisFiltres(); track d.idReservation) {
+                @if (getExpirationInfo(d.dateCreation); as exp) {
+                <tr>
+                  <td>
+                    <div class="cell-stack">
+                      <strong class="ref-code">{{ d.referenceReservation }}</strong>
+                      <small>{{ formatDateTime(d.dateCreation) }}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="cell-stack">
+                      <span>Du {{ formatDateCourte(d.dateDebut) }}</span>
+                      <small>au {{ formatDateCourte(d.dateFin) }} · {{ d.joursLocation }} j</small>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="cell-stack meta-stack">
+                      <span>
+                        <span class="material-symbols-outlined">inventory_2</span>
+                        {{ d.nombreProduits }} article(s)
+                      </span>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="cell-stack validity-cell">
+                      <span class="exp-badge" [ngClass]="exp.cssClass">
+                        <span class="material-symbols-outlined">{{ exp.icon }}</span>
+                        <span>{{ exp.shortLabel }}</span>
+                      </span>
+                      <div class="mini-validity-track" [ngClass]="exp.cssClass">
+                        <div
+                          class="mini-validity-fill"
+                          [style.width.%]="getPourcentageValidite(d.dateCreation)"
+                        ></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div class="cell-stack">
+                      <strong class="montant-table">{{ d.montantTotal | number:'1.2-2' }} DT</strong>
+                      @if (aUneRemise(d)) {
+                        <small class="remise-inline">
+                          <span class="material-symbols-outlined">sell</span>
+                          {{ getLibelleRemise(d) }}
+                        </small>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <div class="notes-indicators">
+                      @if (aMessageAgence(d)) {
+                        <span
+                          class="note-chip note-agency"
+                          [title]="d.commentaireAdmin"
+                        >
+                          <span class="material-symbols-outlined">chat_bubble</span>
+                          <span>Agence</span>
+                        </span>
+                      }
+                      @if (d.observationsClient?.trim()) {
+                        <span
+                          class="note-chip note-client"
+                          [title]="d.observationsClient"
+                        >
+                          <span class="material-symbols-outlined">sticky_note_2</span>
+                          <span>Client</span>
+                        </span>
+                      }
+                      @if (!aMessageAgence(d) && !d.observationsClient?.trim()) {
+                        <span class="text-muted">—</span>
+                      }
+                    </div>
+                  </td>
+                  <td class="actions-cell">
+                    <div class="table-actions-group">
+                      <button
+                        type="button"
+                        class="btn-table-icon"
+                        (click)="voirDetails(d.idReservation)"
+                        title="Voir les détails"
+                        aria-label="Voir les détails"
+                      >
+                        <span class="material-symbols-outlined">visibility</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-table-icon btn-table-pdf"
+                        (click)="telechargerFactureDevis(d)"
+                        [disabled]="downloadingFacture() === d.idReservation"
+                        title="Télécharger le devis PDF"
+                        aria-label="Télécharger le devis PDF"
+                      >
+                        @if (downloadingFacture() === d.idReservation) {
+                          <span class="mini-spinner"></span>
+                        } @else {
+                          <span class="material-symbols-outlined">picture_as_pdf</span>
+                        }
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-table-pill btn-table-reject"
+                        (click)="ouvrirModalRefuser(d)"
+                        title="Refuser ce devis"
+                      >
+                        <span class="material-symbols-outlined">close</span>
+                        <span>Refuser</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-table-pill btn-table-accept"
+                        (click)="ouvrirModalAccepter(d)"
+                        title="Accepter ce devis"
+                      >
+                        <span class="material-symbols-outlined">check</span>
+                        <span>Accepter</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+
+    <!-- État vide : aucun devis (.empty-state conservé pour Driver.js) -->
+    @if (!isLoading() && !errorMessage() && devis().length === 0) {
+      <div class="empty-state">
+        <span class="empty-icon-wrap">
+          <span class="material-symbols-outlined">request_quote</span>
+        </span>
+        <h3>Aucun devis en attente</h3>
+        <p>Vous n'avez actuellement aucune proposition en attente de validation. Composez votre sélection depuis le catalogue pour demander un devis.</p>
+        <div class="empty-actions">
+          <a routerLink="/client/mes-commandes" class="btn-header-ghost">
+            <span class="material-symbols-outlined">inventory_2</span>
+            <span>Voir mes commandes</span>
+          </a>
+          <a routerLink="/client/catalogue" class="btn-header-gold">
+            <span class="material-symbols-outlined">storefront</span>
+            <span>Explorer le catalogue</span>
+          </a>
+        </div>
+      </div>
+    }
+
+    <!-- État vide : filtres sans résultat -->
+    @if (!isLoading() && !errorMessage() && devis().length > 0 && devisFiltres().length === 0) {
+      <div class="empty-state">
+        <span class="empty-icon-wrap">
+          <span class="material-symbols-outlined">search_off</span>
+        </span>
+        <h3>Aucun devis trouvé</h3>
+        <p>Aucun devis ne correspond à votre recherche ou au filtre sélectionné.</p>
+        <button type="button" class="btn-header-gold" (click)="reinitialiserFiltres()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser les filtres</span>
+        </button>
+      </div>
+    }
+  </div>
 </div>
 
-<!-- Modal de confirmation d'acceptation -->
-@if (showConfirmModal()) {
+<!-- ============ MODALE DE CONFIRMATION D'ACCEPTATION ============ -->
+@if (showConfirmModal() && selectedDevis(); as d) {
   <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
+    <div
+      class="modal-content modal-accept"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-accept-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-top-accent accent-success"></div>
+
       <div class="modal-header">
-        <h2>
-          <i class="fas fa-check-circle"></i>
-          Confirmer l'acceptation
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
+        <div class="modal-title-group">
+          <span class="modal-icon-badge icon-badge-success">
+            <span class="material-symbols-outlined">check_circle</span>
+          </span>
+          <div>
+            <h2 id="modal-accept-title">Confirmer l'acceptation</h2>
+            <p class="modal-subtitle">Devis {{ d.referenceReservation }}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn-close"
+          (click)="fermerModals()"
+          [disabled]="isSubmitting()"
+          aria-label="Fermer la fenêtre"
+        >
+          <span class="material-symbols-outlined">close</span>
         </button>
       </div>
 
       <div class="modal-body">
-        <div class="confirmation-message">
-          <i class="fas fa-info-circle"></i>
-          <p>
-            Vous êtes sur le point d'accepter le devis
-            <strong>{{ selectedDevis()?.referenceReservation }}</strong>
-            pour un montant de
-            <strong>{{ selectedDevis()?.montantTotal | number:'1.2-2' }} DT</strong>.
-          </p>
-        </div>
+        <p class="modal-lead">
+          Vous êtes sur le point d'accepter ce devis et de confirmer votre réservation pour un montant total de
+          <strong>{{ d.montantTotal | number:'1.2-2' }} DT</strong>.
+        </p>
 
         <div class="details-recap">
-          <h3>Récapitulatif</h3>
-          <ul>
-            <li>
-              <i class="fas fa-calendar"></i>
-              Dates: Du {{ formatDate(selectedDevis()!.dateDebut) }} au {{ formatDate(selectedDevis()!.dateFin) }}
-            </li>
-            <li>
-              <i class="fas fa-box"></i>
-              Produits: {{ selectedDevis()?.nombreProduits }}
-            </li>
-            <li>
-              <i class="fas fa-money-bill-wave"></i>
-              Montant total: {{ selectedDevis()?.montantTotal | number:'1.2-2' }} DT
-            </li>
-          </ul>
+          <h3>Récapitulatif de la réservation</h3>
+          <div class="recap-grid">
+            <div class="recap-item">
+              <span class="material-symbols-outlined">calendar_month</span>
+              <div>
+                <small>Période</small>
+                <strong>Du {{ formatDate(d.dateDebut) }} au {{ formatDate(d.dateFin) }}</strong>
+              </div>
+            </div>
+            <div class="recap-item">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <div>
+                <small>Articles réservés</small>
+                <strong>{{ d.nombreProduits }} produit(s) · {{ d.joursLocation }} jour(s)</strong>
+              </div>
+            </div>
+            <div class="recap-item">
+              <span class="material-symbols-outlined">payments</span>
+              <div>
+                <small>Montant final</small>
+                <strong class="recap-total">{{ d.montantTotal | number:'1.2-2' }} DT</strong>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div class="warning-message">
-          <i class="fas fa-exclamation-triangle"></i>
+        <div class="modal-callout callout-info">
+          <span class="material-symbols-outlined">info</span>
           <p>
-            Une fois accepté, ce devis se transformera en réservation confirmée.
-            Vous pourrez ensuite procéder au paiement.
+            Une fois confirmé, le matériel est immédiatement réservé à vos dates et vous serez redirigé vers <strong>Mes Commandes</strong> pour suivre votre dossier et procéder au paiement.
           </p>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">
+        <button
+          type="button"
+          class="btn-modal-cancel"
+          (click)="fermerModals()"
+          [disabled]="isSubmitting()"
+        >
           Annuler
         </button>
-        <button class="btn btn-success" (click)="accepterDevis()">
-          <i class="fas fa-check"></i>
-          Confirmer l'acceptation
+        <button
+          type="button"
+          class="btn-modal-confirm btn-confirm-success"
+          (click)="accepterDevis()"
+          [disabled]="isSubmitting()"
+        >
+          @if (isSubmitting()) {
+            <span class="mini-spinner"></span>
+            <span>Validation...</span>
+          } @else {
+            <span class="material-symbols-outlined">check_circle</span>
+            <span>Confirmer l'acceptation</span>
+          }
         </button>
       </div>
     </div>
   </div>
 }
 
-<!-- Modal de refus -->
-@if (showRejectModal()) {
+<!-- ============ MODALE DE REFUS ============ -->
+@if (showRejectModal() && selectedDevis(); as d) {
   <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
+    <div
+      class="modal-content modal-reject"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-reject-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="modal-top-accent accent-danger"></div>
+
       <div class="modal-header">
-        <h2>
-          <i class="fas fa-times-circle"></i>
-          Refuser le devis
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
+        <div class="modal-title-group">
+          <span class="modal-icon-badge icon-badge-danger">
+            <span class="material-symbols-outlined">cancel</span>
+          </span>
+          <div>
+            <h2 id="modal-reject-title">Refuser le devis</h2>
+            <p class="modal-subtitle">Devis {{ d.referenceReservation }} · {{ d.montantTotal | number:'1.2-2' }} DT</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn-close"
+          (click)="fermerModals()"
+          [disabled]="isSubmitting()"
+          aria-label="Fermer la fenêtre"
+        >
+          <span class="material-symbols-outlined">close</span>
         </button>
       </div>
 
       <div class="modal-body">
-        <p>Vous êtes sur le point de refuser le devis <strong>{{ selectedDevis()?.referenceReservation }}</strong>.</p>
+        <p class="modal-lead">
+          Indiquez la raison de votre refus afin d'aider notre équipe à mieux vous accompagner lors de vos prochaines demandes.
+        </p>
+
+        <div class="quick-motifs" aria-label="Suggestions de motifs">
+          @for (motif of motifsRefusRapides; track motif) {
+            <button
+              type="button"
+              class="motif-chip"
+              [class.selected]="motifRefus().trim() === motif"
+              (click)="appliquerMotifRapide(motif)"
+            >
+              {{ motif }}
+            </button>
+          }
+        </div>
 
         <div class="form-group">
           <label for="motifRefus">
-            <i class="fas fa-comment"></i>
-            Motif du refus (obligatoire)
+            <span class="material-symbols-outlined">chat_bubble</span>
+            Motif du refus <span class="required">*</span>
           </label>
           <textarea
             id="motifRefus"
-            [(ngModel)]="motifRefus"
+            [ngModel]="motifRefus()"
+            (ngModelChange)="onMotifRefusChange($event)"
             rows="4"
-            placeholder="Ex: Tarif trop élevé, dates ne conviennent plus, etc."
+            placeholder="Précisez la raison de votre refus (ex : tarif trop élevé, dates modifiées...)"
             class="form-textarea"
+            [class.invalid]="!!motifErreur()"
           ></textarea>
+          @if (motifErreur()) {
+            <span class="field-error">
+              <span class="material-symbols-outlined">error</span>
+              {{ motifErreur() }}
+            </span>
+          }
         </div>
 
-        <div class="warning-message">
-          <i class="fas fa-info-circle"></i>
-          <p>Cette action est irréversible. Le devis sera annulé et vous devrez créer un nouveau devis si nécessaire.</p>
+        <div class="modal-callout callout-warning">
+          <span class="material-symbols-outlined">warning</span>
+          <p>
+            Cette action est irréversible. Le devis sera annulé, mais vous pourrez créer une nouvelle demande depuis le catalogue à tout moment.
+          </p>
         </div>
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">
+        <button
+          type="button"
+          class="btn-modal-cancel"
+          (click)="fermerModals()"
+          [disabled]="isSubmitting()"
+        >
           Annuler
         </button>
-        <button class="btn btn-danger" (click)="refuserDevis()">
-          <i class="fas fa-times"></i>
-          Confirmer le refus
+        <button
+          type="button"
+          class="btn-modal-confirm btn-confirm-danger"
+          (click)="refuserDevis()"
+          [disabled]="isSubmitting()"
+        >
+          @if (isSubmitting()) {
+            <span class="mini-spinner"></span>
+            <span>Envoi...</span>
+          } @else {
+            <span class="material-symbols-outlined">close</span>
+            <span>Confirmer le refus</span>
+          }
         </button>
       </div>
     </div>

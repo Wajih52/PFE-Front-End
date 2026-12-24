@@ -1,66 +1,117 @@
-<!-- src/app/shared/sidebar/sidebar.component.html -->
+<!-- Bouton flottant d'ouverture sur mobile  -->
+<button
+  type="button"
+  class="mobile-sidebar-fab"
+  [ngClass]="themeClass"
+  (click)="toggleMobileDrawer()"
+  [attr.aria-expanded]="isMobileOpen"
+  aria-label="Ouvrir le menu latéral">
+  <span class="material-symbols-outlined">
+    {{ isMobileOpen ? 'close' : 'menu_open' }}
+  </span>
+  <span>Menu</span>
+</button>
 
-<aside class="sidebar"
-       [class.collapsed]="isCollapsed"
-       (mouseenter)="onMouseEnter()"
-       (mouseleave)="onMouseLeave()">
-  <!-- Header de la sidebar -->
+<!-- Fond sombre sur mobile lorsque le tiroir est ouvert -->
+@if (isMobileOpen) {
+  <div class="sidebar-backdrop" [ngClass]="themeClass" (click)="closeMobileDrawer()"></div>
+}
+
+<aside
+  class="sidebar"
+  [ngClass]="themeClass"
+  [class.collapsed]="isCollapsed && !isMobileOpen"
+  [class.pinned]="isPinned"
+  [class.mobile-open]="isMobileOpen"
+  (mouseenter)="onMouseEnter()"
+  (mouseleave)="onMouseLeave()">
+
+  <!-- En-tête de la barre latérale -->
   <div class="sidebar-header">
-    <!-- Bouton pour collapse/expand -->
-    <button class="toggle-btn" (click)="toggleCollapse()" [attr.aria-label]="isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'">
+    @if (!isCollapsed || isMobileOpen) {
+      <div class="header-brand">
+        <span class="brand-dot"></span>
+        <span class="header-title">Navigation</span>
+      </div>
+    }
+
+    <button
+      type="button"
+      class="toggle-btn"
+      [class.is-pinned]="isPinned"
+      (click)="togglePinOrCollapse()"
+      [title]="isPinned ? 'Déverrouiller la barre latérale' : 'Épingler la barre latérale ouverte'"
+      [attr.aria-label]="isCollapsed ? 'Développer le menu latéral' : 'Réduire ou épingler le menu latéral'">
       <span class="material-symbols-outlined toggle-icon">
-        {{ isCollapsed ? 'chevron_right' : 'chevron_left' }}
+        @if (isMobileOpen) {
+          close
+        } @else if (isPinned) {
+          keep
+        } @else if (isCollapsed) {
+          chevron_right
+        } @else {
+          keep_off
+        }
       </span>
     </button>
   </div>
 
-  <!-- Navigation -->
-  <nav class="sidebar-nav">
-    <!-- Boucle sur les sections de menu -->
-    <div *ngFor="let section of menuSections" class="menu-section">
-      <!-- Titre de la section -->
-      <div class="section-title" *ngIf="section.title && !isCollapsed">
-        <span class="material-symbols-outlined section-icon" *ngIf="section.icon">{{ section.icon }}</span>
-        <span class="section-text">{{ section.title }}</span>
+  <!-- Navigation par sections -->
+  <nav class="sidebar-nav" aria-label="Menu principal de l'espace">
+    @for (section of menuSections; track section.title || $index) {
+      <div class="menu-section">
+        @if (section.title && (!isCollapsed || isMobileOpen)) {
+          <div class="section-title">
+            @if (section.icon) {
+              <span class="material-symbols-outlined section-icon">{{ section.icon }}</span>
+            }
+            <span class="section-text">{{ section.title }}</span>
+          </div>
+        } @else if (section.title && isCollapsed && !isMobileOpen) {
+          <div class="collapsed-section-dot" [title]="section.title"></div>
+        }
+
+        <ul class="menu-items">
+          @for (item of section.items; track item.id || item.label) {
+            <li [class]="getItemClasses(item)">
+              @if (item.label === '---') {
+                <div class="separator" role="separator"></div>
+              } @else {
+                <a
+                  class="menu-link"
+                  [routerLink]="item.route || null"
+                  [class.active]="isActive(item)"
+                  [class.disabled]="item.disabled"
+                  [title]="isCollapsed && !isMobileOpen ? item.label : ''"
+                  (click)="onMenuItemClick($event, item)">
+
+                  <span class="icon-slot">
+                    @if (item.icon) {
+                      <span class="material-symbols-outlined menu-icon">{{ item.icon }}</span>
+                    }
+                  </span>
+
+                  @if (!isCollapsed || isMobileOpen) {
+                    <span class="menu-label">{{ item.label }}</span>
+
+                    @if (item.badge) {
+                      <span
+                        class="menu-badge"
+                        [ngClass]="'badge-' + item.badge.type">
+                        {{ item.badge.value }}
+                      </span>
+                    }
+                  }
+                </a>
+              }
+            </li>
+          }
+        </ul>
+
+        @if (section.separator) {
+          <div class="section-separator"></div>
+        }
       </div>
-
-      <!-- Items de la section -->
-      <ul class="menu-items">
-        <li *ngFor="let item of section.items" [class]="getItemClasses(item)">
-          <!-- Item séparateur -->
-          <div *ngIf="item.label === '---'" class="separator"></div>
-
-          <!-- Item normal -->
-          <a *ngIf="item.label !== '---'"
-             class="menu-link"
-             [routerLink]="item.route || null"
-             [class.disabled]="item.disabled"
-             (click)="onMenuItemClick(item)">
-
-            <!-- Icône Material Icons -->
-            <span class="material-symbols-outlined menu-icon" *ngIf="item.icon">{{ item.icon }}</span>
-
-            <!-- Label -->
-            <span class="menu-label" *ngIf="!isCollapsed">{{ item.label }}</span>
-
-            <!-- Badge -->
-            <span *ngIf="item.badge && !isCollapsed"
-                  class="menu-badge"
-                  [class.badge-info]="item.badge.type === 'info'"
-                  [class.badge-success]="item.badge.type === 'success'"
-                  [class.badge-warning]="item.badge.type === 'warning'"
-                  [class.badge-danger]="item.badge.type === 'danger'">
-              {{ item.badge.value }}
-            </span>
-          </a>
-
-          <!-- Tooltip pour mode collapsed -->
-          <div *ngIf="isCollapsed" class="tooltip">{{ item.label }}</div>
-        </li>
-      </ul>
-
-      <!-- Séparateur visuel entre sections -->
-      <div *ngIf="section.separator" class="section-separator"></div>
-    </div>
+    }
   </nav>
 </aside>

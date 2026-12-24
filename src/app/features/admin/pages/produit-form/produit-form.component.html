@@ -1,288 +1,398 @@
-<!-- src/app/features/admin/pages/produit-form/produit-form.component.html -->
-<div class="form-container">
-  <!-- En-tête -->
-  <div class="page-header">
-    <div class="header-content">
-      @if(isEditMode){
-        <h1><span class="material-symbols-outlined md-48 cl-dark">edit</span> Modifier le produit</h1>
-      } @else {
-        <h1><span class="material-symbols-outlined md-48 cl-dark">add</span> Créer un nouveau produit</h1>
-      }
-      <p class="subtitle">Gestion des produits et du stock</p>
+<div class="produit-form-container">
+  <!-- ==========================================
+       EN-TÊTE
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">
+          {{ isEditMode ? 'edit_square' : 'add_business' }}
+        </span>
+      </div>
+      <div>
+        <h1>{{ pageTitle }}</h1>
+        <p class="subtitle">
+          {{ isEditMode && produit
+          ? 'Modification de la fiche article • Code : ' + produit.codeProduit
+          : 'Ajoutez un nouvel article au catalogue de location événementielle' }}
+        </p>
+      </div>
     </div>
-    <button class="btn btn-secondary" (click)="onCancel()">
-      <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span> <strong>Retour à la liste</strong>
-    </button>
+
+    <div class="header-actions">
+      <button type="button" class="btn-action btn-back" (click)="onCancel()">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Retour au catalogue</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       ALERTES RETOUR UTILISATEUR
+       ========================================== -->
+  <div *ngIf="successMessage" class="alert-banner success">
+    <span class="material-symbols-outlined">check_circle</span>
+    <span>{{ successMessage }}</span>
   </div>
 
-  <!-- Messages -->
-  <div *ngIf="successMessage" class="alert alert-success">
-    {{ successMessage }}
-  </div>
-  <div *ngIf="errorMessage" class="alert alert-danger">
-    {{ errorMessage }}
+  <div *ngIf="errorMessage" class="alert-banner error">
+    <span class="material-symbols-outlined">error</span>
+    <span>{{ errorMessage }}</span>
   </div>
 
-  <!-- Chargement -->
-  <div *ngIf="isLoading" class="loading">
+  <!-- ==========================================
+       CHARGEMENT INITIAL (MODE ÉDITION)
+       ========================================== -->
+  <div *ngIf="isLoading" class="card loading-state">
     <div class="spinner"></div>
-    <p>Chargement du produit...</p>
+    <p>Chargement de la fiche produit...</p>
   </div>
 
-  <!-- Formulaire -->
+  <!-- ==========================================
+       FORMULAIRE PRINCIPAL (GRILLE 2 COLONNES)
+       ========================================== -->
   <form *ngIf="!isLoading" [formGroup]="produitForm" (ngSubmit)="onSubmit()" class="produit-form">
-
-    <!-- Section : Informations de base -->
-    <div class="form-section">
-      <h2 class="section-title"><span class="material-symbols-outlined md-36 cl-dark">assignment</span>
-        Informations de base</h2>
-
-      <div class="form-row">
-        <!-- Nom du produit -->
-        <div class="form-group">
-          <label for="nomProduit" class="required">Nom du produit</label>
-          <input
-            type="text"
-            id="nomProduit"
-            formControlName="nomProduit"
-            class="form-control"
-            [class.is-invalid]="hasError('nomProduit', 'required') || hasError('nomProduit', 'minlength')"
-            placeholder="Ex: Chaise blanche"
-          />
-          <div *ngIf="produitForm.get('nomProduit')?.touched || produitForm.get('nomProduit')?.dirty" class="error-message">
-            {{ getErrorMessage('nomProduit') }}
+    <div class="form-layout-grid">
+      <!-- COLONNE GAUCHE : CHAMPS MÉTIER -->
+      <div class="main-column">
+        <!-- Carte 1 : Informations de base -->
+        <section class="card form-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="material-symbols-outlined">assignment</span>
+              <div>
+                <h2>Informations générales</h2>
+                <p>Identité, catégorie et descriptif commercial du produit</p>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <!-- Catégorie -->
-        <div class="form-group">
-          <label for="categorieProduit" class="required">Catégorie</label>
-          <select
-            id="categorieProduit"
-            formControlName="categorieProduit"
-            class="form-control"
-            [class.is-invalid]="hasError('categorieProduit', 'required')"
-          >
-            <option value="">-- Sélectionnez une catégorie --</option>
-            <option *ngFor="let cat of categoriesList" [value]="cat">
-              {{ CategorieLabels[cat] }}
-            </option>
-          </select>
-          <div *ngIf="produitForm.get('categorieProduit')?.touched" class="error-message">
-            {{ getErrorMessage('categorieProduit') }}
+          <div class="card-body">
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="nomProduit">
+                  Nom du produit <span class="required">*</span>
+                </label>
+                <input
+                  type="text"
+                  id="nomProduit"
+                  formControlName="nomProduit"
+                  [class.is-invalid]="hasError('nomProduit')"
+                  placeholder="Ex : Chaise Napoléon Dorée, Projecteur PAR LED..." />
+                <span *ngIf="hasError('nomProduit')" class="error-text">
+                  {{ getErrorMessage('nomProduit') }}
+                </span>
+              </div>
+
+              <div class="form-field">
+                <label for="categorieProduit">
+                  Catégorie <span class="required">*</span>
+                </label>
+                <select
+                  id="categorieProduit"
+                  formControlName="categorieProduit"
+                  [class.is-invalid]="hasError('categorieProduit')">
+                  <option value="">-- Sélectionnez une catégorie --</option>
+                  <option *ngFor="let cat of categoriesList" [value]="cat">
+                    {{ CategorieLabels[cat] }}
+                  </option>
+                </select>
+                <span *ngIf="hasError('categorieProduit')" class="error-text">
+                  {{ getErrorMessage('categorieProduit') }}
+                </span>
+              </div>
+            </div>
+
+            <div class="form-field mt-1">
+              <div class="label-with-counter">
+                <label for="descriptionProduit">
+                  Description détaillée <span class="required">*</span>
+                </label>
+                <span class="char-counter">
+                  {{ produitForm.get('descriptionProduit')?.value?.length || 0 }} / 1000
+                </span>
+              </div>
+              <textarea
+                id="descriptionProduit"
+                formControlName="descriptionProduit"
+                rows="4"
+                [class.is-invalid]="hasError('descriptionProduit')"
+                placeholder="Décrivez les caractéristiques techniques, dimensions, coloris ou conditions d'utilisation (minimum 10 caractères)..."></textarea>
+              <span *ngIf="hasError('descriptionProduit')" class="error-text">
+                {{ getErrorMessage('descriptionProduit') }}
+              </span>
+            </div>
           </div>
-        </div>
+        </section>
+
+        <!-- Carte 2 : Tarification, Type de suivi & Stock -->
+        <section class="card form-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <div>
+                <h2>Tarification &amp; Gestion du stock</h2>
+                <p>Prix journalier, mode de suivi logistique et seuils d'alerte</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <!-- Sélecteur visuel du Type de produit (Création) -->
+            @if (!isEditMode) {
+              <div class="form-field mb-1-25">
+                <label>
+                  Mode de suivi du stock <span class="required">*</span>
+                </label>
+
+                <div class="type-cards-grid">
+                  <div
+                    class="type-choice-card"
+                    [class.selected]="produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE"
+                    (click)="selectTypeProduit(TypeProduit.EN_QUANTITE)">
+                    <div class="choice-icon">
+                      <span class="material-symbols-outlined">layers</span>
+                    </div>
+                    <div class="choice-content">
+                      <strong>{{ TypeProduitLabels[TypeProduit.EN_QUANTITE] }}</strong>
+                      <small>Stock global géré par quantité (ex : chaises, nappes, assiettes, couverts).</small>
+                    </div>
+                    <span class="material-symbols-outlined check-mark">
+                      {{ produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE ? 'radio_button_checked' : 'radio_button_unchecked' }}
+                    </span>
+                  </div>
+
+                  <div
+                    class="type-choice-card"
+                    [class.selected]="produitForm.get('typeProduit')?.value === TypeProduit.AVEC_REFERENCE"
+                    (click)="selectTypeProduit(TypeProduit.AVEC_REFERENCE)">
+                    <div class="choice-icon">
+                      <span class="material-symbols-outlined">qr_code_2</span>
+                    </div>
+                    <div class="choice-content">
+                      <strong>{{ TypeProduitLabels[TypeProduit.AVEC_REFERENCE] }}</strong>
+                      <small>Suivi unitaire par numéro de série et QR code (ex : projecteurs, enceintes, caméras).</small>
+                    </div>
+                    <span class="material-symbols-outlined check-mark">
+                      {{ produitForm.get('typeProduit')?.value === TypeProduit.AVEC_REFERENCE ? 'radio_button_checked' : 'radio_button_unchecked' }}
+                    </span>
+                  </div>
+                </div>
+
+                <span *ngIf="hasError('typeProduit')" class="error-text">
+                  {{ getErrorMessage('typeProduit') }}
+                </span>
+              </div>
+            } @else if (produit) {
+              <!-- Rappel en lecture seule du mode de suivi en mode Édition -->
+              <div class="readonly-stock-banner mb-1-25">
+                <div class="ro-item">
+                  <span>Mode de suivi</span>
+                  <strong>{{ TypeProduitLabels[produit.typeProduit] }}</strong>
+                </div>
+                <div class="ro-item">
+                  <span>Stock disponible</span>
+                  <strong>{{ produit.quantiteDisponible }} / {{ produit.quantiteInitial }} unité(s)</strong>
+                </div>
+              </div>
+            }
+
+            <div class="form-row-3">
+              <div class="form-field">
+                <label for="prixUnitaire">
+                  Prix unitaire / jour (TND) <span class="required">*</span>
+                </label>
+                <div class="input-suffix-wrapper">
+                  <input
+                    type="number"
+                    id="prixUnitaire"
+                    formControlName="prixUnitaire"
+                    [class.is-invalid]="hasError('prixUnitaire')"
+                    min="0.01"
+                    step="0.01"
+                    placeholder="0.00" />
+                  <span class="suffix">TND</span>
+                </div>
+                <span *ngIf="hasError('prixUnitaire')" class="error-text">
+                  {{ getErrorMessage('prixUnitaire') }}
+                </span>
+              </div>
+
+              @if (!isEditMode) {
+                <div class="form-field">
+                  <label for="quantiteInitial">
+                    Quantité initiale
+                    <span
+                      class="required"
+                      *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    id="quantiteInitial"
+                    formControlName="quantiteInitial"
+                    [class.is-invalid]="hasError('quantiteInitial')"
+                    min="0"
+                    placeholder="0" />
+                  <small
+                    class="help-hint"
+                    *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.AVEC_REFERENCE">
+                    Calculée automatiquement via les instances créées.
+                  </small>
+                  <span *ngIf="hasError('quantiteInitial')" class="error-text">
+                    {{ getErrorMessage('quantiteInitial') }}
+                  </span>
+                </div>
+              }
+
+              <div class="form-field">
+                <label for="seuilCritique">Seuil d'alerte critique</label>
+                <input
+                  type="number"
+                  id="seuilCritique"
+                  formControlName="seuilCritique"
+                  [class.is-invalid]="hasError('seuilCritique')"
+                  min="0"
+                  placeholder="5" />
+                <small class="help-hint">
+                  Alerte stock faible lorsque le stock atteint ce seuil.
+                </small>
+                <span *ngIf="hasError('seuilCritique')" class="error-text">
+                  {{ getErrorMessage('seuilCritique') }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Option maintenance régulière (uniquement EN_QUANTITE) -->
+            <div
+              class="maintenance-toggle-box mt-1"
+              *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE">
+              <label class="checkbox-card">
+                <input type="checkbox" formControlName="maintenanceRequise" />
+                <div class="checkbox-text">
+                  <strong>Maintenance / contrôle régulier requis</strong>
+                  <small>Signale à l'équipe logistique que ce lot nécessite un nettoyage ou une vérification après événement.</small>
+                </div>
+              </label>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <!-- Description -->
-      <div class="form-group">
-        <label for="descriptionProduit" class="required">Description</label>
-        <textarea
-          id="descriptionProduit"
-          formControlName="descriptionProduit"
-          class="form-control"
-          rows="4"
-          [class.is-invalid]="hasError('descriptionProduit', 'required') || hasError('descriptionProduit', 'minlength')"
-          placeholder="Décrivez le produit en détail (minimum 10 caractères)..."
-        ></textarea>
-        <div class="char-count">
-          {{ produitForm.get('descriptionProduit')?.value?.length || 0 }} / 1000 caractères
-        </div>
-        <div *ngIf="produitForm.get('descriptionProduit')?.touched || produitForm.get('descriptionProduit')?.dirty" class="error-message">
-          {{ getErrorMessage('descriptionProduit') }}
-        </div>
-      </div>
+      <!-- COLONNE DROITE : VISUEL & APERÇU -->
+      <aside class="side-column">
+        <section class="card form-card sticky-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="material-symbols-outlined">image</span>
+              <div>
+                <h2>Visuel du produit</h2>
+                <p>Photo affichée dans le catalogue client</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <input
+              type="file"
+              #fileInput
+              accept="image/*"
+              (change)="onFileSelect($event)"
+              hidden />
+
+            @if (!previewImage) {
+              <div
+                class="upload-dropzone"
+                [class.drag-over]="isDragOver"
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave($event)"
+                (drop)="onDrop($event)"
+                (click)="fileInput.click()">
+                <div class="dropzone-icon">
+                  <span class="material-symbols-outlined">add_photo_alternate</span>
+                </div>
+                <strong>Cliquez ou glissez une image ici</strong>
+                <small>JPG, PNG, WEBP ou GIF • Maximum 5 Mo</small>
+              </div>
+            } @else {
+              <div class="image-preview-card">
+                <img [src]="previewImage" alt="Aperçu du produit" />
+                <button
+                  type="button"
+                  class="btn-remove-badge"
+                  (click)="removeImage()"
+                  title="Supprimer l'image">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              </div>
+            }
+
+            <div class="image-actions">
+              <button
+                type="button"
+                class="btn-secondary full-btn"
+                (click)="fileInput.click()"
+                [disabled]="isLoadingImage">
+                <span class="material-symbols-outlined">
+                  {{ isLoadingImage ? 'autorenew' : 'folder_open' }}
+                </span>
+                <span>
+                  {{ isLoadingImage
+                  ? 'Compression en cours...'
+                  : (previewImage ? "Changer l'image" : 'Choisir un fichier') }}
+                </span>
+              </button>
+
+              <button
+                *ngIf="previewImage"
+                type="button"
+                class="btn-danger-outline full-btn"
+                (click)="removeImage()">
+                <span class="material-symbols-outlined">delete</span>
+                <span>Supprimer la photo</span>
+              </button>
+            </div>
+
+            <!-- Aperçu récapitulatif de la fiche -->
+            <div class="live-summary-box">
+              <span class="summary-heading">Aperçu fiche catalogue</span>
+              <h4>{{ produitForm.get('nomProduit')?.value || 'Nom du produit...' }}</h4>
+              <div class="summary-meta">
+                <span class="cat-pill">
+                  {{ produitForm.get('categorieProduit')?.value
+                  ? getCategorieLabel(produitForm.get('categorieProduit')?.value)
+                  : 'Catégorie' }}
+                </span>
+                <strong class="price-tag">
+                  {{ (produitForm.get('prixUnitaire')?.value || 0) | number:'1.2-2' }} TND / j
+                </strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
     </div>
 
-    <!-- Section : Type et Stock -->
-    <div class="form-section">
-      <h2 class="section-title"><span class="material-symbols-outlined md-36 cl-dark">package_2</span> Type et Stock</h2>
-
-      <div class="form-row">
-        <!-- Type de produit -->
-        @if (!isEditMode){
-        <div class="form-group">
-
-          <label for="typeProduit" class="required">Type de produit</label>
-          <select
-            id="typeProduit"
-            formControlName="typeProduit"
-            class="form-control"
-            [class.is-invalid]="hasError('typeProduit', 'required')"
-          >
-            <option value="">-- Sélectionnez un type --</option>
-            <option *ngFor="let type of typesList" [value]="type">
-              {{ TypeProduitLabels[type] }}
-            </option>
-          </select>
-          <div class="help-text">
-            <span *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.AVEC_REFERENCE">
-              ℹ️ Produit avec numéros de série individuels (ex: projecteur, caméra)
-            </span>
-            <span *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE">
-              ℹ️ Produit en quantité globale (ex: chaises, assiettes)
-            </span>
-          </div>
-          <div *ngIf="produitForm.get('typeProduit')?.touched" class="error-message">
-            {{ getErrorMessage('typeProduit') }}
-          </div>
-        </div>
-        }
-        <!-- Quantité initiale -->
-        @if (!isEditMode){
-        <div class="form-group">
-          <label for="quantiteInitial" [class.required]="produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE">
-            Quantité initiale
-          </label>
-          <input
-            type="number"
-            id="quantiteInitial"
-            formControlName="quantiteInitial"
-            class="form-control"
-            [class.is-invalid]="hasError('quantiteInitial', 'required') || hasError('quantiteInitial', 'min')"
-            min="0"
-            placeholder="0"
-          />
-          <div class="help-text" *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.AVEC_REFERENCE">
-            ℹ️ Pour les produits avec référence, vous créerez les instances séparément
-          </div>
-          <div *ngIf="produitForm.get('quantiteInitial')?.touched || produitForm.get('quantiteInitial')?.dirty" class="error-message">
-            {{ getErrorMessage('quantiteInitial') }}
-          </div>
-        </div>
-        }
-      </div>
-
-      <div class="form-row">
-        <!-- Prix unitaire -->
-        <div class="form-group">
-          <label for="prixUnitaire" class="required">Prix unitaire (TND)</label>
-          <input
-            type="number"
-            id="prixUnitaire"
-            formControlName="prixUnitaire"
-            class="form-control"
-            [class.is-invalid]="hasError('prixUnitaire', 'required') || hasError('prixUnitaire', 'min')"
-            min="0.01"
-            step="0.01"
-            placeholder="0.00"
-          />
-          <div *ngIf="produitForm.get('prixUnitaire')?.touched || produitForm.get('prixUnitaire')?.dirty" class="error-message">
-            {{ getErrorMessage('prixUnitaire') }}
-          </div>
-        </div>
-
-        <!-- Seuil critique -->
-        <div class="form-group">
-          <label for="seuilCritique">Seuil critique</label>
-          <input
-            type="number"
-            id="seuilCritique"
-            formControlName="seuilCritique"
-            class="form-control"
-            min="0"
-            placeholder="5"
-          />
-          <div class="help-text">
-            ℹ️ Vous serez alerté quand le stock atteint ce seuil
-          </div>
-          <div class="current-value" *ngIf="isEditMode && produit?.seuilCritique">
-            Valeur actuelle: {{ produit?.seuilCritique }}
-          </div>
-        </div>
-      </div>
-
-      <!-- Maintenance requise -->
-      <div class="form-group" *ngIf="produitForm.get('typeProduit')?.value === TypeProduit.EN_QUANTITE">
-        <label class="checkbox-label" >
-          <input
-            type="checkbox"
-            formControlName="maintenanceRequise"
-          />
-          <span>Ce produit nécessite une maintenance régulière</span>
-
-        </label>
-      </div>
-    </div>
-
-    <!-- Section : Image -->
-    <div class="form-section">
-      <h2 class="section-title"><span class="material-symbols-outlined md-36 cl-dark">image</span> Image du produit</h2>
-
-      <div class="image-upload-section">
-        <!-- Prévisualisation -->
-        <div class="image-preview" *ngIf="previewImage">
-          <img [src]="previewImage" alt="Aperçu du produit" />
-          <button
-            type="button"
-            class="btn-remove-image"
-            (click)="removeImage()"
-            title="Supprimer l'image"
-          >
-            <span class="material-symbols-outlined cl-dark">close</span>
-          </button>
-        </div>
-
-        <!-- Zone d'upload -->
-        <div class="upload-zone" *ngIf="!previewImage">
-          <div class="upload-icon"><span class="material-symbols-outlined  cl-white">photo_library</span></div>
-          <p>Cliquez pour sélectionner une image</p>
-          <p class="upload-hint">JPG, PNG ou GIF - Max 5MB</p>
-        </div>
-
-        <!-- Input file caché -->
-        <input
-          type="file"
-          #fileInput
-          accept="image/*"
-          (change)="onFileSelect($event)"
-          style="display: none"
-        />
-
-        <!-- Boutons -->
-        <div class="upload-actions">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            (click)="fileInput.click()"
-            [disabled]="isLoadingImage"
-          >
-            <span *ngIf="!isLoadingImage"><span class="material-symbols-outlined cl-dark">folder_open</span> {{ previewImage ? 'Changer l\'image' : 'Sélectionner une image' }}</span>
-            <span *ngIf="isLoadingImage"><span class="material-symbols-outlined cl-dark">autorenew</span> Traitement...</span>
-          </button>
-          <button
-            *ngIf="previewImage"
-            type="button"
-            class="btn btn-danger"
-            (click)="removeImage()"
-          >
-            <span class="material-symbols-outlined cl-dark">delete</span> Supprimer
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Actions du formulaire -->
-    <div class="form-actions">
+    <!-- ==========================================
+         BARRE D'ACTIONS DU FORMULAIRE
+         ========================================== -->
+    <div class="form-actions-bar">
       <button
         type="button"
-        class="btn btn-secondary"
+        class="btn-secondary"
         (click)="onCancel()"
-        [disabled]="isSubmitting"
-      >
+        [disabled]="isSubmitting">
         Annuler
       </button>
 
       <button
         type="submit"
-        class="btn btn-primary"
-        [disabled]="produitForm.invalid || isSubmitting"
-      >
-        <span *ngIf="!isSubmitting">{{ submitButtonText }}</span>
-        <span *ngIf="isSubmitting">
-          <span class="spinner-small"></span>
-          {{ submitButtonText }}
+        class="btn-primary"
+        [disabled]="produitForm.invalid || isSubmitting">
+        <span class="material-symbols-outlined" *ngIf="!isSubmitting">
+          {{ isEditMode ? 'save' : 'check_circle' }}
         </span>
+        <span class="spinner-small" *ngIf="isSubmitting"></span>
+        <span>{{ submitButtonText }}</span>
       </button>
     </div>
   </form>

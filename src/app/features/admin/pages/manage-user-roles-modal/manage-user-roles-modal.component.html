@@ -1,135 +1,158 @@
-<!-- src/app/components/manage-user-roles-modal/manage-user-roles-modal.component.html -->
-
-<!-- Modal Overlay -->
-<div *ngIf="isVisible" class="modal-overlay" (click)="closeModal()">
-  <div class="modal-container" (click)="$event.stopPropagation()">
-
-    <!-- Header -->
-    <div class="modal-header">
-      <h2 class="modal-title">
-        <i class="fas fa-user-shield"></i>
-        Gérer les rôles de <strong>{{ utilisateurPseudo }}</strong>
-      </h2>
-      <button class="btn-close" (click)="closeModal()" aria-label="Fermer">
-        <i class="fas fa-times"></i>
-      </button>
-    </div>
-
-    <!-- Body -->
-    <div class="modal-body">
-
-      <!-- Messages -->
-      <div *ngIf="errorMessage" class="alert alert-danger">
-        <i class="fas fa-exclamation-circle"></i> {{ errorMessage }}
-      </div>
-      <div *ngIf="successMessage" class="alert alert-success">
-        <i class="fas fa-check-circle"></i> {{ successMessage }}
-      </div>
-
-      <!-- Loading -->
-      <div *ngIf="isLoading" class="loading-spinner">
-        <i class="fas fa-spinner fa-spin"></i> Chargement...
-      </div>
-
-      <div *ngIf="!isLoading">
-
-        <!-- Section : Rôles actuels -->
-        <div class="section">
-          <h3 class="section-title">
-            <i class="fas fa-list"></i>
-            Rôles actuels ({{ utilisateurRoles.length }})
-          </h3>
-
-          <div *ngIf="utilisateurRoles.length === 0" class="empty-state">
-            <i class="fas fa-inbox"></i>
-            <p>Aucun rôle attribué</p>
+@if (isVisible) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="header-title-group">
+          <div class="header-icon-box">
+            <lucide-icon [img]="FileUser" [size]="22"></lucide-icon>
           </div>
+          <div>
+            <h2 class="modal-title">Gestion des rôles</h2>
+            <p class="modal-subtitle">
+              Utilisateur : <strong>&#64;{{ utilisateurPseudo }}</strong>
+            </p>
+          </div>
+        </div>
+        <button type="button" class="btn-close" (click)="closeModal()" aria-label="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
 
-          <div *ngIf="utilisateurRoles.length > 0" class="roles-list">
-            <div *ngFor="let userRole of utilisateurRoles" class="role-card">
-              <div class="role-info">
-                <div class="role-badge">
-                  <i class="fas fa-shield-alt"></i>
-                  <span class="role-name">{{ userRole.nomRole }}</span>
-                </div>
-                <p class="role-description" *ngIf="userRole.descriptionRole">
-                  {{ userRole.descriptionRole }}
-                </p>
-                <div class="role-meta">
-                  <span class="meta-item">
-                    <i class="fas fa-user"></i>
-                    <strong>Attribué par:</strong> {{ userRole.attribuePar }}
-                  </span>
-                  <span class="meta-item">
-                    <i class="fas fa-calendar"></i>
-                    <strong>Le:</strong> {{ formatDate(userRole.dateAffectationRole) }}
-                  </span>
-                </div>
+      <div class="modal-body">
+        @if (errorMessage) {
+          <div class="alert alert-danger">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ errorMessage }}</span>
+          </div>
+        }
+
+        @if (successMessage) {
+          <div class="alert alert-success">
+            <span class="material-symbols-outlined">check_circle</span>
+            <span>{{ successMessage }}</span>
+          </div>
+        }
+
+        @if (isLoading) {
+          <div class="loading-state">
+            <div class="spinner"></div>
+            <p>Chargement des rôles...</p>
+          </div>
+        } @else {
+          <!-- Section 1 : Attribuer un nouveau rôle -->
+          <div class="section add-section">
+            <h3 class="section-title">
+              <span class="material-symbols-outlined">add_moderator</span>
+              Attribuer un nouveau rôle
+            </h3>
+
+            @if (rolesNonAttribues.length === 0) {
+              <div class="info-banner">
+                <span class="material-symbols-outlined">info</span>
+                <span>Tous les rôles actifs disponibles sont déjà attribués à cet utilisateur.</span>
               </div>
-              <button
-                class="btn-delete"
-                (click)="deleteRole(userRole)"
-                [disabled]="utilisateurRoles.length <= 1"
-                [title]="utilisateurRoles.length <= 1 ? 'Au moins un rôle est requis' : 'Supprimer ce rôle'"
-              >
-                <i class="fas fa-trash-alt"></i>
-              </button>
+            } @else {
+              <div class="add-role-form">
+                <div class="form-group">
+                  <label for="roleSelect">Sélectionner un rôle</label>
+                  <select
+                    id="roleSelect"
+                    class="form-control"
+                    [(ngModel)]="selectedRoleIdToAdd"
+                    [disabled]="isLoading">
+                    <option [ngValue]="null">-- Choisir un rôle --</option>
+                    @for (role of rolesNonAttribues; track role.id) {
+                      <option [ngValue]="role.id">
+                        {{ role.nom }}{{ role.description ? ' — ' + role.description : '' }}
+                      </option>
+                    }
+                  </select>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-primary"
+                  (click)="addRole()"
+                  [disabled]="!selectedRoleIdToAdd || isLoading">
+                  <lucide-icon [img]="Plus" [size]="16"></lucide-icon>
+                  <span>Attribuer</span>
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- Section 2 : Rôles actuellement attribués -->
+          <div class="section">
+            <div class="section-header-row">
+              <h3 class="section-title">
+                <lucide-icon [img]="ShieldCheck" [size]="18"></lucide-icon>
+                Rôles attribués
+              </h3>
+              <span class="count-pill">{{ utilisateurRoles.length }}</span>
             </div>
+
+            @if (utilisateurRoles.length === 0) {
+              <div class="empty-state">
+                <span class="material-symbols-outlined">person_off</span>
+                <p>Aucun rôle attribué à cet utilisateur.</p>
+              </div>
+            } @else {
+              <div class="roles-list">
+                @for (ur of utilisateurRoles; track ur.idUtilisateurRole) {
+                  <div class="role-card">
+                    <div class="role-info">
+                      <div class="role-top-row">
+                        <span class="role-badge" [ngClass]="getRoleBadgeClass(ur.nomRole)">
+                          {{ ur.nomRole }}
+                        </span>
+                      </div>
+
+                      @if (ur.descriptionRole) {
+                        <p class="role-description">{{ ur.descriptionRole }}</p>
+                      }
+
+                      <div class="role-meta">
+                        <span class="meta-item">
+                          <span class="material-symbols-outlined">calendar_today</span>
+                          Attribué le {{ formatDate(ur.dateAffectationRole) }}
+                        </span>
+                        @if (ur.attribuePar) {
+                          <span class="meta-item">
+                            <span class="material-symbols-outlined">person_check</span>
+                            Par {{ ur.attribuePar }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      class="btn-delete"
+                      (click)="deleteRole(ur)"
+                      [disabled]="utilisateurRoles.length <= 1 || isLoading"
+                      [title]="utilisateurRoles.length <= 1 ? 'Un utilisateur doit avoir au moins un rôle' : 'Retirer ce rôle'">
+                      <lucide-icon [img]="Trash2" [size]="16"></lucide-icon>
+                    </button>
+                  </div>
+                }
+              </div>
+
+              @if (utilisateurRoles.length <= 1) {
+                <div class="info-banner mt-3">
+                  <span class="material-symbols-outlined">lock</span>
+                  <span>Un compte doit conserver au moins un rôle actif. Ajoutez-en un autre avant de retirer celui-ci.</span>
+                </div>
+              }
+            }
           </div>
+        }
+      </div>
 
-          <p class="info-text" *ngIf="utilisateurRoles.length === 1">
-            <i class="fas fa-info-circle"></i>
-            Cet utilisateur doit avoir au moins un rôle.
-          </p>
-        </div>
-
-        <!-- Section : Ajouter un rôle -->
-        <div class="section">
-          <h3 class="section-title">
-            <i class="fas fa-plus-circle"></i>
-            Ajouter un rôle
-          </h3>
-
-          <div *ngIf="rolesNonAttribues.length === 0" class="empty-state">
-            <i class="fas fa-check-double"></i>
-            <p>Tous les rôles disponibles ont été attribués</p>
-          </div>
-
-          <div *ngIf="rolesNonAttribues.length > 0" class="add-role-form">
-            <div class="form-group">
-              <label for="roleSelect">Sélectionnez un rôle :</label>
-              <select
-                id="roleSelect"
-                class="form-control"
-                [(ngModel)]="selectedRoleIdToAdd"
-              >
-                <option [value]="null" disabled selected>-- Choisir un rôle --</option>
-                <option *ngFor="let role of rolesNonAttribues" [value]="role.id">
-                  {{ role.nom }}
-                  <span *ngIf="role.description"> - {{ role.description }}</span>
-                </option>
-              </select>
-            </div>
-            <button
-              class="btn btn-primary"
-              (click)="addRole()"
-              [disabled]="!selectedRoleIdToAdd"
-            >
-              <i class="fas fa-plus"></i>
-              Ajouter
-            </button>
-          </div>
-        </div>
-
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeModal()">
+          Fermer
+        </button>
       </div>
     </div>
-
-    <!-- Footer -->
-    <div class="modal-footer">
-      <button class="btn btn-secondary" (click)="closeModal()">
-        <i class="fas fa-times"></i> Fermer
-      </button>
-    </div>
-
   </div>
-</div>
+}

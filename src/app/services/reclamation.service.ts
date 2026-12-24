@@ -9,7 +9,7 @@ import {
   ReclamationResponse,
   TraiterReclamationDto,
   ClasserReclamationDto,
-  ReclamationStatistiques
+  ReclamationStatistiques, ReclamationSuiviPublic, SuiviOtpResponse
 } from '../core/models/reclamation.model';
 import {
   StatutReclamation,
@@ -73,6 +73,21 @@ export class ReclamationService {
   getReclamationsByEmail(email: string): Observable<ReclamationResponse[]> {
     const params = new HttpParams().set('email', email);
     return this.http.get<ReclamationResponse[]>(`${this.apiUrl}/email`, { params });
+  }
+
+  demanderOtpSuivi(code: string, email: string): Observable<SuiviOtpResponse> {
+    return this.http.post<SuiviOtpResponse>(`${this.apiUrl}/suivi-public/demander-otp`, {
+      code: code.trim().toUpperCase(),
+      email: email.trim().toLowerCase()
+    });
+  }
+
+  verifierOtpSuivi(code: string, email: string, otp: string): Observable<ReclamationSuiviPublic> {
+    return this.http.post<ReclamationSuiviPublic>(`${this.apiUrl}/suivi-public/verifier-otp`, {
+      code: code.trim().toUpperCase(),
+      email: email.trim().toLowerCase(),
+      otp: otp.trim()
+    });
   }
 
   /**

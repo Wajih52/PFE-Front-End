@@ -1,60 +1,550 @@
-<div class="stats-container">
-  <h1><span class="material-icons md-48 "  >insert_chart</span> Statistiques des Évaluations</h1>
-
-  @if (loading()) {
-    <div class="loading">Chargement...</div>
-  } @else {
-    <!-- Cartes de résumé -->
-    <div class="summary-cards">
-      <div class="stat-card">
-        <div class="icon"><span class="material-icons md-48 cl-info"  >pause_circle</span></div>
-        <div class="value">{{ nombreEnAttente() }}</div>
-        <div class="label">En attente de modération</div>
+<div class="stats-page">
+  <!-- EN-TÊTE ARDOISE & OR -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon">
+        <span class="material-symbols-outlined">analytics</span>
       </div>
-
-      <div class="stat-card">
-        <div class="icon"><i class="material-icons md-48 cl-success"  >check_circle</i></div>
-        <div class="value">{{ totalApprouves() }}</div>
-        <div class="label">Avis approuvés</div>
-      </div>
-
-      <div class="stat-card">
-        <div class="icon"><span class="material-icons md-48 cl-warning"  >stars</span></div>
-        <div class="value">{{ moyenneGlobale() | number:'1.1-1' }}</div>
-        <div class="label">Note moyenne globale</div>
-      </div>
-
-      <div class="stat-card">
-        <div class="icon"><i class="material-icons md-48 cl-secondary" >widgets</i></div>
-        <div class="value">{{ produitsAvecAvis() }}</div>
-        <div class="label">Produits avec avis</div>
+      <div>
+        <div class="title-row">
+          <h1>Statistiques des Évaluations</h1>
+          @if (realtimeSync.isConnected()) {
+            <span class="live-pill" title="Synchronisation temps réel active">
+              <span class="live-dot"></span>
+              En direct
+            </span>
+          }
+        </div>
+        <p class="subtitle">
+          Analyse de la satisfaction client, suivi de la modération et performance du catalogue
+          @if (derniereMaj(); as maj) {
+            · Mise à jour : {{ formatDateHeure(maj) }}
+          }
+        </p>
       </div>
     </div>
 
-    <!-- Top produits -->
-    <div class="top-produits-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">
-hotel_class
-</span> Produits les mieux notés</h2>
-      @if (topProduits().length === 0) {
-        <div class="empty">Aucune donnée disponible</div>
-      } @else {
-        <div class="produits-grid">
-          @for (produit of topProduits(); track produit.id) {
-            <div class="produit-card" (click)="voirDetailsProduit(produit.id)">
-              <div class="produit-header">
-                <h3>{{ produit.nom }}</h3>
-                <div class="note-badge">
-                  {{ produit.moyenne | number:'1.1-1' }} ⭐
-                </div>
+    <div class="header-actions">
+      <select
+        class="periode-select"
+        [ngModel]="filtrePeriode()"
+        (ngModelChange)="filtrePeriode.set($event)"
+        aria-label="Filtrer par période"
+      >
+        <option value="TOUT">Toutes périodes</option>
+        <option value="30J">30 derniers jours</option>
+        <option value="90J">3 derniers mois</option>
+        <option value="12M">12 derniers mois</option>
+        <option value="ANNEE">Année en cours</option>
+      </select>
+
+      <button type="button" class="btn-outline" (click)="exporterCsv()" [disabled]="loading() || produitsClassement().length === 0">
+        <span class="material-symbols-outlined">download</span>
+        <span>CSV</span>
+      </button>
+
+      <button type="button" class="btn-gold" (click)="allerModeration()">
+        <span class="material-symbols-outlined">gavel</span>
+        <span>Modération</span>
+        @if (totalEnAttenteGlobal() > 0) {
+          <span class="btn-badge">{{ totalEnAttenteGlobal() }}</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="chargerStatistiques(true)"
+        [disabled]="loading() || refreshing()"
+        title="Actualiser les données"
+      >
+        <span class="material-symbols-outlined" [class.spin]="refreshing()">refresh</span>
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="card state-card">
+      <div class="spinner"></div>
+      <p>Calcul des indicateurs d'évaluation...</p>
+    </div>
+  } @else if (erreur()) {
+    <div class="card state-card error-state">
+      <span class="material-symbols-outlined">error</span>
+      <h3>Chargement impossible</h3>
+      <p>{{ erreur() }}</p>
+      <button type="button" class="btn-gold" (click)="chargerStatistiques(false)">Réessayer</button>
+    </div>
+  } @else {
+    <!-- 5 CARTES KPI -->
+    <section class="kpi-grid">
+      <div class="kpi-card kpi-gold">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">star</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">
+            {{ kpis().moyenneGlobale | number:'1.1-2' }}<small>/5</small>
+          </span>
+          <span class="kpi-label">Note moyenne publiée</span>
+          <div class="mini-stars" aria-hidden="true">
+            @for (star of [1, 2, 3, 4, 5]; track star) {
+              <span
+                class="material-symbols-outlined"
+                [class.filled]="star <= Math.round(kpis().moyenneGlobale)"
+              >star</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-card kpi-emerald">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">sentiment_satisfied</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ kpis().tauxSatisfaction | number:'1.0-1' }}<small>%</small></span>
+          <span class="kpi-label">Taux de satisfaction</span>
+          <span class="kpi-meta">Notes 4★ et 5★ parmi {{ kpis().publies }} publiés</span>
+        </div>
+      </div>
+
+      <div class="kpi-card kpi-slate">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">reviews</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ kpis().total }}</span>
+          <span class="kpi-label">Avis enregistrés</span>
+          <span class="kpi-meta">
+            {{ kpis().publies }} visibles
+            @if (kpis().approuvesMasques > 0) {
+              · {{ kpis().approuvesMasques }} masqué(s)
+            }
+          </span>
+        </div>
+      </div>
+
+      <button type="button" class="kpi-card kpi-amber kpi-clickable" (click)="allerModeration()">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">pending_actions</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ kpis().enAttente }}</span>
+          <span class="kpi-label">En attente de modération</span>
+          <span class="kpi-meta">{{ kpis().tauxModeration | number:'1.0-0' }}% déjà modérés → Ouvrir</span>
+        </div>
+      </button>
+
+      <div class="kpi-card kpi-indigo">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">inventory_2</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ kpis().produitsEvalues }}</span>
+          <span class="kpi-label">Produits évalués</span>
+          <span class="kpi-meta" [class.text-danger]="produitsASurveiller().length > 0">
+            @if (produitsASurveiller().length > 0) {
+              {{ produitsASurveiller().length }} produit(s) &lt; 3,5/5
+            } @else {
+              Aucune alerte qualité
+            }
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- GRAPHIQUES PRINCIPAUX -->
+    <section class="charts-grid">
+      <div class="card chart-card chart-wide">
+        <div class="card-head">
+          <h2>
+            <span class="material-symbols-outlined">show_chart</span>
+            <span>Évolution du volume &amp; de la note moyenne</span>
+          </h2>
+          <span class="chip-muted">
+            @switch (filtrePeriode()) {
+              @case ('30J') { 30 derniers jours }
+              @case ('90J') { 3 derniers mois }
+              @case ('ANNEE') { Année en cours }
+              @default { 12 derniers mois }
+            }
+          </span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas #evolutionCanvas></canvas>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-head">
+          <h2>
+            <span class="material-symbols-outlined">donut_large</span>
+            <span>Statuts de modération</span>
+          </h2>
+        </div>
+        @if (kpis().total === 0) {
+          <div class="empty-mini">Aucun avis sur cette période.</div>
+        } @else {
+          <div class="canvas-wrap doughnut-wrap">
+            <canvas #statutsCanvas></canvas>
+            <div class="doughnut-center">
+              <strong>{{ kpis().total }}</strong>
+              <span>avis</span>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- DISTRIBUTION DES NOTES + CATÉGORIES -->
+    <section class="charts-grid second-row">
+      <div class="card">
+        <div class="card-head">
+          <h2>
+            <span class="material-symbols-outlined">bar_chart</span>
+            <span>Distribution des notes publiées</span>
+          </h2>
+          <span class="chip-muted">{{ kpis().publies }} avis</span>
+        </div>
+
+        <div class="bars-list">
+          @for (row of distributionEtoiles(); track row.etoile) {
+            <div class="bar-row">
+              <span class="bar-label">
+                {{ row.etoile }}
+                <span class="material-symbols-outlined star-inline">star</span>
+              </span>
+              <div class="bar-track">
+                <div
+                  class="bar-fill"
+                  [class.bar-low]="row.etoile <= 2"
+                  [class.bar-mid]="row.etoile === 3"
+                  [style.width.%]="row.pourcentage"
+                ></div>
               </div>
-              <div class="produit-stats">
-                <span>{{ produit.nombreAvis }} avis</span>
-              </div>
+              <span class="bar-value">
+                <strong>{{ row.count }}</strong>
+                ({{ row.pourcentage | number:'1.0-0' }}%)
+              </span>
             </div>
           }
         </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-head">
+          <h2>
+            <span class="material-symbols-outlined">category</span>
+            <span>Satisfaction par catégorie</span>
+          </h2>
+        </div>
+        @if (categoriesData().length === 0) {
+          <div class="empty-mini">Aucune catégorie évaluée sur cette période.</div>
+        } @else {
+          <div class="canvas-wrap cat-wrap">
+            <canvas #categoriesCanvas></canvas>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- PRODUITS À SURVEILLER & FLUX RÉCENT -->
+    <section class="insights-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2>
+            <span class="material-symbols-outlined icon-warn">warning</span>
+            <span>Produits à surveiller</span>
+          </h2>
+          <span class="chip-muted">Note &lt; 3,5 / 5</span>
+        </div>
+
+        @if (produitsASurveiller().length === 0) {
+          <div class="empty-mini ok">
+            <span class="material-symbols-outlined">verified</span>
+            <p>Tous les produits évalués affichent une moyenne supérieure ou égale à 3,5 / 5.</p>
+          </div>
+        } @else {
+          <div class="watch-list">
+            @for (prod of produitsASurveiller(); track prod.id) {
+              <div class="watch-item" (click)="voirDetailsProduit(prod.id)">
+                <div class="watch-info">
+                  <strong>{{ prod.nom }}</strong>
+                  <small>{{ prod.code }} · {{ prod.categorieLabel }} · {{ prod.nombrePublies }} avis</small>
+                </div>
+                <span class="note-pill note-low">
+                  {{ prod.moyenne | number:'1.1-1' }}
+                  <span class="material-symbols-outlined">star</span>
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>
+            <span class="material-symbols-outlined">forum</span>
+            <span>Activité récente</span>
+          </h2>
+          <div class="feed-tabs">
+            <button
+              type="button"
+              [class.active]="ongletFeed() === 'recents'"
+              (click)="ongletFeed.set('recents')"
+            >Récents</button>
+            <button
+              type="button"
+              [class.active]="ongletFeed() === 'basses'"
+              (click)="ongletFeed.set('basses')"
+            >Notes ≤ 2</button>
+            <button
+              type="button"
+              [class.active]="ongletFeed() === 'attente'"
+              (click)="ongletFeed.set('attente')"
+            >En attente</button>
+          </div>
+        </div>
+
+        @if (feedAvis().length === 0) {
+          <div class="empty-mini">Aucun avis dans cette catégorie.</div>
+        } @else {
+          <div class="feed-list">
+            @for (avis of feedAvis(); track avis.idAvis) {
+              <div class="feed-item" (click)="voirDetailsProduit(avis.idProduit)">
+                <div class="feed-top">
+                  <strong>{{ avis.prenomClient }} {{ avis.nomClient }}</strong>
+                  <span class="status-badge" [ngClass]="getStatutClass(avis.statut)">
+                    {{ getStatutLabel(avis.statut) }}
+                  </span>
+                </div>
+                <div class="feed-sub">
+                  <span>{{ avis.nomProduit }}</span>
+                  <span class="feed-stars">
+                    {{ avis.note }}/5
+                    <span class="material-symbols-outlined">star</span>
+                  </span>
+                </div>
+                @if (avis.commentaire) {
+                  <p class="feed-comment">{{ avis.commentaire }}</p>
+                }
+                <small class="feed-date">{{ formatDate(avis.dateAvis) }}</small>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- CLASSEMENT DÉTAILLÉ DES PRODUITS -->
+    <section class="card ranking-section">
+      <div class="ranking-head">
+        <div>
+          <h2>
+            <span class="material-symbols-outlined icon-gold">workspace_premium</span>
+            <span>Classement des produits par évaluation</span>
+          </h2>
+          <p class="muted-text">
+            {{ produitsClassement().length }} produit(s) affiché(s) — cliquez sur un produit pour consulter et modérer ses avis
+          </p>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+          <button
+            type="button"
+            [class.active]="modeVue() === 'tableau'"
+            (click)="modeVue.set('tableau')"
+          >
+            <span class="material-symbols-outlined">table_rows</span>
+            <span>Tableau</span>
+          </button>
+          <button
+            type="button"
+            [class.active]="modeVue() === 'cartes'"
+            (click)="modeVue.set('cartes')"
+          >
+            <span class="material-symbols-outlined">grid_view</span>
+            <span>Cartes</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="filters-bar">
+        <div class="search-box">
+          <span class="material-symbols-outlined">search</span>
+          <input
+            type="text"
+            placeholder="Rechercher un produit, un code ou une catégorie..."
+            [ngModel]="recherche()"
+            (ngModelChange)="recherche.set($event)"
+          />
+          @if (recherche()) {
+            <button type="button" class="clear-btn" (click)="recherche.set('')" aria-label="Effacer">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
+        </div>
+
+        <select [ngModel]="filtreCategorie()" (ngModelChange)="filtreCategorie.set($event)" aria-label="Catégorie">
+          <option value="TOUTES">Toutes catégories</option>
+          @for (cat of categoriesOptions; track cat) {
+            <option [value]="cat">{{ categorieLabels[cat] }}</option>
+          }
+        </select>
+
+        <select [ngModel]="minAvis()" (ngModelChange)="minAvis.set(+$event)" aria-label="Minimum d'avis">
+          <option [ngValue]="1">Min. 1 avis</option>
+          <option [ngValue]="2">Min. 2 avis</option>
+          <option [ngValue]="3">Min. 3 avis</option>
+          <option [ngValue]="5">Min. 5 avis</option>
+        </select>
+
+        <select [ngModel]="triSelectionne()" (ngModelChange)="triSelectionne.set($event)" aria-label="Trier par">
+          <option value="note-desc">Meilleure note</option>
+          <option value="note-asc">Moins bonne note</option>
+          <option value="avis-desc">Plus évalués</option>
+          <option value="cinq-desc">Plus de 5★ (%)</option>
+          <option value="nom-asc">Nom (A-Z)</option>
+        </select>
+
+        @if (aFiltresActifs()) {
+          <button type="button" class="btn-reset" (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>Réinitialiser</span>
+          </button>
+        }
+      </div>
+
+      @if (produitsClassement().length === 0) {
+        <div class="empty-mini">
+          Aucun produit ne correspond au seuil minimum d'avis et aux filtres sélectionnés.
+        </div>
+      } @else if (modeVue() === 'tableau') {
+        <div class="table-wrap">
+          <table class="ranking-table">
+            <thead>
+            <tr>
+              <th>#</th>
+              <th>Produit</th>
+              <th>Catégorie</th>
+              <th>Note moyenne</th>
+              <th>Avis publiés</th>
+              <th>Part 5★</th>
+              <th>En attente</th>
+              <th class="text-right">Action</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (prod of produitsClassement(); track prod.id; let i = $index) {
+                <tr (click)="voirDetailsProduit(prod.id)">
+                  <td>
+                    <span class="rank-badge" [class.rank-top]="i < 3">{{ i + 1 }}</span>
+                  </td>
+                  <td>
+                    <div class="prod-cell">
+                      @if (imageEstValide(prod)) {
+                        <img
+                          class="prod-thumb"
+                          [src]="getImageUrl(prod.image)"
+                          [alt]="prod.nom"
+                          (error)="onImageError(prod.id)"
+                        />
+                      } @else {
+                        <div class="prod-thumb-fallback">
+                          <span class="material-symbols-outlined">inventory_2</span>
+                        </div>
+                      }
+                      <div>
+                        <strong>{{ prod.nom }}</strong>
+                        <small>{{ prod.code }}</small>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span class="cat-pill">{{ prod.categorieLabel }}</span>
+                  </td>
+                  <td>
+                    <div class="note-cell">
+                      <span class="note-pill" [ngClass]="getNoteClass(prod.moyenne)">
+                        {{ prod.moyenne | number:'1.1-2' }}
+                        <span class="material-symbols-outlined">star</span>
+                      </span>
+                      <div class="inline-progress">
+                        <div [style.width.%]="(prod.moyenne / 5) * 100"></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <strong>{{ prod.nombrePublies }}</strong>
+                    <small class="sub-pct"> ({{ prod.partPositifs | number:'1.0-0' }}% ≥ 4★)</small>
+                  </td>
+                  <td>{{ prod.part5Etoiles | number:'1.0-0' }}%</td>
+                  <td>
+                    @if (prod.nombreEnAttente > 0) {
+                      <span class="status-badge badge-attente">{{ prod.nombreEnAttente }}</span>
+                    } @else {
+                      <span class="muted-text">0</span>
+                    }
+                  </td>
+                  <td class="text-right">
+                    <button
+                      type="button"
+                      class="btn-row"
+                      (click)="$event.stopPropagation(); voirDetailsProduit(prod.id)"
+                    >
+                      <span>Voir les avis</span>
+                      <span class="material-symbols-outlined">arrow_forward</span>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <div class="cards-grid">
+          @for (prod of produitsClassement(); track prod.id; let i = $index) {
+            <article class="prod-card" (click)="voirDetailsProduit(prod.id)">
+              <div class="prod-card-media">
+                @if (imageEstValide(prod)) {
+                  <img
+                    [src]="getImageUrl(prod.image)"
+                    [alt]="prod.nom"
+                    (error)="onImageError(prod.id)"
+                  />
+                } @else {
+                  <div class="prod-card-placeholder">
+                    <span class="material-symbols-outlined">inventory_2</span>
+                  </div>
+                }
+                <span class="rank-float" [class.rank-top]="i < 3">#{{ i + 1 }}</span>
+                <span class="note-pill note-float" [ngClass]="getNoteClass(prod.moyenne)">
+                  {{ prod.moyenne | number:'1.1-1' }}
+                  <span class="material-symbols-outlined">star</span>
+                </span>
+              </div>
+
+              <div class="prod-card-body">
+                <span class="cat-pill">{{ prod.categorieLabel }}</span>
+                <h3>{{ prod.nom }}</h3>
+                <small>{{ prod.code }}</small>
+                <div class="prod-card-stats">
+                  <span><strong>{{ prod.nombrePublies }}</strong> avis publiés</span>
+                  <span><strong>{{ prod.part5Etoiles | number:'1.0-0' }}%</strong> de 5★</span>
+                </div>
+                @if (prod.nombreEnAttente > 0) {
+                  <div class="pending-note">
+                    <span class="material-symbols-outlined">hourglass_top</span>
+                    <span>{{ prod.nombreEnAttente }} avis en attente</span>
+                  </div>
+                }
+              </div>
+            </article>
+          }
+        </div>
       }
-    </div>
+    </section>
   }
 </div>

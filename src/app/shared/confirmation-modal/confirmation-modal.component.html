@@ -1,47 +1,89 @@
+@if (showModal && config) {
+  <div class="modal-overlay" (click)="cancel()">
+    <div
+      class="modal-card"
+      [ngClass]="'variant-' + modalType"
+      (click)="$event.stopPropagation()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="'confirm-modal-title'">
 
-<div class="modal-overlay" *ngIf="showModal" (click)="cancel()">
-  <div class="modal" (click)="$event.stopPropagation()" [class]="config?.type || 'warning'">
-
-    <div class="modal-icon">
-      <span *ngIf="config?.type === 'danger'"><span class="material-symbols-outlined  cl-danger">dangerous</span></span>
-      <span *ngIf="config?.type === 'warning'"><span class="material-symbols-outlined  cl-warning">warning</span></span>
-      <span *ngIf="config?.type === 'info'"><span class="material-symbols-outlined  cl-info">info</span></span>
-    </div>
-
-    <h2>{{ config?.title }}</h2>
-    <div class="message-text" [innerHTML]="config?.message"></div>
-    <div class="prompt-input-wrapper" *ngIf="config?.isPrompt">
-      <input
-        [type]="currentInputType"
-        [(ngModel)]="inputValue"
-        [placeholder]="config?.placeholder || ''"
-        (keyup.enter)="confirm()"
-        autocomplete="current-password"
-        autofocus
-      />
+      <!-- Bouton fermeture rapide -->
       <button
-        *ngIf="config?.inputType === 'password'"
         type="button"
-        class="toggle-password"
-        (click)="togglePasswordVisibility()"
-        tabindex="-1"
-      >
-    <span class="material-symbols-outlined">
-      {{ showPassword ? 'visibility_off' : 'visibility' }}
-    </span>
+        class="modal-close-btn"
+        (click)="cancel()"
+        aria-label="Fermer">
+        <span class="material-symbols-outlined">close</span>
       </button>
-    </div>
 
+      <!-- Icône sémantique avec halo -->
+      <div class="modal-icon-wrapper">
+        <div class="modal-icon-ring">
+          <div class="modal-icon-circle">
+            @switch (modalType) {
+              @case ('danger') {
+                <span class="material-symbols-outlined">report</span>
+              }
+              @case ('warning') {
+                <span class="material-symbols-outlined">warning</span>
+              }
+              @default {
+                <span class="material-symbols-outlined">info</span>
+              }
+            }
+          </div>
+        </div>
+      </div>
 
-    <div class="modal-actions">
-      <button class="btn-cancel" (click)="cancel()">
-        {{ config?.cancelText || 'Annuler' }}
-      </button>
-      <button class="btn-confirm"
-              (click)="confirm()"
-              [disabled]="config?.isPrompt && !config?.allowEmpty && !inputValue.trim()">
-        {{ config?.confirmText || 'Confirmer' }}
-      </button>
+      <!-- Titre & Message -->
+      <div class="modal-content">
+        <h2 id="confirm-modal-title" class="modal-title">{{ config.title }}</h2>
+        <div class="message-text" [innerHTML]="config.message"></div>
+
+        <!-- Champ de saisie optionnel (prompt / mot de passe) -->
+        @if (config.isPrompt) {
+          <div class="prompt-input-wrapper">
+            <input
+              #promptInput
+              [type]="effectiveInputType"
+              [(ngModel)]="inputValue"
+              [placeholder]="config.placeholder || 'Saisissez votre réponse...'"
+              (keydown.enter)="confirm()"
+              autocomplete="off" />
+
+            @if (config.inputType === 'password') {
+              <button
+                type="button"
+                class="toggle-password"
+                (click)="togglePasswordVisibility()"
+                [title]="showPassword ? 'Masquer' : 'Afficher'">
+                <span class="material-symbols-outlined">
+                  {{ showPassword ? 'visibility_off' : 'visibility' }}
+                </span>
+              </button>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Boutons d'action -->
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="btn-cancel"
+          (click)="cancel()">
+          {{ config.cancelText || 'Annuler' }}
+        </button>
+
+        <button
+          type="button"
+          class="btn-confirm"
+          (click)="confirm()"
+          [disabled]="isConfirmDisabled">
+          {{ config.confirmText || 'Confirmer' }}
+        </button>
+      </div>
     </div>
   </div>
-</div>
+}

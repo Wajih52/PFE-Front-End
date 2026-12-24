@@ -32,12 +32,16 @@ export const appConfig: ApplicationConfig = {
     ),
     provideAnimations(),
     provideToastr({
-      timeOut: 3000,
+      timeOut: 3500,
+      extendedTimeOut: 1500,
       positionClass: 'toast-top-right',
       preventDuplicates: true,
       progressBar: true,
+      progressAnimation: 'decreasing',
       closeButton: true,
-      newestOnTop: true
+      newestOnTop: true,
+      maxOpened: 4,
+      autoDismiss: true
     })
 
 

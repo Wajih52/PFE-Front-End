@@ -1,173 +1,698 @@
-<!-- gestion-reclamations.component.html - SANS BOOTSTRAP -->
+<div class="reclamations-admin-container">
+  <!-- ==========================================
+       EN-TÊTE
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">support_agent</span>
+      </div>
+      <div>
+        <h1>Gestion des Réclamations</h1>
+        <p class="subtitle">
+          Suivi en temps réel des demandes clients et visiteurs, qualification des priorités et réponses par e-mail
+        </p>
+      </div>
+    </div>
 
-<div class="admin-container">
-  <!-- Header + Stats -->
-  <div class="page-header">
-    <h1 class="page-title"><span class="material-symbols-outlined md-48 cl-dark">breaking_news</span> Gestion des Réclamations</h1>
+    <div class="header-actions">
+      <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.active]="modeAffichage() === 'tableau'"
+          (click)="modeAffichage.set('tableau')"
+          title="Affichage en tableau"
+        >
+          <span class="material-symbols-outlined">table_rows</span>
+          <span>Tableau</span>
+        </button>
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.active]="modeAffichage() === 'cartes'"
+          (click)="modeAffichage.set('cartes')"
+          title="Affichage en cartes"
+        >
+          <span class="material-symbols-outlined">grid_view</span>
+          <span>Cartes</span>
+        </button>
+      </div>
 
-    <div class="stats-grid">
-      <div class="stat-card card-warning">
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="loadReclamations(false, true)"
+        [disabled]="isRefreshing() || isLoading()"
+        title="Actualiser la liste"
+      >
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+        <span>Actualiser</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       5 CARTES KPI INTERACTIVES
+       ========================================== -->
+  <section class="stats-grid">
+    <div
+      class="stat-card stat-total"
+      [class.selected]="!kpiUrgentesActif() && filtreStatut() === ''"
+      (click)="filtrerParKpi('TOUS')"
+      role="button"
+      tabindex="0"
+    >
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">inbox</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().total }}</div>
+        <div class="stat-label">Total dossiers</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-attente"
+      [class.selected]="!kpiUrgentesActif() && filtreStatut() === StatutReclamation.EN_ATTENTE"
+      (click)="filtrerParKpi(StatutReclamation.EN_ATTENTE)"
+      role="button"
+      tabindex="0"
+    >
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">hourglass_top</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats().enAttente }}</div>
         <div class="stat-label">En attente</div>
       </div>
-      <div class="stat-card card-info">
+    </div>
+
+    <div
+      class="stat-card stat-encours"
+      [class.selected]="!kpiUrgentesActif() && filtreStatut() === StatutReclamation.EN_COURS"
+      (click)="filtrerParKpi(StatutReclamation.EN_COURS)"
+      role="button"
+      tabindex="0"
+    >
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">autorenew</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats().enCours }}</div>
         <div class="stat-label">En cours</div>
       </div>
-      <div class="stat-card card-success">
+    </div>
+
+    <div
+      class="stat-card stat-resolu"
+      [class.selected]="!kpiUrgentesActif() && filtreStatut() === StatutReclamation.RESOLU"
+      (click)="filtrerParKpi(StatutReclamation.RESOLU)"
+      role="button"
+      tabindex="0"
+    >
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats().resolu }}</div>
         <div class="stat-label">Résolues</div>
       </div>
-      <div class="stat-card card-danger">
+    </div>
+
+    <div
+      class="stat-card stat-urgente"
+      [class.selected]="kpiUrgentesActif()"
+      (click)="filtrerParKpi('URGENTES')"
+      role="button"
+      tabindex="0"
+    >
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">priority_high</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats().urgentesNonTraitees }}</div>
-        <div class="stat-label">Urgentes</div>
+        <div class="stat-label">Urgentes actives</div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Filtres -->
-  <div class="filters-section">
-    <h3 class="filters-title">Filtres</h3>
+  <!-- ==========================================
+       BARRE DE RECHERCHE & FILTRES
+       ========================================== -->
+  <section class="card filters-card">
+    <div class="filters-top">
+      <div class="search-box">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="text"
+          placeholder="Rechercher par code (REC-...), client, e-mail, objet ou réservation (RES-...)..."
+          [ngModel]="rechercheTexte()"
+          (ngModelChange)="rechercheTexte.set($event); currentPage.set(1)"
+        />
+        @if (rechercheTexte()) {
+          <button
+            type="button"
+            class="btn-clear-search"
+            (click)="rechercheTexte.set(''); currentPage.set(1)"
+            title="Effacer la recherche"
+          >
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
+      </div>
+
+      <div class="results-counter">
+        <strong>{{ filteredAndSortedReclamations().length }}</strong>
+        <span>réclamation(s) affichée(s)</span>
+      </div>
+    </div>
+
     <div class="filters-grid">
       <div class="filter-group">
         <label>Statut</label>
-        <select [(ngModel)]="filtreStatut" class="filter-select">
-          <option value="">Tous</option>
+        <select
+          [ngModel]="filtreStatut()"
+          (ngModelChange)="filtreStatut.set($event); onFilterChange()"
+          class="filter-select"
+        >
+          <option value="">Tous les statuts</option>
           @for (statut of statutValues; track statut) {
             <option [value]="statut">{{ statutLabels[statut] }}</option>
           }
         </select>
       </div>
+
       <div class="filter-group">
-        <label>Type</label>
-        <select [(ngModel)]="filtreType" class="filter-select">
-          <option value="">Tous</option>
+        <label>Catégorie</label>
+        <select
+          [ngModel]="filtreType()"
+          (ngModelChange)="filtreType.set($event); onFilterChange()"
+          class="filter-select"
+        >
+          <option value="">Toutes les catégories</option>
           @for (type of typeValues; track type) {
             <option [value]="type">{{ typeLabels[type] }}</option>
           }
         </select>
       </div>
+
       <div class="filter-group">
         <label>Priorité</label>
-        <select [(ngModel)]="filtrePriorite" class="filter-select">
-          <option value="">Toutes</option>
+        <select
+          [ngModel]="filtrePriorite()"
+          (ngModelChange)="filtrePriorite.set($event); onFilterChange()"
+          class="filter-select"
+        >
+          <option value="">Toutes les priorités</option>
           @for (priorite of prioriteValues; track priorite) {
             <option [value]="priorite">{{ prioriteLabels[priorite] }}</option>
           }
         </select>
       </div>
+
       <div class="filter-group">
-        <button class="btn-reset" (click)="resetFilters()">Réinitialiser</button>
+        <label>Expéditeur</label>
+        <select
+          [ngModel]="filtreOrigine()"
+          (ngModelChange)="filtreOrigine.set($event); onFilterChange()"
+          class="filter-select"
+        >
+          <option value="TOUS">Tous (Clients &amp; Visiteurs)</option>
+          <option value="CLIENTS">Clients inscrits uniquement</option>
+          <option value="VISITEURS">Visiteurs publics uniquement</option>
+        </select>
       </div>
-    </div>
-  </div>
 
-  <!-- Loading/Error -->
-  @if (isLoading()) {
-    <div class="loading-state">
-      <div class="spinner-large"></div>
-      <p>Chargement...</p>
-    </div>
-  }
-
-  @if (error()) {
-    <div class="error-state">{{ error() }}</div>
-  }
-
-  <!-- Tableau -->
-  @if (!isLoading() && !error()) {
-    <div class="table-container">
-      <table class="reclamations-table">
-        <thead>
-        <tr>
-          <th (click)="changeSort('date')" class="sortable">
-            Date {{ getSortIcon('date') }}
-          </th>
-          <th>Code</th>
-          <th (click)="changeSort('type')" class="sortable">
-            Type {{ getSortIcon('type') }}
-          </th>
-          <th (click)="changeSort('client')" class="sortable">
-            Client {{ getSortIcon('client') }}
-          </th>
-          <th>Objet</th>
-          <th (click)="changeSort('statut')" class="sortable">
-            Statut {{ getSortIcon('statut') }}
-          </th>
-          <th (click)="changeSort('priorite')" class="sortable">
-            Priorité {{ getSortIcon('priorite') }}
-          </th>
-          <th>Actions</th>
-        </tr>
-        </thead>
-        <tbody>
-          @for (rec of filteredAndSortedReclamations(); track rec.idReclamation) {
-            <tr>
-              <td>{{ formatDate(rec.dateReclamation) }}</td>
-              <td><strong>{{ rec.codeReclamation }}</strong></td>
-              <td><span class="type-badge">{{ typeLabels[rec.typeReclamation] }}</span></td>
-              <td>
-                @if (rec.nomUtilisateur) {
-                  {{ rec.prenomUtilisateur }} {{ rec.nomUtilisateur }}
-                } @else {
-                  <em>Visiteur</em>
-                }
-              </td>
-              <td class="objet-cell">{{ rec.objet }}</td>
-              <td><span class="badge" [class]="getStatutClass(rec.statutReclamation)">
-                {{ statutLabels[rec.statutReclamation] }}
-              </span></td>
-              <td><span class="badge" [class]="getPrioriteClass(rec.prioriteReclamation)">
-                {{ prioriteLabels[rec.prioriteReclamation] }}
-              </span></td>
-              <td>
-                <button class="btn-action" (click)="openModal(rec)">Traiter</button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-
-      @if (filteredAndSortedReclamations().length === 0) {
-        <div class="empty-table">Aucune réclamation trouvée</div>
+      @if (aDesFiltresActifs()) {
+        <div class="filter-group filter-reset-col">
+          <button type="button" class="btn-reset" (click)="resetFilters()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>Réinitialiser</span>
+          </button>
+        </div>
       }
     </div>
+  </section>
+
+  <!-- ==========================================
+       ÉTATS DE CHARGEMENT / ERREUR
+       ========================================== -->
+  @if (isLoading()) {
+    <div class="card state-card">
+      <div class="spinner-large"></div>
+      <p>Chargement des réclamations en cours...</p>
+    </div>
+  } @else if (error()) {
+    <div class="card state-card error-card">
+      <span class="material-symbols-outlined state-icon">error_outline</span>
+      <h3>Erreur de chargement</h3>
+      <p>{{ error() }}</p>
+      <button type="button" class="btn-primary" (click)="loadReclamations(false)">
+        Réessayer
+      </button>
+    </div>
+  } @else if (filteredAndSortedReclamations().length === 0) {
+    <div class="card state-card">
+      <span class="material-symbols-outlined state-icon">inbox</span>
+      <h3>Aucune réclamation trouvée</h3>
+      <p>Aucun dossier ne correspond aux filtres actuellement sélectionnés.</p>
+      @if (aDesFiltresActifs()) {
+        <button type="button" class="btn-primary" (click)="resetFilters()">
+          Afficher toutes les réclamations
+        </button>
+      }
+    </div>
+  } @else {
+    <!-- ==========================================
+         VUE TABLEAU
+         ========================================== -->
+    @if (modeAffichage() === 'tableau') {
+      <section class="card table-card">
+        <div class="table-responsive">
+          <table class="reclamations-table">
+            <thead>
+            <tr>
+              <th (click)="changeSort('date')" class="sortable">
+                <div class="th-content">
+                  <span>Date</span>
+                  <span class="material-symbols-outlined sort-icon">{{ getSortIcon('date') }}</span>
+                </div>
+              </th>
+              <th>Code</th>
+              <th (click)="changeSort('client')" class="sortable">
+                <div class="th-content">
+                  <span>Expéditeur</span>
+                  <span class="material-symbols-outlined sort-icon">{{ getSortIcon('client') }}</span>
+                </div>
+              </th>
+              <th (click)="changeSort('type')" class="sortable">
+                <div class="th-content">
+                  <span>Type</span>
+                  <span class="material-symbols-outlined sort-icon">{{ getSortIcon('type') }}</span>
+                </div>
+              </th>
+              <th>Objet &amp; Réservation</th>
+              <th (click)="changeSort('priorite')" class="sortable">
+                <div class="th-content">
+                  <span>Priorité</span>
+                  <span class="material-symbols-outlined sort-icon">{{ getSortIcon('priorite') }}</span>
+                </div>
+              </th>
+              <th (click)="changeSort('statut')" class="sortable">
+                <div class="th-content">
+                  <span>Statut</span>
+                  <span class="material-symbols-outlined sort-icon">{{ getSortIcon('statut') }}</span>
+                </div>
+              </th>
+              <th class="text-right">Action</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (rec of paginatedReclamations(); track rec.idReclamation) {
+                <tr
+                  [class.row-urgent]="
+                    rec.prioriteReclamation === PrioriteReclamation.URGENTE &&
+                    rec.statutReclamation === StatutReclamation.EN_ATTENTE
+                  "
+                  (click)="openModal(rec)"
+                >
+                  <td class="date-cell">{{ formatDate(rec.dateReclamation) }}</td>
+
+                  <td>
+                    <div class="code-cell">
+                      <strong>{{ rec.codeReclamation }}</strong>
+                      <button
+                        type="button"
+                        class="btn-copy-mini"
+                        (click)="copierCode(rec.codeReclamation, $event)"
+                        title="Copier le code"
+                      >
+                        <span class="material-symbols-outlined">content_copy</span>
+                      </button>
+                      @if (rec.pieceJointe) {
+                        <span class="attachment-indicator" title="Photo jointe">
+                          <span class="material-symbols-outlined">photo_camera</span>
+                        </span>
+                      }
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="sender-cell">
+                      @if (rec.nomUtilisateur) {
+                        <div class="sender-name-row">
+                          <span class="sender-badge badge-client">Client</span>
+                          <strong>{{ rec.prenomUtilisateur }} {{ rec.nomUtilisateur }}</strong>
+                        </div>
+                      } @else {
+                        <div class="sender-name-row">
+                          <span class="sender-badge badge-visitor">Visiteur</span>
+                          <span class="visitor-label">Public (E-mail)</span>
+                        </div>
+                      }
+                      <small class="sender-email">{{ rec.contactEmail }}</small>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span class="type-pill">
+                      <span class="material-symbols-outlined">{{ getTypeIcon(rec.typeReclamation) }}</span>
+                      <span>{{ typeLabels[rec.typeReclamation] }}</span>
+                    </span>
+                  </td>
+
+                  <td class="objet-cell">
+                    <div class="objet-title">{{ rec.objet || typeLabels[rec.typeReclamation] }}</div>
+                    <div class="objet-meta">
+                      @if (rec.codeReservation && rec.idReservation) {
+                        <a
+                          [routerLink]="['/admin/reservation-details', rec.idReservation]"
+                          (click)="$event.stopPropagation()"
+                          class="res-link"
+                        >
+                          <span class="material-symbols-outlined">event_note</span>
+                          <span>{{ rec.codeReservation }}</span>
+                        </a>
+                      }
+                      @if (rec.reponse) {
+                        <span class="replied-tag">
+                          <span class="material-symbols-outlined">mark_email_read</span>
+                          <span>Répondu</span>
+                        </span>
+                      }
+                    </div>
+                  </td>
+
+                  <td>
+                    <span class="prio-badge" [ngClass]="getPrioriteClass(rec.prioriteReclamation)">
+                      {{ prioriteLabels[rec.prioriteReclamation] }}
+                    </span>
+                  </td>
+
+                  <td>
+                    <span class="status-badge" [ngClass]="getStatutClass(rec.statutReclamation)">
+                      <span class="material-symbols-outlined">{{ getStatutIcon(rec.statutReclamation) }}</span>
+                      <span>{{ statutLabels[rec.statutReclamation] }}</span>
+                    </span>
+                  </td>
+
+                  <td class="text-right">
+                    <button
+                      type="button"
+                      class="btn-traite"
+                      (click)="$event.stopPropagation(); openModal(rec)"
+                    >
+                      <span class="material-symbols-outlined">edit_note</span>
+                      <span>Traiter</span>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         VUE CARTES
+         ========================================== -->
+    @if (modeAffichage() === 'cartes') {
+      <section class="cards-grid">
+        @for (rec of paginatedReclamations(); track rec.idReclamation) {
+          <article
+            class="reclamation-card"
+            [class.card-urgent]="rec.prioriteReclamation === PrioriteReclamation.URGENTE"
+            (click)="openModal(rec)"
+          >
+            <div class="rec-card-header">
+              <div class="code-group">
+                <strong>{{ rec.codeReclamation }}</strong>
+                <button
+                  type="button"
+                  class="btn-copy-mini"
+                  (click)="copierCode(rec.codeReclamation, $event)"
+                  title="Copier le code"
+                >
+                  <span class="material-symbols-outlined">content_copy</span>
+                </button>
+              </div>
+              <div class="badges-group">
+                <span class="prio-badge" [ngClass]="getPrioriteClass(rec.prioriteReclamation)">
+                  {{ prioriteLabels[rec.prioriteReclamation] }}
+                </span>
+                <span class="status-badge" [ngClass]="getStatutClass(rec.statutReclamation)">
+                  {{ statutLabels[rec.statutReclamation] }}
+                </span>
+              </div>
+            </div>
+
+            <div class="rec-card-body">
+              <div class="rec-meta-row">
+                <span class="type-pill">
+                  <span class="material-symbols-outlined">{{ getTypeIcon(rec.typeReclamation) }}</span>
+                  <span>{{ typeLabels[rec.typeReclamation] }}</span>
+                </span>
+                <span class="rec-date">{{ formatDate(rec.dateReclamation) }}</span>
+              </div>
+
+              <h3 class="rec-title">{{ rec.objet || typeLabels[rec.typeReclamation] }}</h3>
+              <p class="rec-excerpt">{{ rec.descriptionReclamation }}</p>
+
+              <div class="rec-sender-box">
+                @if (rec.nomUtilisateur) {
+                  <span class="sender-badge badge-client">Client</span>
+                  <strong>{{ rec.prenomUtilisateur }} {{ rec.nomUtilisateur }}</strong>
+                } @else {
+                  <span class="sender-badge badge-visitor">Visiteur</span>
+                  <span>{{ rec.contactEmail }}</span>
+                }
+
+                @if (rec.pieceJointe) {
+                  <span class="attachment-indicator ml-auto" title="Photo jointe">
+                    <span class="material-symbols-outlined">photo_camera</span>
+                    <span>Photo</span>
+                  </span>
+                }
+              </div>
+            </div>
+
+            <div class="rec-card-footer">
+              @if (rec.codeReservation && rec.idReservation) {
+                <a
+                  [routerLink]="['/admin/reservation-details', rec.idReservation]"
+                  (click)="$event.stopPropagation()"
+                  class="res-link"
+                >
+                  <span class="material-symbols-outlined">event_note</span>
+                  <span>{{ rec.codeReservation }}</span>
+                </a>
+              } @else {
+                <span class="no-res">Sans réservation</span>
+              }
+
+              <button
+                type="button"
+                class="btn-traite"
+                (click)="$event.stopPropagation(); openModal(rec)"
+              >
+                <span class="material-symbols-outlined">edit_note</span>
+                <span>Ouvrir &amp; Traiter</span>
+              </button>
+            </div>
+          </article>
+        }
+      </section>
+    }
+
+    <!-- ==========================================
+         PAGINATION
+         ========================================== -->
+    @if (filteredAndSortedReclamations().length > itemsPerPage) {
+      <div class="pagination-bar">
+        <div class="pagination-info">
+          Page <strong>{{ currentPage() }}</strong> sur <strong>{{ totalPages() }}</strong>
+          ({{ filteredAndSortedReclamations().length }} dossiers)
+        </div>
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="currentPage() === 1"
+            (click)="currentPage.set(currentPage() - 1)"
+          >
+            Précédent
+          </button>
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="currentPage() === totalPages()"
+            (click)="currentPage.set(currentPage() + 1)"
+          >
+            Suivant
+          </button>
+        </div>
+      </div>
+    }
   }
 </div>
 
-<!-- Modal personnalisé -->
-@if (showModal()) {
+<!-- ==========================================
+     MODALE DE TRAITEMENT & RÉPONSE E-MAIL
+     ========================================== -->
+@if (showModal() && selectedReclamation(); as rec) {
   <div class="modal-overlay" (click)="closeModal()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      @if (selectedReclamation()) {
-        <div class="modal-header">
-          <h2>Traiter la réclamation {{ selectedReclamation()!.codeReclamation }}</h2>
-          <button class="modal-close" (click)="closeModal()">×</button>
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      <!-- En-tête modale -->
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-box">
+            <span class="material-symbols-outlined">support_agent</span>
+          </div>
+          <div>
+            <div class="modal-code-row">
+              <h2>Réclamation {{ rec.codeReclamation }}</h2>
+              <button
+                type="button"
+                class="btn-copy-light"
+                (click)="copierCode(rec.codeReclamation)"
+                title="Copier le code"
+              >
+                <span class="material-symbols-outlined">content_copy</span>
+              </button>
+            </div>
+            <p>Soumise le {{ formatDate(rec.dateReclamation) }}</p>
+          </div>
         </div>
 
-        <div class="modal-body">
-          <div class="reclamation-details">
-            <h4>Détails</h4>
-            <p><strong>Objet:</strong> {{ selectedReclamation()!.objet }}</p>
-            <p><strong>Description:</strong> {{ selectedReclamation()!.descriptionReclamation }}</p>
-            <p><strong>Email:</strong> {{ selectedReclamation()!.contactEmail }}</p>
-            @if (selectedReclamation()!.contactTelephone) {
-              <p><strong>Tél:</strong> {{ selectedReclamation()!.contactTelephone }}</p>
-            }
+        <button type="button" class="btn-modal-close" (click)="closeModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- Corps modale -->
+      <div class="modal-body">
+        <!-- Informations Expéditeur & Réservation -->
+        <div class="info-grid">
+          <div class="info-card">
+            <span class="info-label">Expéditeur</span>
+            <div class="info-value">
+              @if (rec.nomUtilisateur) {
+                <span class="sender-badge badge-client">Client</span>
+                <strong>{{ rec.prenomUtilisateur }} {{ rec.nomUtilisateur }}</strong>
+              } @else {
+                <span class="sender-badge badge-visitor">Visiteur public</span>
+                <strong>Non inscrit</strong>
+              }
+            </div>
+            <div class="contact-links">
+              <a [href]="'mailto:' + rec.contactEmail" class="contact-chip">
+                <span class="material-symbols-outlined">mail</span>
+                <span>{{ rec.contactEmail }}</span>
+              </a>
+              @if (rec.contactTelephone) {
+                <a [href]="'tel:' + rec.contactTelephone" class="contact-chip">
+                  <span class="material-symbols-outlined">call</span>
+                  <span>{{ rec.contactTelephone }}</span>
+                </a>
+              }
+            </div>
           </div>
 
+          <div class="info-card">
+            <span class="info-label">Catégorie &amp; Réservation</span>
+            <div class="info-value">
+              <span class="type-pill">
+                <span class="material-symbols-outlined">{{ getTypeIcon(rec.typeReclamation) }}</span>
+                <span>{{ typeLabels[rec.typeReclamation] }}</span>
+              </span>
+            </div>
+            <div class="contact-links">
+              @if (rec.codeReservation && rec.idReservation) {
+                <a
+                  [routerLink]="['/admin/reservation-details', rec.idReservation]"
+                  (click)="closeModal()"
+                  class="res-link"
+                >
+                  <span class="material-symbols-outlined">open_in_new</span>
+                  <span>Réservation {{ rec.codeReservation }}</span>
+                </a>
+              } @else {
+                <span class="text-muted">Aucune réservation associée</span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <!-- Objet & Description complète -->
+        <div class="description-section">
+          <h4>{{ rec.objet || typeLabels[rec.typeReclamation] }}</h4>
+          <p class="description-box">{{ rec.descriptionReclamation }}</p>
+        </div>
+
+        <!-- Photo jointe (si présente) -->
+        @if (rec.pieceJointe) {
+          <div class="attachment-section">
+            <span class="info-label">
+              <span class="material-symbols-outlined">photo_camera</span>
+              <span>Preuve photo jointe par l'expéditeur</span>
+            </span>
+            <div class="attachment-preview">
+              <a
+                [href]="getPieceJointeUrl(rec.pieceJointe)"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Ouvrir l'image en taille réelle"
+              >
+                <img
+                  [src]="getPieceJointeUrl(rec.pieceJointe)"
+                  alt="Pièce jointe réclamation"
+                />
+              </a>
+              <small>Cliquez sur la photo pour l'ouvrir en taille réelle</small>
+            </div>
+          </div>
+        }
+
+        <!-- Historique précédent si déjà traitée -->
+        @if (rec.dateReponse || rec.traitePar) {
+          <div class="previous-history">
+            <span class="material-symbols-outlined">history</span>
+            <span>
+              Dernière mise à jour le <strong>{{ formatDate(rec.dateReponse) }}</strong>
+              @if (rec.traitePar) {
+                par <strong>{{ rec.traitePar }}</strong>
+              }
+            </span>
+          </div>
+        }
+
+        <hr class="modal-divider" />
+
+        <!-- Formulaire de qualification & réponse -->
+        <div class="treatment-form">
           <div class="form-row">
-            <div class="form-group">
-              <label>Statut</label>
-              <select [(ngModel)]="modalData.statutReclamation" class="form-select">
+            <div class="form-field">
+              <label for="modalStatut">Nouveau statut</label>
+              <select
+                id="modalStatut"
+                [(ngModel)]="modalData.statutReclamation"
+                class="form-control"
+              >
                 @for (statut of statutValues; track statut) {
                   <option [value]="statut">{{ statutLabels[statut] }}</option>
                 }
               </select>
             </div>
-            <div class="form-group">
-              <label>Priorité</label>
-              <select [(ngModel)]="modalData.prioriteReclamation" class="form-select">
+
+            <div class="form-field">
+              <label for="modalPriorite">Niveau de priorité</label>
+              <select
+                id="modalPriorite"
+                [(ngModel)]="modalData.prioriteReclamation"
+                class="form-control"
+              >
                 @for (priorite of prioriteValues; track priorite) {
                   <option [value]="priorite">{{ prioriteLabels[priorite] }}</option>
                 }
@@ -175,25 +700,88 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label>Votre réponse *</label>
-            <textarea [(ngModel)]="modalData.reponse" class="form-textarea" rows="5"
-                      placeholder="Entrez votre réponse..."></textarea>
+          <!-- Modèles de réponses rapides -->
+          <div class="quick-templates">
+            <span class="templates-label">Modèles rapides :</span>
+            <div class="templates-list">
+              @for (modele of modelesReponses; track modele.label) {
+                <button
+                  type="button"
+                  class="template-chip"
+                  (click)="appliquerModeleReponse(modele)"
+                >
+                  {{ modele.label }}
+                </button>
+              }
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="modalReponse">
+              Réponse officielle à envoyer à <strong>{{ rec.contactEmail }}</strong>
+              <span class="required">*</span>
+            </label>
+            <textarea
+              id="modalReponse"
+              rows="5"
+              [(ngModel)]="modalData.reponse"
+              class="form-control"
+              placeholder="Rédigez la réponse de l'agence. Un e-mail de notification contenant ce message sera automatiquement envoyé à l'expéditeur..."
+            ></textarea>
+            <small class="email-notice">
+              <span class="material-symbols-outlined">forward_to_inbox</span>
+              <span>
+                L'envoi de cette réponse notifiera automatiquement {{ rec.contactEmail }} par e-mail.
+              </span>
+            </small>
           </div>
         </div>
+      </div>
 
-        <div class="modal-footer">
-          <button class="btn-secondary" (click)="closeModal()">Annuler</button>
-          <button class="btn-primary" (click)="submitResponse()"
-                  [disabled]="isProcessing() || !modalData.reponse.trim()">
-            @if (isProcessing()) {
-              <span class="spinner"></span> Envoi...
+      <!-- Pied de modale -->
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary"
+          (click)="closeModal()"
+          [disabled]="isProcessing() || isClassifying()"
+        >
+          Annuler
+        </button>
+
+        <div class="footer-right-actions">
+          <button
+            type="button"
+            class="btn-classify"
+            (click)="classerUniquement()"
+            [disabled]="isProcessing() || isClassifying()"
+            title="Enregistrer uniquement le statut et la priorité sans envoyer d'e-mail"
+          >
+            @if (isClassifying()) {
+              <span class="spinner-sm"></span>
+              <span>Classement...</span>
             } @else {
-              Envoyer la réponse
+              <span class="material-symbols-outlined">label_important</span>
+              <span>Classer sans répondre</span>
+            }
+          </button>
+
+          <button
+            type="button"
+            class="btn-primary"
+            (click)="submitTraitement()"
+            [disabled]="isProcessing() || isClassifying() || !modalData.reponse.trim()"
+          >
+            @if (isProcessing()) {
+              <span class="spinner-sm"></span>
+              <span>Envoi en cours...</span>
+            } @else {
+              <span class="material-symbols-outlined">send</span>
+              <span>Envoyer la réponse</span>
             }
           </button>
         </div>
-      }
+      </div>
     </div>
   </div>
 }

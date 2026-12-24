@@ -1,297 +1,476 @@
-<!-- src/app/features/admin/pages/instance-form/instance-form.component.html -->
-
 <div class="instance-form-container">
-  <div class="form-header">
-    @if (isEditMode){
-      <h1>
-        <span class="material-symbols-outlined md-48 cl-dark">edit_square</span> Modifier une instance
-      </h1>
-    } @else {
-      <h1>
-        <span class="material-symbols-outlined md-48 cl-dark">add</span> Créer une instance
-      </h1>
-    }
-
-    <button class="btn btn-secondary" (click)="onCancel()">
-      <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span> <strong>Retour</strong>
-    </button>
-  </div>
-
-  <!-- Message d'erreur -->
-  <div *ngIf="errorMessage" class="alert alert-error">
-    ⚠️ {{ errorMessage }}
-  </div>
-
-  <!-- Loading state -->
-  <div *ngIf="isLoading" class="loading">
-    <div class="spinner"></div>
-    <p>Chargement...</p>
-  </div>
-
-  <!-- Formulaire principal -->
-  <div *ngIf="!isLoading" class="form-card">
-    <!-- Toggle création simple/lot -->
-    <div *ngIf="!isEditMode" class="creation-mode-toggle">
-      <button
-        class="toggle-btn"
-        [class.active]="!showBatchCreation"
-        (click)="showBatchCreation = false"
-      >
-        <span class="material-symbols-outlined  cl-dark">add_notes</span> Création simple
-      </button>
-      <button
-        class="toggle-btn"
-        [class.active]="showBatchCreation"
-        (click)="showBatchCreation = true"
-      >
-        <span class="material-symbols-outlined cl-dark">deployed_code_update</span> Création en lot
-      </button>
-    </div>
-
-    <!-- CRÉATION SIMPLE -->
-    <form *ngIf="!showBatchCreation" [formGroup]="instanceForm" (ngSubmit)="onSubmit()">
-      <!-- Sélection du produit -->
-      <div class="form-group">
-        <label for="idProduit" class="required">Produit *</label>
-        <select
-          id="idProduit"
-          formControlName="idProduit"
-          (change)="onProduitChange()"
-          class="form-control"
-          [class.error]="hasError('idProduit', 'required')"
-          [disabled]="isEditMode"
-        >
-          <option value="">-- Sélectionner un produit --</option>
-          <option *ngFor="let produit of produitsAvecReference" [value]="produit.idProduit">
-            {{ produit.nomProduit }} ({{ produit.codeProduit }})
-          </option>
-        </select>
-        <span *ngIf="hasError('idProduit', 'required')" class="error-message">
-          Le produit est obligatoire
+  <!-- EN-TÊTE ARDOISE & OR -->
+  <header class="page-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">
+          {{ isEditMode ? 'edit_square' : 'qr_code_2' }}
         </span>
       </div>
-
-      <!-- Informations du produit sélectionné -->
-      <div *ngIf="selectedProduit" class="product-info">
-        <h3><span class="material-symbols-outlined md-48 cl-dark">package_2</span> Informations du produit</h3>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="label">Nom :</span>
-            <span class="value">{{ selectedProduit.nomProduit }}</span>
-          </div>
-          <div class="info-item">
-            <span class="label">Code :</span>
-            <span class="value"><code>{{ selectedProduit.codeProduit }}</code></span>
-          </div>
-          <div class="info-item">
-            <span class="label">Catégorie :</span>
-            <span class="value">{{ selectedProduit.categorieProduit }}</span>
-          </div>
-          <div class="info-item">
-            <span class="label">Stock actuel :</span>
-            <span class="value" [class.text-danger]="selectedProduit.quantiteDisponible === 0">
-              {{ selectedProduit.quantiteDisponible }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Numéro de série -->
-      <div class="form-group">
-        <label for="numeroSerie">
-          Numéro de série
-          <small class="text-muted">Génération automatique de préfixe</small>
-        </label>
-        <input
-          type="text"
-          id="numeroSerie"
-          formControlName="numeroSerie"
-          placeholder="Préfixe"
-          [value]=selectedProduit?.codeProduit
-          class="form-control"
-          readonly
-        />
-        <small class="help-text">
-           un numéro sera généré automatiquement basé sur le Code du produit
-        </small>
-      </div>
-
-      <!-- Statut -->
-      <div class="form-group" hidden>
-        <label for="statut" class="required">Statut *</label>
-        <select
-          id="statut"
-          formControlName="statut"
-          class="form-control"
-          [class.error]="hasError('statut', 'required')"
-        >
-          <option *ngFor="let statut of statutsFiltres" [value]="statut">
-            {{ StatutInstanceLabels[statut] }}
-          </option>
-        </select>
-        <span *ngIf="hasError('statut', 'required')" class="error-message">
-          Le statut est obligatoire
-        </span>
-      </div>
-
-      <!-- État physique -->
-      <div class="form-group">
-        <label for="etatPhysique" class="required">État physique *</label>
-        <select
-          id="etatPhysique"
-          formControlName="etatPhysique"
-          class="form-control"
-          [class.error]="hasError('etatPhysique', 'required')"
-        >
-          <option *ngFor="let etat of etatPhysiqueList" [value]="etat">
-            {{ EtatPhysiqueLabels[etat] }}
-          </option>
-        </select>
-        <span *ngIf="hasError('etatPhysique', 'required')" class="error-message">
-    L'état physique est obligatoire
-  </span>
-        <small class="help-text">
-          Indiquez l'état physique actuel de cette instance
-        </small>
-      </div>
-
-      <!-- Commentaire -->
-      <div class="form-group">
-        <label for="observation">Commentaire / Observations</label>
-        <textarea
-          id="observation"
-          formControlName="observation"
-          rows="3"
-          placeholder="Notes ou observations sur cette instance..."
-          class="form-control"
-        ></textarea>
-      </div>
-
-      <!-- Actions -->
-      <div class="form-actions">
-        <button type="button" class="btn btn-secondary" (click)="onCancel()" [disabled]="isSubmitting">
-          Annuler
-        </button>
-        <button type="submit" class="btn btn-primary" [disabled]="isSubmitting || instanceForm.invalid">
-          @if (isSubmitting){
-            <span class="material-symbols-outlined  cl-dark">autorenew</span> Enregistrement...
-          } @else if (isEditMode){
-            <span class="material-symbols-outlined  cl-dark">edit_square</span> Modifier
-          } @else {
-            <span class="material-symbols-outlined  cl-dark">save</span> Créer
-          }
-        </button>
-      </div>
-    </form>
-
-    <!-- CRÉATION EN LOT -->
-    <div *ngIf="showBatchCreation && !isEditMode" class="batch-creation">
-      <h2><span class="material-symbols-outlined md-36 cl-dark">package_2</span> Création d'instances en lot</h2>
-      <p class="description">
-        Créez plusieurs instances d'un même produit en une seule opération.
-        Les numéros de série seront générés automatiquement avec une numérotation séquentielle.
-      </p>
-
-      <!-- Sélection du produit -->
-      <div class="form-group">
-        <label for="batchProduit" class="required">Produit *</label>
-        <select
-          id="batchProduit"
-          [(ngModel)]="batchIdProduit"
-          (ngModelChange)="instanceForm.patchValue({ idProduit: $event }); onProduitChange()"
-          class="form-control"
-        >
-          <option value="">-- Sélectionner un produit --</option>
-          <option *ngFor="let produit of produitsAvecReference" [value]="produit.idProduit">
-            {{ produit.nomProduit }} ({{ produit.codeProduit }})
-          </option>
-        </select>
-      </div>
-
-      <!-- Informations du produit -->
-      <div *ngIf="selectedProduit" class="product-info">
-        <h3><span class="material-symbols-outlined  cl-dark">package_2</span> {{ selectedProduit.nomProduit }}</h3>
-        <div class="info-grid">
-          <div class="info-item">
-            <span class="label">Stock actuel :</span>
-            <span class="value">{{ selectedProduit.quantiteDisponible }}</span>
-          </div>
-          <div class="info-item">
-            <span class="label">Catégorie :</span>
-            <span class="value">{{ selectedProduit.categorieProduit }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Quantité -->
-      <div class="form-group">
-        <label for="batchQuantity" class="required">Quantité d'instances à créer *</label>
-        <input
-          type="number"
-          id="batchQuantity"
-          [(ngModel)]="batchQuantity"
-          min="1"
-          max="100"
-          class="form-control"
-        />
-        <small class="help-text">
-          Maximum 100 instances à la fois
-        </small>
-      </div>
-
-      <!-- Préfixe du numéro de série -->
-      <div class="form-group">
-        <label for="batchPrefix">Préfixe du numéro de série</label>
-        <input
-          type="text"
-          id="batchPrefix"
-          [value]=selectedProduit?.codeProduit
-          placeholder="Ce Champ est géneré automatiquement "
-          class="form-control"
-          readonly
-        />
-        <small class="help-text">
-          Exemple: avec le préfixe de code produit {{selectedProduit?.codeProduit}},
-          les numéros seront: {{selectedProduit?.codeProduit}}-0001, {{selectedProduit?.codeProduit}}-0002, etc.
-        </small>
-      </div>
-
-      <!-- Aperçu -->
-      <div *ngIf="selectedProduit && batchQuantity > 0" class="batch-preview">
-        <h4><span class="material-symbols-outlined  cl-dark">assignment</span> Aperçu de la création</h4>
-        <p>
-          <strong>{{ batchQuantity }}</strong> instance(s) du produit
-          <strong>{{ selectedProduit.nomProduit }}</strong> seront créées avec les numéros de série suivants :
-        </p>
-        <div class="preview-list">
-          <code *ngFor="let i of [].constructor(Math.min(batchQuantity, 5)); let idx = index">
-            {{ selectedProduit.codeProduit }}-{{ (idx + 1).toString().padStart(4, '0') }}
+      <div>
+        <div class="title-row">
+          <h1>
+            {{ isEditMode ? 'Modifier une instance' : 'Nouvelle instance matériel' }}
+          </h1>
+          <code *ngIf="isEditMode && currentInstance" class="serial-pill">
+            {{ currentInstance.numeroSerie }}
           </code>
-          <span *ngIf="batchQuantity > 5" class="more-indicator">
-            ... et {{ batchQuantity - 5 }} autres
-          </span>
+        </div>
+        <p class="subtitle">
+          {{
+            isEditMode
+              ? 'Mettez à jour les caractéristiques physiques, le numéro de série ou les observations'
+              : 'Ajoutez une unité physique suivie par numéro de série et QR code individuel'
+          }}
+        </p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button type="button" class="btn-header-secondary" (click)="onCancel()">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Retour aux instances</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MESSAGE D'ERREUR GLOBAL -->
+  <div *ngIf="errorMessage" class="alert-banner error">
+    <span class="material-symbols-outlined">error</span>
+    <span>{{ errorMessage }}</span>
+  </div>
+
+  <!-- CHARGEMENT -->
+  <div *ngIf="isLoading" class="card loading-card">
+    <div class="spinner"></div>
+    <p>Chargement des informations de l'instance...</p>
+  </div>
+
+  <ng-container *ngIf="!isLoading">
+    <!-- SÉLECTEUR DE MODE (CRÉATION UNITAIRE VS EN LOT) -->
+    <div *ngIf="!isEditMode" class="mode-switcher-bar">
+      <button
+        type="button"
+        class="mode-card-btn"
+        [class.active]="!showBatchCreation"
+        (click)="switchMode(false)">
+        <div class="mode-icon">
+          <span class="material-symbols-outlined">add_box</span>
+        </div>
+        <div class="mode-text">
+          <strong>Création unitaire</strong>
+          <small>Ajouter une seule pièce avec état physique et notes</small>
+        </div>
+        <span class="material-symbols-outlined check-icon">
+          {{ !showBatchCreation ? 'radio_button_checked' : 'radio_button_unchecked' }}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="mode-card-btn"
+        [class.active]="showBatchCreation"
+        (click)="switchMode(true)">
+        <div class="mode-icon">
+          <span class="material-symbols-outlined">deployed_code_update</span>
+        </div>
+        <div class="mode-text">
+          <strong>Création en lot (jusqu'à 100)</strong>
+          <small>Générer automatiquement une série numérotée séquentielle</small>
+        </div>
+        <span class="material-symbols-outlined check-icon">
+          {{ showBatchCreation ? 'radio_button_checked' : 'radio_button_unchecked' }}
+        </span>
+      </button>
+    </div>
+
+    <!-- GRILLE PRINCIPALE 2 COLONNES -->
+    <div class="form-layout-grid">
+      <!-- COLONNE GAUCHE : FORMULAIRE -->
+      <div class="main-column">
+        <!-- ==========================================
+             MODE 1 : CRÉATION UNITAIRE / ÉDITION
+        ========================================== -->
+        <form
+          *ngIf="!showBatchCreation"
+          [formGroup]="instanceForm"
+          (ngSubmit)="onSubmit()"
+          class="card form-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <div>
+                <h2>Identification de l'équipement</h2>
+                <p>Rattachement au catalogue et numérotation unique</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <!-- Produit -->
+            <div class="form-field">
+              <label for="idProduit">
+                Produit catalogue (avec référence) <span class="required">*</span>
+              </label>
+              <select
+                id="idProduit"
+                formControlName="idProduit"
+                (change)="onProduitChange()"
+                [class.invalid]="hasError('idProduit')">
+                <option value="">-- Sélectionner un produit --</option>
+                <option
+                  *ngFor="let produit of produitsAvecReference"
+                  [value]="produit.idProduit">
+                  {{ produit.nomProduit }} ({{ produit.codeProduit }})
+                </option>
+              </select>
+              <span *ngIf="hasError('idProduit', 'required')" class="error-text">
+                Veuillez sélectionner un produit avec référence.
+              </span>
+              <small *ngIf="isEditMode" class="field-hint">
+                Le produit d'origine ne peut pas être modifié après création.
+              </small>
+            </div>
+
+            <!-- Numéro de série -->
+            <div class="form-field" *ngIf="isEditMode; else autoSerialInfo">
+              <label for="numeroSerie">
+                Numéro de série <span class="required">*</span>
+              </label>
+              <input
+                type="text"
+                id="numeroSerie"
+                formControlName="numeroSerie"
+                placeholder="Ex: PROJ-0001"
+                [class.invalid]="hasError('numeroSerie')" />
+              <span *ngIf="hasError('numeroSerie', 'required')" class="error-text">
+                Le numéro de série est obligatoire.
+              </span>
+            </div>
+
+            <ng-template #autoSerialInfo>
+              <div class="auto-serial-banner">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                <div>
+                  <strong>Numéro de série & QR Code générés automatiquement</strong>
+                  <small>
+                    Un identifiant unique basé sur le produit sélectionné sera attribué dès l'enregistrement.
+                  </small>
+                </div>
+              </div>
+            </ng-template>
+          </div>
+
+          <div class="card-divider"></div>
+
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="material-symbols-outlined">fact_check</span>
+              <div>
+                <h2>État & Disponibilité</h2>
+                <p>Condition matérielle et statut opérationnel dans le parc</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <div class="two-cols-grid">
+              <!-- Statut opérationnel -->
+              <div class="form-field">
+                <label for="statut">
+                  Statut opérationnel <span class="required">*</span>
+                </label>
+
+                <ng-container *ngIf="!isStatutVerrouille(); else lockedStatusBox">
+                  <select id="statut" formControlName="statut">
+                    <option
+                      *ngFor="let statut of statutsEditables"
+                      [value]="statut">
+                      {{ StatutInstanceLabels[statut] }}
+                    </option>
+                  </select>
+                  <small class="field-hint">
+                    Seul le statut « Disponible » est comptabilisé dans le stock louable.
+                  </small>
+                </ng-container>
+
+                <ng-template #lockedStatusBox>
+                  <div class="locked-status-field">
+                    <span class="status-lock-badge">
+                      <span class="material-symbols-outlined">lock</span>
+                      {{ currentInstance ? StatutInstanceLabels[currentInstance.statut] : '' }}
+                    </span>
+                    <small>
+                      Ce statut est piloté par une réservation, une livraison ou une maintenance en cours.
+                    </small>
+                  </div>
+                </ng-template>
+              </div>
+
+              <!-- État physique -->
+              <div class="form-field">
+                <label for="etatPhysique">
+                  État physique <span class="required">*</span>
+                </label>
+                <select
+                  id="etatPhysique"
+                  formControlName="etatPhysique"
+                  [class.invalid]="hasError('etatPhysique')">
+                  <option *ngFor="let etat of etatPhysiqueList" [value]="etat">
+                    {{ EtatPhysiqueLabels[etat] }}
+                  </option>
+                </select>
+                <small class="field-hint">
+                  Permet d'évaluer l'usure matérielle lors des retours d'événements.
+                </small>
+              </div>
+            </div>
+
+            <!-- Observations -->
+            <div class="form-field">
+              <label for="observation">Observations / Notes techniques</label>
+              <textarea
+                id="observation"
+                formControlName="observation"
+                rows="3"
+                placeholder="Ex: Livré avec housse de transport, légère rayure latérale, câble 5m inclus..."></textarea>
+              <div class="textarea-footer">
+                <small class="field-hint">Optionnel — visible sur la fiche détaillée et lors du scan QR</small>
+                <small class="char-counter">
+                  {{ (instanceForm.get('observation')?.value || '').length }} / 1000
+                </small>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions-bar">
+            <button
+              type="button"
+              class="btn-secondary-outline"
+              (click)="onCancel()"
+              [disabled]="isSubmitting">
+              Annuler
+            </button>
+            <button
+              type="submit"
+              class="btn-primary-gold"
+              [disabled]="isSubmitting || instanceForm.invalid">
+              <span class="material-symbols-outlined" *ngIf="!isSubmitting">
+                {{ isEditMode ? 'save' : 'check_circle' }}
+              </span>
+              <span class="spinner-small" *ngIf="isSubmitting"></span>
+              <span>
+                {{
+                  isSubmitting
+                    ? 'Enregistrement...'
+                    : isEditMode
+                      ? 'Enregistrer les modifications'
+                      : "Créer l'instance"
+                }}
+              </span>
+            </button>
+          </div>
+        </form>
+
+        <!-- ==========================================
+             MODE 2 : CRÉATION EN LOT
+        ========================================== -->
+        <div *ngIf="showBatchCreation && !isEditMode" class="card form-card">
+          <div class="card-header">
+            <div class="card-title-group">
+              <span class="material-symbols-outlined">deployed_code_update</span>
+              <div>
+                <h2>Génération d'instances en lot</h2>
+                <p>Créez jusqu'à 100 unités à l'état « Disponible » et « Bon état » en une opération</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <!-- Produit -->
+            <div class="form-field">
+              <label for="batchProduit">
+                Produit catalogue (avec référence) <span class="required">*</span>
+              </label>
+              <select
+                id="batchProduit"
+                [ngModel]="batchIdProduit"
+                (ngModelChange)="onBatchProduitChange($event)">
+                <option [ngValue]="null">-- Sélectionner un produit --</option>
+                <option
+                  *ngFor="let produit of produitsAvecReference"
+                  [ngValue]="produit.idProduit">
+                  {{ produit.nomProduit }} ({{ produit.codeProduit }})
+                </option>
+              </select>
+            </div>
+
+            <div class="two-cols-grid">
+              <!-- Quantité -->
+              <div class="form-field">
+                <label for="batchQuantity">
+                  Nombre d'instances à générer <span class="required">*</span>
+                </label>
+                <input
+                  type="number"
+                  id="batchQuantity"
+                  [(ngModel)]="batchQuantity"
+                  min="1"
+                  max="100" />
+                <div class="preset-chips">
+                  <button
+                    *ngFor="let preset of batchPresets"
+                    type="button"
+                    class="preset-chip"
+                    [class.active]="batchQuantity === preset"
+                    (click)="setBatchQuantity(preset)">
+                    {{ preset }} unités
+                  </button>
+                </div>
+              </div>
+
+              <!-- Préfixe automatique -->
+              <div class="form-field">
+                <label for="batchPrefix">Préfixe de numérotation</label>
+                <input
+                  type="text"
+                  id="batchPrefix"
+                  [value]="selectedProduit ? selectedProduit.codeProduit : 'Sélectionnez un produit'"
+                  readonly
+                  class="readonly-input" />
+                <small class="field-hint">
+                  La numérotation reprend automatiquement après le dernier numéro existant.
+                </small>
+              </div>
+            </div>
+
+            <!-- Aperçu des numéros de série -->
+            <div
+              *ngIf="selectedProduit && batchQuantity >= 1 && batchQuantity <= 100"
+              class="batch-preview-box">
+              <div class="preview-header">
+                <span class="material-symbols-outlined">visibility</span>
+                <div>
+                  <strong>Aperçu du format généré ({{ batchQuantity }} unité(s))</strong>
+                  <small>
+                    Séquence incrémentale au format <code>{{ selectedProduit.codeProduit }}-XXXX</code>
+                  </small>
+                </div>
+              </div>
+
+              <div class="preview-codes">
+                <code *ngFor="let code of getPreviewSerialNumbers()">{{ code }}</code>
+                <span *ngIf="batchQuantity > 5" class="more-badge">
+                  + {{ batchQuantity - 5 }} autre(s)
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-actions-bar">
+            <button
+              type="button"
+              class="btn-secondary-outline"
+              (click)="onCancel()"
+              [disabled]="isSubmitting">
+              Annuler
+            </button>
+            <button
+              type="button"
+              class="btn-primary-gold"
+              (click)="onBatchCreate()"
+              [disabled]="isSubmitting || !selectedProduit || batchQuantity < 1 || batchQuantity > 100">
+              <span class="material-symbols-outlined" *ngIf="!isSubmitting">
+                deployed_code_update
+              </span>
+              <span class="spinner-small" *ngIf="isSubmitting"></span>
+              <span>
+                {{
+                  isSubmitting
+                    ? 'Génération en cours...'
+                    : 'Générer ' + (batchQuantity || 0) + ' instance(s)'
+                }}
+              </span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <!-- Actions -->
-      <div class="form-actions">
-        <button type="button" class="btn btn-secondary" (click)="onCancel()" [disabled]="isSubmitting">
-          Annuler
-        </button>
-        <button
-          type="button"
-          class="btn btn-primary"
-          (click)="onBatchCreate()"
-          [disabled]="isSubmitting || !selectedProduit || batchQuantity < 1"
-        >
-          @if(isSubmitting){
-            <span class="material-symbols-outlined  cl-dark">autorenew</span> Création ...
-          } @else {
-            <span class="material-symbols-outlined cl-dark">package_2</span> <strong>{{batchQuantity}}</strong> instance(s)
-          }
-        </button>
-      </div>
-    </div>
-  </div>
-</div>
+      <!-- COLONNE DROITE : RÉCAPITULATIF CONTEXTUEL -->
+      <aside class="side-column">
+        <!-- Carte produit associé -->
+        <section class="card side-card">
+          <div class="side-card-header">
+            <span class="material-symbols-outlined">category</span>
+            <h3>Produit associé</h3>
+          </div>
 
+          <div *ngIf="selectedProduit; else noProductSelected" class="product-summary">
+            <div class="product-title-block">
+              <code class="code-tag">{{ selectedProduit.codeProduit }}</code>
+              <h4>{{ selectedProduit.nomProduit }}</h4>
+              <span class="cat-pill">
+                {{ CategorieLabels[selectedProduit.categorieProduit] }}
+              </span>
+            </div>
+
+            <div class="summary-metrics">
+              <div class="metric-row">
+                <span>Stock disponible</span>
+                <strong [class.danger]="selectedProduit.quantiteDisponible === 0">
+                  {{ selectedProduit.quantiteDisponible }} unité(s)
+                </strong>
+              </div>
+              <div class="metric-row">
+                <span>Parc initial</span>
+                <strong>{{ selectedProduit.quantiteInitial }} unité(s)</strong>
+              </div>
+              <div class="metric-row">
+                <span>Tarif location</span>
+                <strong>{{ selectedProduit.prixUnitaire | number:'1.2-2' }} TND / j</strong>
+              </div>
+              <div class="metric-row">
+                <span>Maintenance préventive</span>
+                <strong>{{ selectedProduit.maintenanceRequise ? 'Activée' : 'Standard' }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <ng-template #noProductSelected>
+            <div class="empty-side-state">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <p>Sélectionnez un produit avec référence pour afficher son état de stock actuel.</p>
+            </div>
+          </ng-template>
+        </section>
+
+        <!-- Carte traçabilité en mode édition -->
+        <section *ngIf="isEditMode && currentInstance" class="card side-card">
+          <div class="side-card-header">
+            <span class="material-symbols-outlined">history</span>
+            <h3>Traçabilité de l'unité</h3>
+          </div>
+
+          <div class="summary-metrics">
+            <div class="metric-row" *ngIf="currentInstance.dateAcquisition">
+              <span>Date d'ajout</span>
+              <strong>{{ currentInstance.dateAcquisition | date:'dd/MM/yyyy' }}</strong>
+            </div>
+            <div class="metric-row" *ngIf="currentInstance.ajoutPar">
+              <span>Dernière action par</span>
+              <strong>{{ currentInstance.ajoutPar }}</strong>
+            </div>
+            <div class="metric-row" *ngIf="currentInstance.dateDerniereMaintenance">
+              <span>Dernière maintenance</span>
+              <strong>{{ currentInstance.dateDerniereMaintenance | date:'dd/MM/yyyy' }}</strong>
+            </div>
+            <div class="metric-row" *ngIf="currentInstance.dateProchaineMaintenance">
+              <span>Prochaine maintenance</span>
+              <strong>{{ currentInstance.dateProchaineMaintenance | date:'dd/MM/yyyy' }}</strong>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </ng-container>
+</div>

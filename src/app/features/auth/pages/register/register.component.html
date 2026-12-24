@@ -1,201 +1,529 @@
-<!-- src/app/features/auth/pages/register/register.component.html -->
+<div class="auth-page">
+  <!-- ==================== PANNEAU GAUCHE : SCÈNE ARTISTIQUE & DYNAMIQUE ==================== -->
+  <aside
+    class="visual-panel"
+    [class.is-paused]="isShowcasePaused"
+    [style.--px]="parallaxX + 'px'"
+    [style.--py]="parallaxY + 'px'"
+    (mousemove)="onVisualMouseMove($event)"
+    (mouseenter)="onVisualMouseEnter()"
+    (mouseleave)="onVisualMouseLeave()"
+    aria-label="Présentation visuelle Elegant Hive">
 
-<div class="register-container">
-  <div class="register-card">
-    <!-- Logo / Titre -->
-    <div class="register-header">
-      <h1>Elegant Hive</h1>
-      <p>Créer votre compte</p>
+    <!-- Carrousel Ken Burns en arrière-plan -->
+    <div class="slides-stack" aria-hidden="true">
+      @for (slide of slides; track slide.image; let i = $index) {
+        <div
+          class="visual-slide"
+          [class.active]="i === currentSlideIndex">
+          @if (!slide.imageFailed) {
+            <img
+              [src]="slide.image"
+              [alt]="slide.title"
+              class="slide-image"
+              (error)="onSlideImageError(slide)" />
+          }
+        </div>
+      }
+      <div class="visual-scrim"></div>
     </div>
 
-    <!-- Message de succès -->
-    <div class="success-message" *ngIf="successMessage">
-       {{ successMessage }}
+    <!-- Couche artistique : halos lumineux, anneaux orbitaux & particules dorées -->
+    <div class="art-layer" aria-hidden="true">
+      <div class="glow-orb orb-top"></div>
+      <div class="glow-orb orb-bottom"></div>
+
+      <div class="orbital-group">
+        <div class="orbital-ring ring-outer"></div>
+        <div class="orbital-ring ring-inner"></div>
+        <div class="orbital-diamond"></div>
+      </div>
+
+      <div class="particles-field">
+        @for (particle of particles; track $index) {
+          <span
+            class="gold-particle"
+            [style.left.%]="particle.left"
+            [style.bottom.%]="particle.bottom"
+            [style.width.px]="particle.size"
+            [style.height.px]="particle.size"
+            [style.animation-duration.s]="particle.duration"
+            [style.animation-delay.s]="particle.delay"
+            [style.--drift]="particle.drift + 'px'">
+          </span>
+        }
+      </div>
     </div>
 
-    <!-- Message d'erreur -->
-    <div class="error-message" *ngIf="errorMessage">
-       {{ errorMessage }}
-    </div>
-
-    <!-- Formulaire -->
-    <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
-
-      <!-- Ligne 1 : Nom et Prénom -->
-      <div class="form-row">
-        <!-- Nom -->
-        <div class="form-group">
-          <label for="nom">Nom <span class="required">*</span></label>
-          <input
-            type="text"
-            id="nom"
-            formControlName="nom"
-            placeholder="Ben Ali"
-            [class.error]="hasError('nom')"
-          />
-          <span class="error-text" *ngIf="hasError('nom')">
-            {{ getErrorMessage('nom') }}
-          </span>
+    <!-- Barre supérieure : Marque & retour accueil -->
+    <div class="visual-top">
+      <a routerLink="/home" class="brand-lockup">
+        <div class="brand-logo-frame">
+          @if (!logoFailed) {
+            <img
+              src="assets/images/logo-elegant-hive.jpg"
+              alt="Elegant Hive"
+              class="brand-logo-img"
+              (error)="logoFailed = true" />
+          } @else {
+            <span class="brand-monogram">EH</span>
+          }
         </div>
-
-        <!-- Prénom -->
-        <div class="form-group">
-          <label for="prenom">Prénom <span class="required">*</span></label>
-          <input
-            type="text"
-            id="prenom"
-            formControlName="prenom"
-            placeholder="Mohamed"
-            [class.error]="hasError('prenom')"
-          />
-          <span class="error-text" *ngIf="hasError('prenom')">
-            {{ getErrorMessage('prenom') }}
-          </span>
+        <div class="brand-text">
+          <span class="brand-name">Elegant Hive</span>
+          <span class="brand-tagline">Événementiel &amp; Prestige</span>
         </div>
-      </div>
-
-      <!-- Ligne 2 : Pseudo et Email -->
-      <div class="form-row">
-        <!-- Pseudo -->
-        <div class="form-group">
-          <label for="pseudo">Pseudo <span class="required">*</span></label>
-          <input
-            type="text"
-            id="pseudo"
-            formControlName="pseudo"
-            placeholder="mohamed_benali"
-            [class.error]="hasError('pseudo')"
-          />
-          <span class="error-text" *ngIf="hasError('pseudo')">
-            {{ getErrorMessage('pseudo') }}
-          </span>
-        </div>
-
-        <!-- Email -->
-        <div class="form-group">
-          <label for="email">Email <span class="required">*</span></label>
-          <input
-            type="email"
-            id="email"
-            formControlName="email"
-            placeholder="mohamed.benali@gmail.com"
-            [class.error]="hasError('email')"
-          />
-          <span class="error-text" *ngIf="hasError('email')">
-            {{ getErrorMessage('email') }}
-          </span>
-        </div>
-      </div>
-
-      <!-- Ligne 3 : Téléphone et Genre -->
-      <div class="form-row">
-        <!-- Téléphone -->
-        <div class="form-group">
-          <label for="telephone">Téléphone <span class="required">*</span></label>
-          <input
-            type="number"
-            id="telephone"
-            formControlName="telephone"
-            placeholder="21612345678"
-            [class.error]="hasError('telephone')"
-          />
-          <span class="error-text" *ngIf="hasError('telephone')">
-            {{ getErrorMessage('telephone') }}
-          </span>
-        </div>
-
-        <!-- Genre -->
-        <div class="form-group">
-          <label for="genre">Genre</label>
-          <select id="genre" formControlName="genre" [class.error]="hasError('genre')">
-            <option value="">-- Sélectionner --</option>
-            <option value="Homme">Homme</option>
-            <option value="Femme">Femme</option>
-            <option value="Autre">Autre</option>
-          </select>
-          <span class="error-text" *ngIf="hasError('genre')">
-            {{ getErrorMessage('genre') }}
-          </span>
-        </div>
-      </div>
-
-      <!-- Adresse -->
-      <div class="form-group">
-        <label for="adresse">Adresse</label>
-        <input
-          type="text"
-          id="adresse"
-          formControlName="adresse"
-          placeholder="Rue de la République, Tunis 1000"
-          [class.error]="hasError('adresse')"
-        />
-        <span class="error-text" *ngIf="hasError('adresse')">
-          {{ getErrorMessage('adresse') }}
-        </span>
-      </div>
-
-      <!-- Mot de passe -->
-      <div class="form-group">
-        <label for="motDePasse">Mot de passe <span class="required">*</span></label>
-        <div class="password-wrapper">
-          <input
-            [type]="showPassword ? 'text' : 'password'"
-            id="motDePasse"
-            formControlName="motDePasse"
-            placeholder="Min 8 caractères (1 maj, 1 min, 1 chiffre, 1 spécial)"
-            [class.error]="hasError('motDePasse')"
-          />
-          <button
-            type="button"
-            class="toggle-password"
-            (click)="togglePasswordVisibility()"
-          >
-            @if (showPassword){
-              <span class="material-symbols-outlined  cl-dark">visibility_off</span>
-            } @else {
-              <span class="material-symbols-outlined  cl-dark">visibility</span>
-            }
-
-          </button>
-        </div>
-        <span class="error-text" *ngIf="hasError('motDePasse')">
-          {{ getErrorMessage('motDePasse') }}
-        </span>
-      </div>
-
-      <!-- Bouton d'inscription -->
-      <button
-        type="submit"
-        class="btn-register"
-        [disabled]="isLoading"
-      >
-        <span *ngIf="!isLoading">S'inscrire</span>
-        <span *ngIf="isLoading">Inscription en cours...</span>
-      </button>
-
-      <!-- Séparateur OU -->
-      <div class="separator">
-        <span>OU</span>
-      </div>
-
-      <!-- Bouton Google OAuth2 -->
-      <a
-        href="http://localhost:8080/oauth2/authorization/google"
-        class="btn-google"
-      >
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z" fill="#4285F4"/>
-          <path d="M9.003 18c2.43 0 4.467-.806 5.956-2.18L12.05 13.56c-.806.54-1.836.86-3.047.86-2.344 0-4.328-1.584-5.036-3.711H.96v2.332C2.44 15.983 5.485 18 9.003 18z" fill="#34A853"/>
-          <path d="M3.964 10.712c-.18-.54-.282-1.117-.282-1.71 0-.593.102-1.17.282-1.71V4.96H.957C.347 6.175 0 7.55 0 9.002c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
-          <path d="M9.003 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.464.891 11.426 0 9.003 0 5.485 0 2.44 2.017.96 4.958L3.967 7.29c.708-2.127 2.692-3.71 5.036-3.71z" fill="#EA4335"/>
-        </svg>
-        Continuer avec Google
       </a>
 
-      <!-- Lien vers connexion -->
-      <div class="login-link">
-        <p>Vous avez déjà un compte ? <a routerLink="/auth/login">Se connecter</a></p>
+      <a routerLink="/home" class="back-home-chip">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+    </div>
+
+    <!-- Contenu éditorial synchronisé avec le carrousel -->
+    <div class="visual-bottom">
+      <div class="editorial-card">
+        <div class="editorial-quotes">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <div
+              class="editorial-slide"
+              [class.active]="i === currentSlideIndex"
+              [attr.aria-hidden]="i !== currentSlideIndex">
+              <span class="collection-pill">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                {{ slide.badge }}
+              </span>
+              <h2 class="editorial-title">{{ slide.title }}</h2>
+              <p class="editorial-subtitle">{{ slide.subtitle }}</p>
+            </div>
+          }
+        </div>
+
+        <div class="slide-indicators" role="tablist" aria-label="Ambiances visuelles">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <button
+              type="button"
+              class="slide-dot"
+              [class.active]="i === currentSlideIndex"
+              (click)="selectSlide(i)"
+              [attr.aria-label]="'Afficher ' + slide.badge"
+              [attr.aria-selected]="i === currentSlideIndex"
+              role="tab">
+              <span class="dot-fill"></span>
+            </button>
+          }
+        </div>
       </div>
-    </form>
-  </div>
+
+      <div class="visual-highlights">
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">bolt</span>
+          Inscription en 1 min
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">request_quote</span>
+          Devis &amp; réservations
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">timeline</span>
+          Suivi en temps réel
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== PANNEAU DROIT : FORMULAIRE D'INSCRIPTION ==================== -->
+  <main class="form-panel">
+    <div class="form-panel-bg" aria-hidden="true"></div>
+
+    <div class="auth-card" [class.shake]="isFormShaking">
+      <div class="card-accent-line" aria-hidden="true"></div>
+
+      <!-- Rappel de navigation mobile -->
+      <div class="mobile-top-row">
+        <a routerLink="/home" class="mobile-back-link">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour à l'accueil</span>
+        </a>
+      </div>
+
+      @if (!registrationComplete) {
+        <header class="card-header stagger-1">
+          <span class="header-eyebrow">Nouveau Membre</span>
+          <h1>Créer votre compte</h1>
+          <p>Rejoignez Elegant Hive pour préparer vos événements en toute sérénité.</p>
+        </header>
+
+        <!-- Message d'erreur -->
+        @if (errorMessage) {
+          <div class="alert-box alert-error" role="alert">
+            <span class="material-symbols-outlined alert-icon">error</span>
+            <span class="alert-text">{{ errorMessage }}</span>
+          </div>
+        }
+
+        <form
+          [formGroup]="registerForm"
+          (ngSubmit)="onSubmit()"
+          class="auth-form"
+          novalidate>
+
+          <!-- Ligne 1 : Nom & Prénom -->
+          <div class="form-row stagger-2">
+            <div class="form-group">
+              <label for="nom">Nom <span class="required">*</span></label>
+              <div
+                class="input-wrapper"
+                [class.has-error]="hasError('nom')"
+                [class.is-valid]="isFieldValid('nom')">
+                <span class="material-symbols-outlined field-icon">badge</span>
+                <input
+                  type="text"
+                  id="nom"
+                  formControlName="nom"
+                  placeholder="Ben Ali"
+                  autocomplete="family-name"
+                  [attr.aria-invalid]="hasError('nom')" />
+                @if (isFieldValid('nom')) {
+                  <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+                }
+              </div>
+              @if (hasError('nom')) {
+                <span class="error-text">{{ getErrorMessage('nom') }}</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="prenom">Prénom <span class="required">*</span></label>
+              <div
+                class="input-wrapper"
+                [class.has-error]="hasError('prenom')"
+                [class.is-valid]="isFieldValid('prenom')">
+                <span class="material-symbols-outlined field-icon">person</span>
+                <input
+                  type="text"
+                  id="prenom"
+                  formControlName="prenom"
+                  placeholder="Mohamed"
+                  autocomplete="given-name"
+                  [attr.aria-invalid]="hasError('prenom')" />
+                @if (isFieldValid('prenom')) {
+                  <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+                }
+              </div>
+              @if (hasError('prenom')) {
+                <span class="error-text">{{ getErrorMessage('prenom') }}</span>
+              }
+            </div>
+          </div>
+
+          <!-- Ligne 2 : Pseudo & Email -->
+          <div class="form-row stagger-2">
+            <div class="form-group">
+              <label for="pseudo">Pseudo <span class="required">*</span></label>
+              <div
+                class="input-wrapper"
+                [class.has-error]="hasError('pseudo')"
+                [class.is-valid]="isFieldValid('pseudo')">
+                <span class="material-symbols-outlined field-icon">alternate_email</span>
+                <input
+                  type="text"
+                  id="pseudo"
+                  formControlName="pseudo"
+                  placeholder="mohamed_benali"
+                  autocomplete="username"
+                  [attr.aria-invalid]="hasError('pseudo')" />
+                @if (isFieldValid('pseudo')) {
+                  <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+                }
+              </div>
+              @if (hasError('pseudo')) {
+                <span class="error-text">{{ getErrorMessage('pseudo') }}</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="email">Email <span class="required">*</span></label>
+              <div
+                class="input-wrapper"
+                [class.has-error]="hasError('email')"
+                [class.is-valid]="isFieldValid('email')">
+                <span class="material-symbols-outlined field-icon">mail</span>
+                <input
+                  type="email"
+                  id="email"
+                  formControlName="email"
+                  placeholder="nom@domaine.com"
+                  autocomplete="email"
+                  [attr.aria-invalid]="hasError('email')" />
+                @if (isFieldValid('email')) {
+                  <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+                }
+              </div>
+              @if (hasError('email')) {
+                <span class="error-text">{{ getErrorMessage('email') }}</span>
+              }
+            </div>
+          </div>
+
+          <!-- Ligne 3 : Téléphone & Genre  -->
+          <div class="form-row stagger-3">
+            <div class="form-group">
+              <label for="telephone">Téléphone <span class="required">*</span></label>
+              <div
+                class="input-wrapper"
+                [class.has-error]="hasError('telephone')"
+                [class.is-valid]="isFieldValid('telephone')">
+                <span class="material-symbols-outlined field-icon">call</span>
+                <input
+                  type="tel"
+                  id="telephone"
+                  formControlName="telephone"
+                  inputmode="numeric"
+                  maxlength="8"
+                  placeholder="12345678"
+                  autocomplete="tel"
+                  (input)="onTelephoneInput($event)"
+                  [attr.aria-invalid]="hasError('telephone')" />
+                @if (isFieldValid('telephone')) {
+                  <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+                }
+              </div>
+              @if (hasError('telephone')) {
+                <span class="error-text">{{ getErrorMessage('telephone') }}</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <span id="genre-label" class="field-label">
+                Genre <span class="required">*</span>
+              </span>
+              <div
+                class="genre-segmented"
+                role="radiogroup"
+                aria-labelledby="genre-label"
+                [class.has-error]="hasError('genre')">
+                @for (option of genreOptions; track option.value) {
+                  <label
+                    class="genre-option"
+                    [class.selected]="registerForm.get('genre')?.value === option.value">
+                    <input
+                      type="radio"
+                      formControlName="genre"
+                      [value]="option.value"
+                      class="sr-only"
+                      (blur)="markGenreTouched()" />
+                    <span class="material-symbols-outlined genre-icon">{{ option.icon }}</span>
+                    <span>{{ option.label }}</span>
+                  </label>
+                }
+              </div>
+              @if (hasError('genre')) {
+                <span class="error-text">{{ getErrorMessage('genre') }}</span>
+              }
+            </div>
+          </div>
+
+          <!-- Adresse (optionnelle) -->
+          <div class="form-group stagger-3">
+            <div class="label-row">
+              <label for="adresse">
+                Adresse <span class="optional-tag">(optionnel)</span>
+              </label>
+              @if (adresseLength > 140) {
+                <span class="char-counter" [class.limit]="adresseLength >= 200">
+                  {{ adresseLength }}/200
+                </span>
+              }
+            </div>
+            <div
+              class="input-wrapper"
+              [class.has-error]="hasError('adresse')"
+              [class.is-valid]="isFieldValid('adresse')">
+              <span class="material-symbols-outlined field-icon">location_on</span>
+              <input
+                type="text"
+                id="adresse"
+                formControlName="adresse"
+                placeholder="Rue de la République, Tunis 1000"
+                autocomplete="street-address"
+                [attr.aria-invalid]="hasError('adresse')" />
+              @if (isFieldValid('adresse')) {
+                <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+              }
+            </div>
+            @if (hasError('adresse')) {
+              <span class="error-text">{{ getErrorMessage('adresse') }}</span>
+            }
+          </div>
+
+          <!-- Mot de passe + jauge de robustesse & critères -->
+          <div class="form-group stagger-4">
+            <label for="motDePasse">Mot de passe <span class="required">*</span></label>
+            <div
+              class="input-wrapper"
+              [class.has-error]="hasError('motDePasse')"
+              [class.is-valid]="isFieldValid('motDePasse')">
+              <span class="material-symbols-outlined field-icon">lock</span>
+              <input
+                [type]="showPassword ? 'text' : 'password'"
+                id="motDePasse"
+                formControlName="motDePasse"
+                placeholder="Créez un mot de passe robuste"
+                autocomplete="new-password"
+                (focus)="isPasswordFocused = true"
+                (blur)="isPasswordFocused = false; capsLockActive = false"
+                (keydown)="checkCapsLock($event)"
+                (keyup)="checkCapsLock($event)"
+                [attr.aria-invalid]="hasError('motDePasse')" />
+
+              <button
+                type="button"
+                class="input-action-btn"
+                (click)="togglePasswordVisibility()"
+                [attr.aria-label]="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+                [attr.title]="showPassword ? 'Masquer' : 'Afficher'">
+                <span class="material-symbols-outlined">
+                  @if (showPassword) { visibility_off } @else { visibility }
+                </span>
+              </button>
+            </div>
+
+            @if (capsLockActive) {
+              <span class="capslock-hint" role="status">
+                <span class="material-symbols-outlined">keyboard_capslock</span>
+                Verr. Maj activé
+              </span>
+            }
+
+            <!-- Panneau dépliable d'évaluation du mot de passe -->
+            <div class="password-guide" [class.open]="showPasswordGuide">
+              <div class="password-guide-inner">
+                @if (passwordValue.length > 0) {
+                  <div class="strength-row">
+                    <div class="strength-bars" aria-hidden="true">
+                      @for (step of [1, 2, 3, 4]; track step) {
+                        <span
+                          class="strength-segment"
+                          [class.filled]="step <= passwordStrengthLevel"
+                          [ngClass]="step <= passwordStrengthLevel ? 'level-' + passwordStrengthLevel : ''">
+                        </span>
+                      }
+                    </div>
+                    <span
+                      class="strength-label"
+                      [ngClass]="'level-' + passwordStrengthLevel">
+                      {{ passwordStrengthLabel }}
+                    </span>
+                  </div>
+                }
+
+                <div class="criteria-grid">
+                  @for (item of passwordCriteria; track item.label) {
+                    <span class="criterion-chip" [class.met]="item.met">
+                      <span class="material-symbols-outlined">
+                        @if (item.met) { check_circle } @else { radio_button_unchecked }
+                      </span>
+                      {{ item.label }}
+                    </span>
+                  }
+                </div>
+
+                @if (hasUnsupportedPasswordChar) {
+                  <span class="error-text unsupported-hint">
+                    Caractère spécial non accepté. Autorisés : <code>&#64;$!%*?&amp;.#_-</code>
+                  </span>
+                }
+              </div>
+            </div>
+
+            @if (hasError('motDePasse') && !hasUnsupportedPasswordChar) {
+              <span class="error-text">{{ getErrorMessage('motDePasse') }}</span>
+            }
+          </div>
+
+          <!-- Bouton principal -->
+          <button
+            type="submit"
+            class="btn-register stagger-4"
+            [disabled]="isLoading">
+            @if (!isLoading) {
+              <span>Créer mon compte</span>
+              <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+            } @else {
+              <span class="btn-spinner"></span>
+              <span>Inscription en cours...</span>
+            }
+          </button>
+        </form>
+
+        <!-- Séparateur -->
+        <div class="separator stagger-5">
+          <span>ou s'inscrire avec</span>
+        </div>
+
+        <!-- Google OAuth2 (URL dynamique depuis variables.apiUrl) -->
+        <a
+          [href]="variables.apiUrl + '/oauth2/authorization/google'"
+          class="btn-google stagger-5">
+          <svg class="google-icon" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+            <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Continuer avec Google</span>
+        </a>
+
+        <!-- Lien vers connexion -->
+        <p class="login-link stagger-5">
+          Vous avez déjà un compte ?
+          <a routerLink="/auth/login">Se connecter</a>
+        </p>
+      } @else {
+        <!-- ==================== ÉTAT SUCCÈS POST-INSCRIPTION ==================== -->
+        <section class="success-state" role="status" aria-live="polite">
+          <div class="success-emblem">
+            <span class="emblem-ring"></span>
+            <span class="material-symbols-outlined">mark_email_read</span>
+          </div>
+
+          <span class="header-eyebrow">Compte créé</span>
+          <h2>Vérifiez votre boîte e-mail</h2>
+          <p class="success-desc">{{ successMessage }}</p>
+
+          @if (registeredEmail) {
+            <div class="email-pill">
+              <span class="material-symbols-outlined">mail</span>
+              <span>{{ registeredEmail }}</span>
+            </div>
+          }
+
+          <div class="redirect-box">
+            <p>
+              Redirection automatique vers la connexion dans
+              <strong>{{ redirectCountdown }} s</strong>
+            </p>
+            <div class="redirect-progress">
+              <span class="redirect-fill"></span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-register" (click)="goToLogin()">
+            <span>Aller à la connexion maintenant</span>
+            <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+          </button>
+        </section>
+      }
+
+      <!-- Pied de carte -->
+      <footer class="card-footer">
+        <span class="security-badge">
+          <span class="material-symbols-outlined">shield</span>
+          Données protégées &amp; activation par lien unique
+        </span>
+        <span class="copyright">© {{ currentYear }} Elegant Hive</span>
+      </footer>
+    </div>
+  </main>
 </div>

@@ -1,158 +1,383 @@
-<!-- livraison-edit.component.html  -->
-<!--  Modifier une livraison -->
+<div class="livraison-edit-container">
+  <!-- EN-TÊTE -->
+  <header class="admin-header">
+    <div class="header-left">
+      <button
+        type="button"
+        class="btn-header-back"
+        (click)="annuler()"
+        title="Retour à la fiche livraison"
+      >
+        <span class="material-symbols-outlined">arrow_back</span>
+      </button>
 
-<div class="edit-container">
-  <!-- En-tête -->
-  <div class="page-header">
-    <button class="back-button" (click)="annuler()">
-      <i class="bi bi-arrow-left"></i>
-    </button>
-    <div class="header-content">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">edit_square</span> Modifier la Livraison</h2>
-      @if (livraison()) {
-        <p>Livraison {{ livraison()!.idLivraison }}</p>
-      }
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">edit_square</span>
+      </div>
+
+      <div>
+        <div class="title-row">
+          <h1>Modifier la Livraison</h1>
+          @if (livraison(); as liv) {
+            <span class="id-chip">#{{ liv.idLivraison }}</span>
+            <a
+              class="ref-res-chip"
+              [routerLink]="['/admin/reservations']"
+              [queryParams]="{ search: liv.referenceReservation }"
+              title="Voir la réservation associée"
+            >
+              <span class="material-symbols-outlined">event_note</span>
+              <span>{{ liv.referenceReservation }}</span>
+            </a>
+            <span class="status-badge" [ngClass]="getStatutBadgeClass(liv.statutLivraison)">
+              <span class="material-symbols-outlined">{{ getStatutIcon(liv.statutLivraison) }}</span>
+              <span>{{ statutLabels[liv.statutLivraison] }}</span>
+            </span>
+          }
+        </div>
+        <p class="subtitle">
+          Mettez à jour l'intitulé, le lieu, le créneau horaire ou les consignes de tournée
+        </p>
+      </div>
     </div>
-  </div>
 
-  <!-- Messages -->
-  @if (successMessage()) {
-    <div class="alert alert-success">
-      <i class="bi bi-check-circle"></i>
-      {{ successMessage() }}
-    </div>
-  }
+    @if (livraison(); as liv) {
+      <div class="header-actions">
+        <a
+          class="btn-header-ghost"
+          [routerLink]="['/admin/livraisons', liv.idLivraison]"
+        >
+          <span>Fiche détail</span>
+        </a>
+      </div>
+    }
+  </header>
 
-  @if (errorMessage()) {
-    <div class="alert alert-danger">
-      <i class="bi bi-exclamation-triangle"></i>
-      {{ errorMessage() }}
-      <button class="close-button" (click)="errorMessage.set('')">×</button>
-    </div>
-  }
-
-  <!-- Chargement -->
+  <!-- ÉTAT DE CHARGEMENT -->
   @if (isLoading()) {
-    <div class="loading-state">
-      <div class="spinner"></div>
-      <p>Chargement...</p>
+    <div class="state-card">
+      <div class="spinner-gold"></div>
+      <p>Chargement des informations de la livraison...</p>
+    </div>
+  } @else if (errorMessage()) {
+    <!-- ÉTAT D'ERREUR -->
+    <div class="state-card error">
+      <span class="material-symbols-outlined state-icon">error</span>
+      <h3>Chargement impossible</h3>
+      <p>{{ errorMessage() }}</p>
+      <div class="state-actions">
+        <button type="button" class="btn-secondary-slate" (click)="annuler()">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour aux livraisons</span>
+        </button>
+      </div>
     </div>
   } @else {
-    <!-- Formulaire -->
-    <form [formGroup]="editForm" (ngSubmit)="onSubmit()">
-      <div class="form-card">
-        <div class="card-header">
-          <h5>
-            <i class="bi bi-pencil-square"></i>
-            Informations de la Livraison
-          </h5>
-        </div>
-        <div class="card-body">
-          <div class="form-grid">
-            <!-- Titre -->
-            <div class="form-group">
-              <label for="titreLivraison">
-                Titre <span class="required">*</span>
-              </label>
-              <input
-                type="text"
-                id="titreLivraison"
-                formControlName="titreLivraison"
-                placeholder="Ex: Livraison Mariage Durand"
-                [class.invalid]="editForm.get('titreLivraison')?.invalid && editForm.get('titreLivraison')?.touched"
-              />
-              @if (editForm.get('titreLivraison')?.invalid && editForm.get('titreLivraison')?.touched) {
-                <span class="error-text">
-                  Le titre est requis (min. 3 caractères)
-                </span>
-              }
-            </div>
-
-            <!-- Adresse -->
-            <div class="form-group">
-              <label for="adresseLivraison">
-                Adresse <span class="required">*</span>
-              </label>
-              <input
-                type="text"
-                id="adresseLivraison"
-                formControlName="adresseLivraison"
-                placeholder="123 Avenue de la République, Tunis"
-                [class.invalid]="editForm.get('adresseLivraison')?.invalid && editForm.get('adresseLivraison')?.touched"
-              />
-              @if (editForm.get('adresseLivraison')?.invalid && editForm.get('adresseLivraison')?.touched) {
-                <span class="error-text">
-                  L'adresse est requise (min. 5 caractères)
-                </span>
-              }
-            </div>
-
-            <!-- Date -->
-            <div class="form-group">
-              <label for="dateLivraison">
-                Date <span class="required">*</span>
-              </label>
-              <input
-                type="date"
-                id="dateLivraison"
-                formControlName="dateLivraison"
-                [class.invalid]="editForm.get('dateLivraison')?.invalid && editForm.get('dateLivraison')?.touched"
-              />
-              @if (editForm.get('dateLivraison')?.invalid && editForm.get('dateLivraison')?.touched) {
-                <span class="error-text">
-                  La date est requise
-                </span>
-              }
-            </div>
-
-            <!-- Heure -->
-            <div class="form-group">
-              <label for="heureLivraison">
-                Heure <span class="required">*</span>
-              </label>
-              <input
-                type="time"
-                id="heureLivraison"
-                formControlName="heureLivraison"
-                [class.invalid]="editForm.get('heureLivraison')?.invalid && editForm.get('heureLivraison')?.touched"
-              />
-              @if (editForm.get('heureLivraison')?.invalid && editForm.get('heureLivraison')?.touched) {
-                <span class="error-text">
-                  L'heure est requise
-                </span>
-              }
-            </div>
-
-            <!-- Observations -->
-            <div class="form-group full-width">
-              <label for="observations">
-                Observations (facultatif)
-              </label>
-              <textarea
-                id="observations"
-                formControlName="observations"
-                placeholder="Instructions spécifiques, notes, etc."
-                rows="3"
-              ></textarea>
+    @if (livraison(); as liv) {
+      <!-- ALERTE DE VERROUILLAGE SI STATUT NON MODIFIABLE -->
+      @if (!estModifiable()) {
+        <div class="locked-banner">
+          <div class="locked-banner-left">
+            <span class="material-symbols-outlined">lock</span>
+            <div>
+              <strong>Modification verrouillée</strong>
+              <p>
+                Cette livraison est actuellement au statut
+                <strong>{{ statutLabels[liv.statutLivraison] }}</strong> et ne peut plus être modifiée.
+              </p>
             </div>
           </div>
+          <a
+            class="btn-gold"
+            [routerLink]="['/admin/livraisons', liv.idLivraison]"
+          >
+            <span class="material-symbols-outlined">visibility</span>
+            <span>Consulter le suivi</span>
+          </a>
         </div>
-      </div>
+      }
 
-      <!-- Boutons d'action -->
-      <div class="form-actions">
-        <button type="button" class="btn-cancel" (click)="annuler()" [disabled]="isSaving()">
-          <i class="bi bi-x-circle"></i>
-          Annuler
-        </button>
-        <button type="submit" class="btn-submit" [disabled]="editForm.invalid||isSaving()">
-          @if (isSaving()) {
-            <span class="spinner"></span>
-          }
-          <i class="bi bi-check-circle"></i>
-          Enregistrer
-        </button>
+      <!-- GRILLE PRINCIPALE 2 COLONNES -->
+      <div class="edit-layout-grid">
+        <!-- COLONNE GAUCHE : FORMULAIRE D'ÉDITION -->
+        <form [formGroup]="editForm" (ngSubmit)="onSubmit()" class="form-column">
+          <section class="card-panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="material-symbols-outlined">local_shipping</span>
+                <h2>Planification &amp; Destination</h2>
+              </div>
+              @if (isFormDirty() && estModifiable()) {
+                <span class="dirty-badge">
+                  <span class="dirty-dot"></span>
+                  Modifications non enregistrées
+                </span>
+              }
+            </div>
+
+            <div class="panel-body">
+              @if (afficheInfoRecalculStatut()) {
+                <div class="info-callout">
+                  <span class="material-symbols-outlined">info</span>
+                  <span>
+                    Si vous modifiez la <strong>date de livraison</strong>, son statut sera automatiquement
+                    ajusté entre <em>En attente</em> (aujourd'hui ou passée) et <em>Pas aujourd'hui</em> (date future).
+                  </span>
+                </div>
+              }
+
+              <div class="form-grid">
+                <!-- TITRE -->
+                <div class="form-group full-width">
+                  <label for="titreLivraison">
+                    Titre de la livraison <span class="required">*</span>
+                  </label>
+                  <div class="input-with-icon">
+                    <span class="material-symbols-outlined field-icon">label</span>
+                    <input
+                      type="text"
+                      id="titreLivraison"
+                      formControlName="titreLivraison"
+                      placeholder="Ex : Livraison Mariage Ben Ali — Salle Carthage"
+                      [class.is-invalid]="isFieldInvalid('titreLivraison')"
+                    />
+                  </div>
+                  @if (isFieldInvalid('titreLivraison')) {
+                    <span class="error-text">
+                      @if (f['titreLivraison'].errors?.['required']) {
+                        Le titre de la livraison est obligatoire.
+                      } @else if (f['titreLivraison'].errors?.['minlength']) {
+                        Le titre doit contenir au moins 3 caractères.
+                      } @else {
+                        Le titre ne peut pas dépasser 120 caractères.
+                      }
+                    </span>
+                  }
+                </div>
+
+                <!-- ADRESSE -->
+                <div class="form-group full-width">
+                  <label for="adresseLivraison">
+                    Adresse complète de livraison <span class="required">*</span>
+                  </label>
+                  <div class="input-with-icon">
+                    <span class="material-symbols-outlined field-icon">location_on</span>
+                    <input
+                      type="text"
+                      id="adresseLivraison"
+                      formControlName="adresseLivraison"
+                      placeholder="Ex : Avenue Habib Bourguiba, Les Berges du Lac, Tunis"
+                      [class.is-invalid]="isFieldInvalid('adresseLivraison')"
+                    />
+                  </div>
+                  @if (isFieldInvalid('adresseLivraison')) {
+                    <span class="error-text">
+                      @if (f['adresseLivraison'].errors?.['required']) {
+                        L'adresse de livraison est obligatoire.
+                      } @else if (f['adresseLivraison'].errors?.['minlength']) {
+                        L'adresse doit contenir au moins 5 caractères.
+                      } @else {
+                        L'adresse ne peut pas dépasser 255 caractères.
+                      }
+                    </span>
+                  }
+                </div>
+
+                <!-- DATE -->
+                <div class="form-group">
+                  <label for="dateLivraison">
+                    Date prévue <span class="required">*</span>
+                  </label>
+                  <div class="input-with-icon">
+                    <span class="material-symbols-outlined field-icon">calendar_today</span>
+                    <input
+                      type="date"
+                      id="dateLivraison"
+                      formControlName="dateLivraison"
+                      [class.is-invalid]="isFieldInvalid('dateLivraison')"
+                    />
+                  </div>
+                  @if (isFieldInvalid('dateLivraison')) {
+                    <span class="error-text">La date de livraison est obligatoire.</span>
+                  }
+                </div>
+
+                <!-- HEURE -->
+                <div class="form-group">
+                  <label for="heureLivraison">
+                    Heure prévue <span class="required">*</span>
+                  </label>
+                  <div class="input-with-icon">
+                    <span class="material-symbols-outlined field-icon">schedule</span>
+                    <input
+                      type="time"
+                      id="heureLivraison"
+                      formControlName="heureLivraison"
+                      [class.is-invalid]="isFieldInvalid('heureLivraison')"
+                    />
+                  </div>
+                  @if (isFieldInvalid('heureLivraison')) {
+                    <span class="error-text">L'heure de livraison est obligatoire.</span>
+                  }
+                </div>
+
+                <!-- OBSERVATIONS -->
+                <div class="form-group full-width">
+                  <div class="label-row">
+                    <label for="observations">Observations &amp; consignes terrain</label>
+                    <span class="char-counter">
+                      {{ (f['observations'].value || '').length }} / 500
+                    </span>
+                  </div>
+                  <textarea
+                    id="observations"
+                    formControlName="observations"
+                    rows="4"
+                    placeholder="Code d'accès, contact sur place, étage, contraintes de stationnement..."
+                    [class.is-invalid]="isFieldInvalid('observations')"
+                  ></textarea>
+                  @if (isFieldInvalid('observations')) {
+                    <span class="error-text">Les observations ne doivent pas dépasser 500 caractères.</span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <!-- BARRE D'ACTIONS -->
+            <div class="panel-footer">
+              <button
+                type="button"
+                class="btn-secondary-slate"
+                (click)="annuler()"
+                [disabled]="isSaving()"
+              >
+                <span class="material-symbols-outlined">close</span>
+                <span>Annuler</span>
+              </button>
+
+              <div class="footer-right-actions">
+                @if (isFormDirty() && estModifiable()) {
+                  <button
+                    type="button"
+                    class="btn-ghost-reset"
+                    (click)="reinitialiserFormulaire()"
+                    [disabled]="isSaving()"
+                  >
+                    <span class="material-symbols-outlined">restart_alt</span>
+                    <span>Réinitialiser</span>
+                  </button>
+                }
+
+                @if (estModifiable()) {
+                  <button
+                    type="submit"
+                    class="btn-gold"
+                    [disabled]="editForm.invalid || !isFormDirty() || isSaving()"
+                  >
+                    @if (isSaving()) {
+                      <span class="btn-spinner"></span>
+                      <span>Enregistrement...</span>
+                    } @else {
+                      <span class="material-symbols-outlined">check_circle</span>
+                      <span>Enregistrer les modifications</span>
+                    }
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+        </form>
+
+        <!-- COLONNE DROITE : CONTEXTE DU DOSSIER (LECTURE SEULE) -->
+        <aside class="context-column">
+          <!-- CARTE CLIENT -->
+          <section class="card-panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="material-symbols-outlined">person</span>
+                <h2>Client &amp; Dossier</h2>
+              </div>
+            </div>
+            <div class="panel-body">
+              <div class="client-summary-box">
+                <div class="client-avatar">
+                  {{ getInitiales(liv.nomClient, liv.prenomClient) }}
+                </div>
+                <div class="client-info">
+                  <strong>{{ liv.prenomClient }} {{ liv.nomClient }}</strong>
+                  @if (liv.telephoneClient) {
+                    <a [href]="'tel:' + liv.telephoneClient" class="contact-link">
+                      <span class="material-symbols-outlined">call</span>
+                      <span>{{ liv.telephoneClient }}</span>
+                    </a>
+                  }
+                  @if (liv.emailClient) {
+                    <a [href]="'mailto:' + liv.emailClient" class="contact-link">
+                      <span class="material-symbols-outlined">mail</span>
+                      <span>{{ liv.emailClient }}</span>
+                    </a>
+                  }
+                </div>
+              </div>
+
+              <div class="meta-list">
+                <div class="meta-row">
+                  <span class="meta-label">Réservation</span>
+                  <span class="meta-value font-mono">{{ liv.referenceReservation }}</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-label">Créée le</span>
+                  <span class="meta-value">{{ formatDate(liv.dateCreation) }}</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-label">Équipe affectée</span>
+                  <span class="meta-value">
+                    {{ liv.affectations.length || 0 }} employé(s)
+                  </span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- CARTE MATÉRIEL INCLUS -->
+          <section class="card-panel">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="material-symbols-outlined">inventory_2</span>
+                <h2>Matériel inclus</h2>
+              </div>
+              <span class="count-pill">{{ liv.nombreTotalArticles }} art.</span>
+            </div>
+            <div class="panel-body">
+              @if (liv.lignesReservation && liv.lignesReservation.length > 0) {
+                <ul class="items-preview-list">
+                  @for (ligne of liv.lignesReservation; track ligne.idLigne) {
+                    <li class="item-preview-row">
+                      <div class="item-main">
+                        <span class="item-name">{{ ligne.nomProduit }}</span>
+                        <span class="item-dates">
+                          {{ formatDate(ligne.dateDebut) }} → {{ formatDate(ligne.dateFin) }}
+                        </span>
+                      </div>
+                      <span class="qty-badge">× {{ ligne.quantite }}</span>
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="empty-note">Aucune ligne de matériel rattachée.</p>
+              }
+
+              <div class="context-helper-note">
+                <span class="material-symbols-outlined">tune</span>
+                <span>
+                  La gestion des lignes et des livreurs s'effectue depuis la
+                  <a [routerLink]="['/admin/livraisons', liv.idLivraison]">fiche détail</a>.
+                </span>
+              </div>
+            </div>
+          </section>
+        </aside>
       </div>
-    </form>
+    }
   }
 </div>

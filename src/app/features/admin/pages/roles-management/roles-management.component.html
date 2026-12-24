@@ -1,392 +1,584 @@
-<!-- src/app/features/admin/pages/roles-management/roles-management.component.html -->
-
 <div class="roles-management-container">
-
-  <!-- Header -->
+  <!-- En-tête de la page -->
   <header class="page-header">
-    <div>
-      <h1>
-        Gestion des Rôles</h1>
-      <p class="subtitle">Configuration et contrôle des rôles système</p>
-    </div>
-    <button class="btn-primary" (click)="openAddModal()">
-      <span class="material-symbols-outlined cl-dark">add</span> Nouveau rôle
-    </button>
-  </header>
-
-  <!-- Statistiques -->
-  <div class="stats-grid">
-    <div class="stat-card total">
-      <div class="stat-icon"> <span class="material-symbols-outlined md-48 cl-dark">supervised_user_circle</span></div>
-      <div class="stat-content">
-        <h3>{{ stats.total }}</h3>
-        <p>Total rôles</p>
+    <div class="header-left">
+      <div class="header-badge">
+        <lucide-icon [img]="Shield" [size]="24"></lucide-icon>
+      </div>
+      <div>
+        <h1>Gestion des Rôles</h1>
+        <p class="subtitle">Configuration, contrôle d'accès et supervision des rôles système</p>
       </div>
     </div>
 
-    <div class="stat-card actif">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-success">check_box</span></div>
+    <button type="button" class="btn-primary" (click)="openAddModal()">
+      <lucide-icon [img]="Plus" [size]="18"></lucide-icon>
+      <span>Nouveau rôle</span>
+    </button>
+  </header>
+
+  <!-- Alertes globales -->
+  @if (successMessage) {
+    <div class="alert alert-success">
+      <span class="material-symbols-outlined">check_circle</span>
+      <span>{{ successMessage }}</span>
+      <button type="button" class="alert-close" (click)="successMessage = ''">
+        <lucide-icon [img]="X" [size]="16"></lucide-icon>
+      </button>
+    </div>
+  }
+
+  @if (errorMessage) {
+    <div class="alert alert-danger">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage }}</span>
+      <button type="button" class="alert-close" (click)="errorMessage = ''">
+        <lucide-icon [img]="X" [size]="16"></lucide-icon>
+      </button>
+    </div>
+  }
+
+  <!-- Cartes Statistiques (KPI) -->
+  <section class="stats-grid">
+    <div
+      class="stat-card total"
+      [class.selected]="statusFilter === 'ALL'"
+      (click)="setStatusFilter('ALL')">
+      <div class="stat-icon">
+        <lucide-icon [img]="Shield" [size]="24"></lucide-icon>
+      </div>
+      <div class="stat-content">
+        <h3>{{ stats.total }}</h3>
+        <p>Total des rôles</p>
+      </div>
+    </div>
+
+    <div
+      class="stat-card actif"
+      [class.selected]="statusFilter === 'ACTIF'"
+      (click)="setStatusFilter('ACTIF')">
+      <div class="stat-icon">
+        <lucide-icon [img]="ShieldCheck" [size]="24"></lucide-icon>
+      </div>
       <div class="stat-content">
         <h3>{{ stats.actifs }}</h3>
         <p>Rôles actifs</p>
       </div>
     </div>
 
-    <div class="stat-card inactif">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-danger">block</span></div>
+    <div
+      class="stat-card inactif"
+      [class.selected]="statusFilter === 'INACTIF'"
+      (click)="setStatusFilter('INACTIF')">
+      <div class="stat-icon">
+        <lucide-icon [img]="ShieldOff" [size]="24"></lucide-icon>
+      </div>
       <div class="stat-content">
         <h3>{{ stats.inactifs }}</h3>
-        <p>Rôles inactifs</p>
+        <p>Rôles désactivés</p>
       </div>
     </div>
 
-    <div class="stat-card recent">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-warning">fiber_new</span></div>
+    <div class="stat-card systeme">
+      <div class="stat-icon">
+        <lucide-icon [img]="Lock" [size]="24"></lucide-icon>
+      </div>
       <div class="stat-content">
-        <h3>{{ stats.recentlyAdded }}</h3>
-        <p>Ajoutés récemment</p>
+        <h3>{{ stats.systemes }}</h3>
+        <p>Rôles système protégés</p>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Messages -->
-  <div class="alert alert-success" *ngIf="successMessage">
-    {{ successMessage }}
-  </div>
-  <div class="alert alert-error" *ngIf="errorMessage">
-    {{ errorMessage }}
-  </div>
-
-  <!-- Filtres et Recherche -->
-  <div class="filters-card">
-    <div class="search-bar">
+  <!-- Barre de recherche & filtres -->
+  <section class="toolbar-card">
+    <div class="search-box">
+      <lucide-icon [img]="Search" [size]="18" class="search-icon"></lucide-icon>
       <input
         type="text"
         [(ngModel)]="searchTerm"
-        (input)="applyFilters()"
-        placeholder="🔍 Rechercher par nom ou description..."
-        class="search-input"
-      >
+        (ngModelChange)="applyFilters()"
+        placeholder="Rechercher par nom, description ou ID..." />
+      @if (searchTerm) {
+        <button type="button" class="clear-search" (click)="searchTerm = ''; applyFilters()">
+          <lucide-icon [img]="X" [size]="15"></lucide-icon>
+        </button>
+      }
     </div>
 
-    <div class="filters-row">
-      <button class="btn-reset" (click)="resetFilters()">
-        <span class="material-symbols-outlined  cl-info">autorenew</span> Réinitialiser
-      </button>
+    <div class="filter-controls">
+      <div class="status-pills">
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter === 'ALL'"
+          (click)="setStatusFilter('ALL')">
+          Tous ({{ stats.total }})
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter === 'ACTIF'"
+          (click)="setStatusFilter('ACTIF')">
+          Actifs ({{ stats.actifs }})
+        </button>
+        <button
+          type="button"
+          class="pill-btn"
+          [class.active]="statusFilter === 'INACTIF'"
+          (click)="setStatusFilter('INACTIF')">
+          Inactifs ({{ stats.inactifs }})
+        </button>
+      </div>
+
+      @if (searchTerm || statusFilter !== 'ALL') {
+        <button type="button" class="btn-reset" (click)="resetFilters()">
+          <lucide-icon [img]="RotateCcw" [size]="15"></lucide-icon>
+          <span>Réinitialiser</span>
+        </button>
+      }
     </div>
+  </section>
 
-    <div class="results-info">
-      <p>{{ filteredRoles.length }} résultat(s) trouvé(s)</p>
-    </div>
-  </div>
+  <!-- Tableau des rôles -->
+  <section class="table-card">
+    @if (isLoading) {
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <p>Chargement des rôles en cours...</p>
+      </div>
+    } @else if (filteredRoles.length === 0) {
+      <div class="empty-state">
+        <span class="material-symbols-outlined">admin_panel_settings</span>
+        <h3>Aucun rôle trouvé</h3>
+        <p>Aucun rôle ne correspond à vos critères de recherche actuels.</p>
+        @if (searchTerm || statusFilter !== 'ALL') {
+          <button type="button" class="btn-secondary" (click)="resetFilters()">
+            Afficher tous les rôles
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="table-responsive">
+        <table class="roles-table">
+          <thead>
+          <tr>
+            <th class="sortable" (click)="sortBy('id')">
+              ID
+              @if (sortColumn === 'id') {
+                <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th class="sortable" (click)="sortBy('nom')">
+              Rôle
+              @if (sortColumn === 'nom') {
+                <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th>Description</th>
+            <th class="sortable" (click)="sortBy('creationDate')">
+              Création
+              @if (sortColumn === 'creationDate') {
+                <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th class="sortable" (click)="sortBy('modificationDate')">
+              Dernière modification
+              @if (sortColumn === 'modificationDate') {
+                <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th class="sortable" (click)="sortBy('active')">
+              Statut
+              @if (sortColumn === 'active') {
+                <span class="sort-arrow">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th class="text-right">Actions</th>
+          </tr>
+          </thead>
 
-  <!-- Loader -->
-  <div *ngIf="isLoading" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement des rôles...</p>
-  </div>
+          <tbody>
+            @for (role of paginatedRoles; track role.id) {
+              <tr [class.row-inactive]="!role.active">
+                <td>
+                  <span class="code-badge">#{{ role.id }}</span>
+                </td>
 
-  <!-- Tableau -->
-  <div *ngIf="!isLoading" class="table-card">
-    <div class="table-wrapper">
-      <table class="roles-table">
-        <thead>
-        <tr>
-          <th (click)="sortBy('id')" class="sortable">
-            ID
-            <span class="sort-icon" *ngIf="sortColumn === 'id'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-          </th>
-          <th (click)="sortBy('nom')" class="sortable">
-            Nom
-            <span class="sort-icon" *ngIf="sortColumn === 'nom'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-          </th>
-          <th>Description</th>
-          <th (click)="sortBy('creationDate')" class="sortable">
-            Date de création
-            <span class="sort-icon" *ngIf="sortColumn === 'creationDate'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-          </th>
-          <th (click)="sortBy('modificationDate')" class="sortable">
-            Dernière modification
-            <span class="sort-icon" *ngIf="sortColumn === 'modificationDate'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-          </th>
-          <th (click)="sortBy('active')" class="sortable">
-            Statut
-            <span class="sort-icon" *ngIf="sortColumn === 'active'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-          </th>
-          <th class="actions-column">Actions</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr *ngFor="let role of paginatedRoles">
-          <td>
-            <span class="code-badge">{{ role.id }}</span>
-          </td>
-          <td>
-            <strong>{{ role.nom }}</strong>
-          </td>
-          <td>
-            <span class="description-text">
-              {{ role.description || 'Aucune description' }}
-            </span>
-          </td>
-          <td>
-            {{ formatDate(role.creationDate) }}
-          </td>
-          <td>
-            {{ formatDate(role.modificationDate) }}
-          </td>
-          <td>
-            <span class="statut-badge" [class.active]="role.active" [class.inactive]="!role.active">
-              {{ role.active ? ' Actif' : ' Inactif' }}
-            </span>
-          </td>
-          <td class="actions-cell">
-            <div class="action-buttons">
-              <button
-                class="btn-action btn-users"
-                (click)="showUsersForRole(role)"
-                title="Voir les utilisateurs"
-              >
-                <span class="material-symbols-outlined cl-dark">supervised_user_circle</span>
-              </button>
-              <button  *ngIf="role.nom !== 'ADMIN'"
-                      class="btn-action"
-                      [class.btn-warning]="role.active"
-                      [class.btn-success]="!role.active"
-                      (click)="toggleRoleStatus(role)"
-                      [title]="role.active ? 'Désactiver le rôle' : 'Activer le rôle'">
-                <i [class]="role.active ? 'fas fa-ban' : 'fas fa-check'"></i>
-              </button>
-              <button
-                class="btn-action btn-edit"
-                (click)="openEditModal(role)"
-                title="Modifier"
-              >
-                <span class="material-symbols-outlined cl-dark">edit</span>
-              </button>
-              <button
-                class="btn-action btn-delete"
-                (click)="deleteRole(role)"
-                title="Supprimer"
-              >
-                <span class="material-symbols-outlined cl-dark">delete</span>
-              </button>
-            </div>
-          </td>
-        </tr>
-        </tbody>
-      </table>
+                <td>
+                  <div class="role-name-cell">
+                    <span class="role-badge" [ngClass]="getRoleBadgeClass(role.nom)">
+                      {{ role.nom }}
+                    </span>
+                    @if (isSystemRole(role.nom)) {
+                      <span class="system-tag" title="Rôle système protégé">
+                        <lucide-icon [img]="Lock" [size]="12"></lucide-icon>
+                        Système
+                      </span>
+                    }
+                  </div>
+                </td>
+
+                <td>
+                  <span class="description-text">
+                    {{ role.description || 'Aucune description renseignée' }}
+                  </span>
+                </td>
+
+                <td class="date-cell">{{ formatDate(role.creationDate) }}</td>
+
+                <td class="date-cell">{{ formatDate(role.modificationDate) }}</td>
+
+                <td>
+                  <span
+                    class="statut-badge"
+                    [class.active]="role.active"
+                    [class.inactive]="!role.active">
+                    <span class="status-dot"></span>
+                    {{ role.active ? 'Actif' : 'Inactif' }}
+                  </span>
+                </td>
+
+                <td class="actions-cell">
+                  <div class="action-buttons">
+                    <!-- Utilisateurs associés -->
+                    <button
+                      type="button"
+                      class="btn-action btn-users"
+                      (click)="showUsersForRole(role)"
+                      title="Voir les utilisateurs associés">
+                      <lucide-icon [img]="Users" [size]="16"></lucide-icon>
+                    </button>
+
+                    <!-- Activer / Désactiver (masqué pour ADMIN par sécurité) -->
+                    @if (role.nom !== 'ADMIN') {
+                      <button
+                        type="button"
+                        class="btn-action"
+                        [class.btn-deactivate]="role.active"
+                        [class.btn-activate]="!role.active"
+                        (click)="toggleRoleStatus(role)"
+                        [title]="role.active ? 'Désactiver globalement ce rôle' : 'Réactiver ce rôle'">
+                        <lucide-icon [img]="Power" [size]="16"></lucide-icon>
+                      </button>
+                    }
+
+                    <!-- Modifier -->
+                    <button
+                      type="button"
+                      class="btn-action btn-edit"
+                      (click)="openEditModal(role)"
+                      title="Modifier le rôle">
+                      <lucide-icon [img]="Edit3" [size]="16"></lucide-icon>
+                    </button>
+
+                    <!-- Supprimer (uniquement pour les rôles personnalisés non système) -->
+                    @if (!isSystemRole(role.nom)) {
+                      <button
+                        type="button"
+                        class="btn-action btn-delete"
+                        (click)="deleteRole(role)"
+                        title="Supprimer le rôle">
+                        <lucide-icon [img]="Trash2" [size]="16"></lucide-icon>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
 
       <!-- Pagination -->
-      <div class="pagination" *ngIf="totalPages > 1">
-        <button
-          class="pagination-btn"
-          (click)="prevPage()"
-          [disabled]="currentPage === 1"
-        >
-          ← Précédent
-        </button>
+      @if (totalPages > 1) {
+        <div class="pagination-bar">
+          <span class="pagination-info">
+            Page <strong>{{ currentPage }}</strong> sur <strong>{{ totalPages }}</strong>
+            ({{ filteredRoles.length }} rôle{{ filteredRoles.length > 1 ? 's' : '' }})
+          </span>
 
-        <div class="pagination-numbers">
-          <button
-            *ngFor="let page of [].constructor(totalPages); let i = index"
-            class="pagination-number"
-            [class.active]="currentPage === i + 1"
-            (click)="goToPage(i + 1)"
-          >
-            {{ i + 1 }}
+          <div class="pagination-controls">
+            <button
+              type="button"
+              class="page-btn"
+              [disabled]="currentPage === 1"
+              (click)="goToPage(currentPage - 1)">
+              Précédent
+            </button>
+
+            @for (page of pageNumbers; track page) {
+              <button
+                type="button"
+                class="page-btn"
+                [class.active]="page === currentPage"
+                (click)="goToPage(page)">
+                {{ page }}
+              </button>
+            }
+
+            <button
+              type="button"
+              class="page-btn"
+              [disabled]="currentPage === totalPages"
+              (click)="goToPage(currentPage + 1)">
+              Suivant
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  <!-- ========================================== -->
+  <!-- MODALE 1 : CRÉER UN NOUVEAU RÔLE           -->
+  <!-- ========================================== -->
+  @if (showAddModal) {
+    <div class="modal-overlay" (click)="closeAddModal()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <lucide-icon [img]="Plus" [size]="20"></lucide-icon>
+            </div>
+            <div>
+              <h2>Nouveau rôle</h2>
+              <p>Créer un rôle personnalisé sur la plateforme</p>
+            </div>
+          </div>
+          <button type="button" class="btn-modal-close" (click)="closeAddModal()">
+            <lucide-icon [img]="X" [size]="18"></lucide-icon>
           </button>
         </div>
 
-        <button
-          class="pagination-btn"
-          (click)="nextPage()"
-          [disabled]="currentPage === totalPages"
-        >
-          Suivant →
-        </button>
-      </div>
-    </div>
-  </div>
+        <form [formGroup]="roleForm" (ngSubmit)="addRole()">
+          <div class="modal-body">
+            <div class="form-group">
+              <label for="add-nom">Nom du rôle <span class="required">*</span></label>
+              <input
+                id="add-nom"
+                type="text"
+                formControlName="nom"
+                placeholder="Ex: SUPERVISEUR, LOGISTIQUE..."
+                class="uppercase-input" />
+              @if (roleForm.get('nom')?.touched && roleForm.get('nom')?.invalid) {
+                <small class="field-error">
+                  Le nom du rôle est requis (minimum 2 caractères).
+                </small>
+              }
+            </div>
 
-  <!-- Modal Ajout -->
-  <div class="modal-overlay" *ngIf="showAddModal" (click)="closeAddModal()">
-    <div class="modal-container" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeAddModal()">✖</button>
-
-      <div class="modal-header">
-        <h2><span class="material-symbols-outlined cl-dark">add</span> Ajouter un nouveau rôle</h2>
-      </div>
-
-      <div class="modal-content">
-        <form [formGroup]="roleForm" (ngSubmit)="saveRole()">
-
-          <div class="form-field">
-            <label>Nom du rôle *</label>
-            <input
-              type="text"
-              formControlName="nom"
-              placeholder="Ex: MANAGER, SUPERVISEUR, etc."
-            />
-            <span class="error-message" *ngIf="getErrorMessage('nom', roleForm)">
-              {{ getErrorMessage('nom', roleForm) }}
-            </span>
+            <div class="form-group">
+              <label for="add-desc">Description</label>
+              <textarea
+                id="add-desc"
+                rows="3"
+                formControlName="description"
+                placeholder="Décrivez les responsabilités et périmètres d'accès de ce rôle..."></textarea>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label>Description</label>
-            <textarea
-              formControlName="description"
-              placeholder="Description du rôle et de ses responsabilités..."
-              rows="4"
-            ></textarea>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn-cancel" (click)="closeAddModal()">
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="closeAddModal()">
               Annuler
             </button>
             <button
               type="submit"
-              class="btn-save"
-              [disabled]="isSubmitting || roleForm.invalid"
-            >
+              class="btn-primary"
+              [disabled]="roleForm.invalid || isSubmitting">
               {{ isSubmitting ? 'Création...' : 'Créer le rôle' }}
             </button>
           </div>
         </form>
       </div>
     </div>
-  </div>
+  }
 
-  <!-- Modal Édition -->
-  <div class="modal-overlay" *ngIf="showEditModal" (click)="closeEditModal()">
-    <div class="modal-container" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeEditModal()">✖</button>
+  <!-- ========================================== -->
+  <!-- MODALE 2 : MODIFIER UN RÔLE                -->
+  <!-- ========================================== -->
+  @if (showEditModal && selectedRole) {
+    <div class="modal-overlay" (click)="closeEditModal()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <lucide-icon [img]="Edit3" [size]="20"></lucide-icon>
+            </div>
+            <div>
+              <h2>Modifier le rôle</h2>
+              <p>Mise à jour des informations de <strong>{{ selectedRole.nom }}</strong></p>
+            </div>
+          </div>
+          <button type="button" class="btn-modal-close" (click)="closeEditModal()">
+            <lucide-icon [img]="X" [size]="18"></lucide-icon>
+          </button>
+        </div>
 
-      <div class="modal-header">
-        <h2><span class="material-symbols-outlined cl-dark">edit</span> Modifier le rôle</h2>
-      </div>
-
-      <div class="modal-content">
         <form [formGroup]="editForm" (ngSubmit)="updateRole()">
+          <div class="modal-body">
+            <div class="form-group">
+              <label for="edit-nom">Nom du rôle <span class="required">*</span></label>
+              <input
+                id="edit-nom"
+                type="text"
+                formControlName="nom"
+                class="uppercase-input" />
 
-          <div class="form-field">
-            <label>Nom du rôle *</label>
-            <input
-              type="text"
-              formControlName="nom"
-              placeholder="Nom du rôle"
-            />
-            <span class="error-message" *ngIf="getErrorMessage('nom', editForm)">
-              {{ getErrorMessage('nom', editForm) }}
-            </span>
+              @if (isSystemRole(selectedRole.nom)) {
+                <div class="system-lock-note">
+                  <lucide-icon [img]="Lock" [size]="14"></lucide-icon>
+                  <span>Le nom d'un rôle système est verrouillé afin de préserver la sécurité des accès. Vous pouvez modifier sa description librement.</span>
+                </div>
+              } @else if (editForm.get('nom')?.touched && editForm.get('nom')?.invalid) {
+                <small class="field-error">
+                  Le nom du rôle est requis (minimum 2 caractères).
+                </small>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="edit-desc">Description</label>
+              <textarea
+                id="edit-desc"
+                rows="3"
+                formControlName="description"
+                placeholder="Description du rôle..."></textarea>
+            </div>
           </div>
 
-          <div class="form-field">
-            <label>Description</label>
-            <textarea
-              formControlName="description"
-              placeholder="Description du rôle et de ses responsabilités..."
-              rows="4"
-            ></textarea>
-          </div>
-
-          <div class="modal-actions">
-            <button type="button" class="btn-cancel" (click)="closeEditModal()">
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="closeEditModal()">
               Annuler
             </button>
             <button
               type="submit"
-              class="btn-save"
-              [disabled]="isSubmitting || editForm.invalid"
-            >
-              {{ isSubmitting ? 'Modification...' : 'Enregistrer' }}
+              class="btn-primary"
+              [disabled]="editForm.invalid || isSubmitting">
+              {{ isSubmitting ? 'Enregistrement...' : 'Enregistrer les modifications' }}
             </button>
           </div>
         </form>
       </div>
     </div>
-  </div>
+  }
 
-  <!-- Modal Utilisateurs -->
-  <div class="modal-overlay" *ngIf="showUsersModal" (click)="closeUsersModal()">
-    <div class="modal-container modal-large" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeUsersModal()">✖</button>
-
-      <div class="modal-header">
-        <h2><span class="material-symbols-outlined cl-dark">supervised_user_circle</span> Utilisateurs avec le rôle "{{ selectedRole?.nom }}"</h2>
-      </div>
-
-      <div class="modal-content">
-        <div *ngIf="usersForSelectedRole.length === 0" class="empty-state">
-          <p> Aucun utilisateur n'a ce rôle pour le moment</p>
-        </div>
-
-        <div *ngIf="usersForSelectedRole.length > 0" class="users-list">
-          <div class="user-item" *ngFor="let userRole of usersForSelectedRole">
-            <div class="user-avatar">
-              <img
-                *ngIf="userRole.image"
-                [src]="getImageUrl(userRole.image)"
-                alt="Photo de {{ userRole?.prenom }} {{ userRole?.nom }}"
-                (error)="onImageError($event)"
-                (click)="openImageModal(userRole.image)"
-              />
-              <div *ngIf="!userRole.image" class="avatar-placeholder">
-                {{ (userRole.prenom.charAt(0) || '') + (userRole.nom.charAt(0) || '')}}
-              </div>
+  <!-- ========================================== -->
+  <!-- MODALE 3 : UTILISATEURS AYANT CE RÔLE      -->
+  <!-- ========================================== -->
+  @if (showUsersModal && selectedRole) {
+    <div class="modal-overlay" (click)="closeUsersModal()">
+      <div class="modal-container modal-lg" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <lucide-icon [img]="Users" [size]="20"></lucide-icon>
             </div>
-            <div class="user-info">
-              <h4>{{ userRole.nom }} {{ userRole.prenom }}</h4>
-              <p><span class="material-symbols-outlined  cl-dark">alternate_email</span> {{ userRole.email }}</p>
-              <p><span class="material-symbols-outlined  cl-dark">mobile</span> {{ userRole.telephone }}</p>
-            </div>
-            <div class="user-meta">
-              <span class="date-badge">
-                Assigné le: {{ formatDate(userRole.dateAffectationRole) }}
-              </span>
+            <div>
+              <h2>Utilisateurs — {{ selectedRole.nom }}</h2>
+              <p>{{ usersForSelectedRole.length }} compte{{ usersForSelectedRole.length > 1 ? 's' : '' }} associé{{ usersForSelectedRole.length > 1 ? 's' : '' }} à ce rôle</p>
             </div>
           </div>
+          <button type="button" class="btn-modal-close" (click)="closeUsersModal()">
+            <lucide-icon [img]="X" [size]="18"></lucide-icon>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          @if (usersForSelectedRole.length === 0) {
+            <div class="empty-state compact">
+              <span class="material-symbols-outlined">group_off</span>
+              <h3>Aucun utilisateur assigné</h3>
+              <p>Aucun compte utilisateur ne possède actuellement le rôle {{ selectedRole.nom }}.</p>
+            </div>
+          } @else {
+            <div class="users-grid">
+              @for (userRole of usersForSelectedRole; track userRole.idUtilisateurRole) {
+                <div class="user-role-card">
+                  <div class="user-avatar-wrap">
+                    @if (hasValidUserImage(userRole)) {
+                      <img
+                        [src]="getUserImageUrl(userRole.image)"
+                        [alt]="userRole.prenom + ' ' + userRole.nom"
+                        (error)="onUserImageError(userRole.idUtilisateur)"
+                        (click)="openImageModal(userRole.image)"
+                        title="Cliquer pour agrandir" />
+                    } @else {
+                      <div class="avatar-placeholder">
+                        {{ (userRole.prenom.charAt(0) || '') + (userRole.nom.charAt(0) || '') }}
+                      </div>
+                    }
+                  </div>
+
+                  <div class="user-details">
+                    <div class="user-name-line">
+                      <h4>{{ userRole.prenom }} {{ userRole.nom }}</h4>
+                      <span class="user-code">{{ userRole.codeUtilisateur }}</span>
+                    </div>
+                    <p class="user-pseudo">&#64;{{ userRole.pseudo }}</p>
+                    <p class="user-contact">
+                      <span class="material-symbols-outlined">mail</span>
+                      {{ userRole.email }}
+                    </p>
+                    @if (userRole.telephone) {
+                      <p class="user-contact">
+                        <span class="material-symbols-outlined">call</span>
+                        {{ userRole.telephone }}
+                      </p>
+                    }
+                    <div class="user-meta-footer">
+                      <span class="date-pill">
+                        Assigné le {{ formatDate(userRole.dateAffectationRole) }}
+                      </span>
+                      @if (userRole.attribuePar) {
+                        <span class="assigned-by">par {{ userRole.attribuePar }}</span>
+                      }
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" (click)="closeUsersModal()">
+            Fermer
+          </button>
         </div>
       </div>
     </div>
-  </div>
-  <!-- Modal Image Agrandie -->
-  <div class="modal-overlay" *ngIf="showImageModal" (click)="closeImageModal()">
-    <div class="image-modal-container" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeImageModal()">✖</button>
+  }
 
-      <div class="image-modal-content">
-        <img
-          [src]="selectedImage"
-          alt="Image agrandie"
-          (error)="onImageError($event)"
-          class="enlarged-image"
-          [class.zoomed]="isZoomed"
-          (click)="isZoomed = !isZoomed"
-        />
-      </div>
+  <!-- ========================================== -->
+  <!-- MODALE 4 : APERÇU PHOTO UTILISATEUR        -->
+  <!-- ========================================== -->
+  @if (showImageModal) {
+    <div class="modal-overlay" (click)="closeImageModal()">
+      <div class="image-modal-container" (click)="$event.stopPropagation()">
+        <button type="button" class="image-close-btn" (click)="closeImageModal()">
+          <lucide-icon [img]="X" [size]="18"></lucide-icon>
+        </button>
 
-      <div class="image-modal-actions">
-        <button class="btn-download" (click)="downloadImage(selectedImage)">
-          <span class="material-symbols-outlined cl-dark">upload</span> Télécharger
-        </button>
-        <button class="btn-close" (click)="closeImageModal()">
-          Fermer
-        </button>
+        <div class="image-modal-content">
+          <img
+            [src]="selectedImage"
+            alt="Photo utilisateur agrandie"
+            class="enlarged-image"
+            [class.zoomed]="isZoomed"
+            (click)="isZoomed = !isZoomed" />
+        </div>
+
+        <div class="image-modal-actions">
+          <button type="button" class="btn-primary" (click)="downloadImage(selectedImage)">
+            <lucide-icon [img]="Download" [size]="16"></lucide-icon>
+            <span>Télécharger</span>
+          </button>
+          <button type="button" class="btn-secondary" (click)="closeImageModal()">
+            Fermer
+          </button>
+        </div>
       </div>
     </div>
-  </div>
-
+  }
 </div>

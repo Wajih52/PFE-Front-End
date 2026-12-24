@@ -1,285 +1,526 @@
-<!-- livraisons-list.component.html  -->
-<!--  Liste des livraisons -->
-
-<div class="livraisons-container">
-  <!-- En-tête avec titre et bouton création -->
-  <div class="page-header">
-    <div class="header-content">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">local_shipping</span> Gestion des Livraisons</h2>
-      <p>Gérez les livraisons de matériel pour vos événements</p>
+<div class="livraisons-admin-container">
+  <!-- EN-TÊTE  -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">local_shipping</span>
+      </div>
+      <div>
+        <div class="title-row">
+          <h1>Gestion des Livraisons</h1>
+          <span class="live-badge" title="Synchronisation temps réel active">
+            <span class="live-dot"></span>
+            Temps réel
+          </span>
+        </div>
+        <p class="subtitle">
+          Planifiez les tournées, suivez les livraisons sur le terrain et contrôlez les retours de matériel
+        </p>
+      </div>
     </div>
-    <button class="create-button" (click)="creerLivraison()">
-      <i class="bi bi-plus-circle"></i>
-      Nouvelle Livraison
-    </button>
-  </div>
 
-  <!-- Messages de feedback -->
-  @if (successMessage()) {
-    <div class="alert alert-success">
-      <i class="bi bi-check-circle"></i>
-      {{ successMessage() }}
-      <button class="close-button" (click)="successMessage.set('')">×</button>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-header-ghost"
+        (click)="chargerLivraisons()"
+        [disabled]="isLoading()"
+        title="Actualiser la liste"
+      >
+        <span class="material-symbols-outlined" [class.spin]="isLoading()">refresh</span>
+        <span>Actualiser</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-header-ghost"
+        (click)="exporterCSV()"
+        [disabled]="livraisonsFiltrees().length === 0"
+        title="Exporter les livraisons filtrées en CSV"
+      >
+        <span class="material-symbols-outlined">download</span>
+        <span>Exporter CSV</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-header-gold"
+        (click)="creerLivraison()"
+      >
+        <span class="material-symbols-outlined">add_circle</span>
+        <span>Nouvelle Livraison</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- RUBAN KPI INTERACTIF -->
+  @if (!isLoading() && livraisons().length > 0) {
+    <section class="kpi-bento-grid">
+      <button
+        type="button"
+        class="kpi-card"
+        [class.active]="filtreStatut() === 'TOUS' && !uniquementAujourdhui()"
+        (click)="filtrerParStatut('TOUS')"
+      >
+        <div class="kpi-icon slate">
+          <span class="material-symbols-outlined">inventory_2</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ livraisons().length }}</span>
+          <span class="kpi-label">Total livraisons</span>
+          <span class="kpi-sub">{{ totalArticlesEngages() }} articles engagés</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-gold-accent"
+        [class.active]="uniquementAujourdhui()"
+        (click)="activerFiltreAujourdhui()"
+      >
+        <div class="kpi-icon gold">
+          <span class="material-symbols-outlined">today</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ nombreAujourdhui() }}</span>
+          <span class="kpi-label">Aujourd'hui</span>
+          <span class="kpi-sub">Tournées du jour</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card"
+        [class.active]="filtreStatut() === 'EN_ATTENTE'"
+        (click)="filtrerParStatut('EN_ATTENTE')"
+      >
+        <div class="kpi-icon amber">
+          <span class="material-symbols-outlined">schedule</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ nombrePlanifiees() }}</span>
+          <span class="kpi-label">Planifiées / Attente</span>
+          <span class="kpi-sub">À préparer ou lancer</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card"
+        [class.active]="filtreStatut() === 'EN_COURS'"
+        (click)="filtrerParStatut('EN_COURS')"
+      >
+        <div class="kpi-icon info">
+          <span class="material-symbols-outlined">local_shipping</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ nombreEnCours() }}</span>
+          <span class="kpi-label">En cours</span>
+          <span class="kpi-sub">En route vers client</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card"
+        [class.active]="filtreStatut() === 'LIVREE'"
+        (click)="filtrerParStatut('LIVREE')"
+      >
+        <div class="kpi-icon success">
+          <span class="material-symbols-outlined">check_circle</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ nombreLivrees() }}</span>
+          <span class="kpi-label">Livrées</span>
+          <span class="kpi-sub">Sur lieu d'événement</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card"
+        [class.active]="filtreStatut() === 'RETOURS_GROUPES'"
+        (click)="filtrerParStatut('RETOURS_GROUPES')"
+      >
+        <div class="kpi-icon purple">
+          <span class="material-symbols-outlined">assignment_return</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ nombreRetours() }}</span>
+          <span class="kpi-label">Retours</span>
+          <span class="kpi-sub">En cours ou clôturés</span>
+        </div>
+      </button>
+    </section>
+  }
+
+  <!-- BANDEAU ALERTE AFFECTATION ÉQUIPE -->
+  @if (!isLoading() && nombreSansEmployeActif() > 0) {
+    <div class="alert-banner-warning">
+      <div class="alert-banner-left">
+        <span class="material-symbols-outlined">person_alert</span>
+        <span>
+          <strong>{{ nombreSansEmployeActif() }}</strong> livraison(s) active(s) n'ont pas encore d'employé affecté.
+        </span>
+      </div>
+      <button
+        type="button"
+        class="btn-alert-filter"
+        [class.active]="uniquementSansEmploye()"
+        (click)="basculerSansEmploye()"
+      >
+        {{ uniquementSansEmploye() ? 'Afficher toutes' : 'Filtrer les non-affectées' }}
+      </button>
     </div>
   }
 
-  @if (errorMessage()) {
-    <div class="alert alert-danger">
-      <i class="bi bi-exclamation-triangle"></i>
-      {{ errorMessage() }}
-      <button class="close-button" (click)="errorMessage.set('')">×</button>
-    </div>
-  }
+  <!-- PANNEAU DE FILTRES & RECHERCHE -->
+  <section class="filters-panel">
+    <div class="status-pills-row">
+      <button
+        type="button"
+        class="status-pill"
+        [class.active]="filtreStatut() === 'TOUS' && !uniquementAujourdhui()"
+        (click)="filtrerParStatut('TOUS')"
+      >
+        Toutes
+        <span class="pill-count">{{ livraisons().length }}</span>
+      </button>
 
-  <!-- Carte avec filtres et actions rapides -->
-  <div class="filters-card">
-    <div class="filters-grid">
-      <!-- Filtres rapides par statut -->
-      <div class="filter-quick">
-        <label class="filter-label">Filtres rapides :</label>
-        <div class="button-group">
+      @for (st of statutsOnglets; track st) {
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === st"
+          (click)="filtrerParStatut(st)"
+        >
+          {{ statutLabels[st] }}
+          <span class="pill-count">{{ compterParStatut(st) }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="filters-controls-row">
+      <div class="search-input-wrapper">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="text"
+          class="search-input"
+          placeholder="Rechercher par #ID, titre, réservation (RES-...), client, adresse, produit ou livreur..."
+          [ngModel]="rechercheTexte()"
+          (ngModelChange)="onRechercheChange($event)"
+        />
+        @if (rechercheTexte()) {
           <button
             type="button"
-            class="filter-btn"
-            [class.active-primary]="filtreStatut() === 'TOUS'"
-            [class.btn-secondary]="filtreStatut() !== 'TOUS'"
-            (click)="filtrerParStatut('TOUS')">
-            <i class="bi bi-list"></i>
-            Toutes
+            class="btn-clear-search"
+            (click)="onRechercheChange('')"
+            title="Effacer la recherche"
+          >
+            <span class="material-symbols-outlined">close</span>
           </button>
-          <button
-            type="button"
-            class="filter-btn btn-warning"
-            [class.active-primary]="filtreStatut() === 'EN_ATTENTE'"
-            (click)="filtrerParStatut('EN_ATTENTE')">
-            <i class="bi bi-hourglass-split"></i>
-            En attente
-          </button>
-          <button
-            type="button"
-            class="filter-btn btn-info"
-            [class.active-primary]="filtreStatut() === 'EN_COURS'"
-            (click)="filtrerParStatut('EN_COURS')">
-            <i class="bi bi-truck"></i>
-            En cours
-          </button>
-          <button
-            type="button"
-            class="filter-btn btn-success"
-            [class.active-primary]="filtreStatut() === 'LIVREE'"
-            (click)="filtrerParStatut('LIVREE')">
-            <i class="bi bi-check-circle"></i>
-            Livrées
-          </button>
-          <button
-            type="button"
-            class="filter-btn btn-secondary"
-            [class.active-primary]="filtreStatut() === 'RETOURNEE'"
-            (click)="filtrerParStatut('RETOURNEE')">
-            <i class="bi bi-arrow-return-left"></i>
-            Retournées
-          </button>
-        </div>
+        }
       </div>
 
-      <!-- Champs de filtrage -->
-      <div class="filter-fields">
-        <!-- Recherche -->
-        <div class="filter-group">
-          <label class="filter-label">Recherche</label>
-          <div class="input-group">
-            <div class="input-icon">
-              <i class="bi bi-search"></i>
-            </div>
-            <input
-              type="text"
-              placeholder="Titre, client, référence..."
-              [(ngModel)]="rechercheTexte"
-              (ngModelChange)="appliquerFiltres()"
-            />
-          </div>
-        </div>
-
-        <!-- Date -->
-        <div class="filter-group">
-          <label class="filter-label">Date de livraison</label>
-          <input
-            type="date"
-            [(ngModel)]="filtreDate"
-            (ngModelChange)="appliquerFiltres()"
-          />
-          <button class="today-button" (click)="chargerLivraisonsAujourdhui()">
-            Aujourd'hui
-          </button>
-        </div>
-
-        <!-- Bouton recherche -->
-        <div class="filter-actions">
-          <button class="search-button" (click)="reinitialiserFiltres()">
-            <i class="bi bi-arrow-clockwise"></i>
-            Réinitialiser
-          </button>
-        </div>
+      <div class="date-filter-group">
+        <input
+          type="date"
+          class="form-control-modern"
+          [ngModel]="filtreDate()"
+          (ngModelChange)="onDateChange($event)"
+          title="Filtrer par date précise"
+        />
+        <button
+          type="button"
+          class="btn-today-toggle"
+          [class.active]="uniquementAujourdhui()"
+          (click)="activerFiltreAujourdhui()"
+        >
+          <span class="material-symbols-outlined">today</span>
+          <span>Aujourd'hui</span>
+        </button>
       </div>
-    </div>
-  </div>
 
-  <!-- Chargement -->
+      <div class="sort-filter-group">
+        <span class="material-symbols-outlined sort-icon">sort</span>
+        <select
+          class="form-select-modern"
+          [ngModel]="triSelectionne()"
+          (ngModelChange)="onTriChange($event)"
+        >
+          <option value="date-asc">Date livraison (plus proche)</option>
+          <option value="date-desc">Date livraison (plus récente)</option>
+          <option value="creation-desc">Dernières créées (#ID)</option>
+          <option value="client-asc">Client (A → Z)</option>
+          <option value="statut">Statut</option>
+        </select>
+      </div>
+
+      @if (hasFiltresActifs()) {
+        <button
+          type="button"
+          class="btn-reset-filters"
+          (click)="reinitialiserFiltres()"
+        >
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser</span>
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- ÉTAT DE CHARGEMENT -->
   @if (isLoading()) {
-    <div class="loading-state">
-      <div class="spinner"></div>
+    <div class="state-card">
+      <div class="spinner-gold"></div>
+      <p>Chargement des livraisons en cours...</p>
+    </div>
+  } @else if (errorMessage()) {
+    <!-- ÉTAT D'ERREUR -->
+    <div class="state-card error">
+      <span class="material-symbols-outlined state-icon">error</span>
+      <h3>Erreur de chargement</h3>
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="btn-header-gold" (click)="chargerLivraisons()">
+        <span class="material-symbols-outlined">refresh</span>
+        <span>Réessayer</span>
+      </button>
+    </div>
+  } @else if (livraisonsFiltrees().length === 0) {
+    <!-- ÉTAT VIDE -->
+    <div class="state-card">
+      <span class="material-symbols-outlined state-icon">local_shipping</span>
+      <h3>Aucune livraison trouvée</h3>
+      <p>
+        @if (hasFiltresActifs()) {
+          Aucune livraison ne correspond à vos critères de filtrage actuels.
+        } @else {
+          Aucune livraison n'a encore été planifiée.
+        }
+      </p>
+      @if (hasFiltresActifs()) {
+        <button type="button" class="btn-reset-filters" (click)="reinitialiserFiltres()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser les filtres</span>
+        </button>
+      } @else {
+        <button type="button" class="btn-header-gold" (click)="creerLivraison()">
+          <span class="material-symbols-outlined">add_circle</span>
+          <span>Planifier une livraison</span>
+        </button>
+      }
     </div>
   } @else {
-    @if (livraisonsFiltrees().length === 0) {
-      <div class="empty-state">
-        <i class="bi bi-inbox"></i>
-        <p>Aucune livraison trouvée</p>
-      </div>
-    } @else {
-      <!-- Compteur de résultats -->
-      <div class="results-counter">
-        {{ livraisonsFiltrees().length }} livraison(s) trouvée(s)
-      </div>
+    <!-- BARRE DE SYNTHÈSE RÉSULTATS -->
+    <div class="results-toolbar">
+      <span class="results-summary">
+        Affichage de <strong>{{ indexDebut() }}</strong> à <strong>{{ indexFin() }}</strong>
+        sur <strong>{{ livraisonsFiltrees().length }}</strong> livraison(s)
+      </span>
+    </div>
 
-      <!-- Table responsive -->
-      <div class="table-container">
-        <table class="custom-table">
+    <!-- TABLEAU PRINCIPAL -->
+    <div class="table-card">
+      <div class="table-responsive">
+        <table class="livraisons-table">
           <thead>
           <tr>
-            <th>#</th>
-            <th>Titre</th>
-            <th>Date & Heure</th>
+            <th>Livraison &amp; Dossier</th>
+            <th>Date, Heure &amp; Lieu</th>
             <th>Client</th>
-            <th>Articles</th>
+            <th>Matériel &amp; Équipe</th>
             <th>Statut</th>
             <th class="text-end">Actions</th>
           </tr>
           </thead>
           <tbody>
-            @for (livraison of livraisonsFiltrees(); track livraison.idLivraison) {
-              <tr>
-                <!-- ID -->
+            @for (livraison of livraisonsPaginees(); track livraison.idLivraison) {
+              <tr [class.row-urgent]="livraison.dateLivraison === todayIso && livraison.statutLivraison === 'EN_ATTENTE'">
+                <!-- COLONNE 1 : LIVRAISON & RÉSERVATION -->
                 <td>
-                  <strong class="id-text">#{{ livraison.idLivraison }}</strong>
-                </td>
-
-                <!-- Titre -->
-                <td>
-                  <div class="title-text">{{ livraison.titreLivraison }}</div>
-                  <small class="address-text">
-                    <i class="bi bi-geo-alt"></i>
-                    {{ livraison.adresseLivraison }}
-                  </small>
-                </td>
-
-                <!-- Date & Heure -->
-                <td>
-                  <div class="date-info">
-                    <div>
-                      <i class="bi bi-calendar3"></i>
-                      {{ livraison.dateLivraison }}
+                  <div class="livraison-main-cell">
+                    <div class="top-tags">
+                      <span class="id-chip">#{{ livraison.idLivraison }}</span>
+                      <a
+                        class="ref-res-chip"
+                        [routerLink]="['/admin/reservations']"
+                        [queryParams]="{ search: livraison.referenceReservation }"
+                        title="Réservation associée"
+                      >
+                        <span class="material-symbols-outlined">event_note</span>
+                        {{ livraison.referenceReservation }}
+                      </a>
+                      @if (getIndicateurTemporel(livraison); as ind) {
+                        <span class="time-chip" [ngClass]="ind.cssClass">
+                          {{ ind.label }}
+                        </span>
+                      }
                     </div>
-                    <div>
-                      <i class="bi bi-clock"></i>
-                      {{ livraison.heureLivraison }}
+                    <a
+                      class="livraison-title-link"
+                      [routerLink]="['/admin/livraisons', livraison.idLivraison]"
+                    >
+                      {{ livraison.titreLivraison }}
+                    </a>
+                  </div>
+                </td>
+
+                <!-- COLONNE 2 : DATE, HEURE & LIEU -->
+                <td>
+                  <div class="schedule-cell">
+                    <div class="date-time-row">
+                      <span class="date-text">
+                        <span class="material-symbols-outlined">calendar_today</span>
+                        {{ formatDate(livraison.dateLivraison) }}
+                      </span>
+                      <span class="time-text">
+                        <span class="material-symbols-outlined">schedule</span>
+                        {{ formatHeure(livraison.heureLivraison) }}
+                      </span>
+                    </div>
+                    <div class="address-text" [title]="livraison.adresseLivraison">
+                      <span class="material-symbols-outlined">location_on</span>
+                      <span>{{ livraison.adresseLivraison }}</span>
                     </div>
                   </div>
                 </td>
 
-                <!-- Client -->
+                <!-- COLONNE 3 : CLIENT -->
                 <td>
-                  <div class="client-info">{{ livraison.nomClient }} {{ livraison.prenomClient }}</div>
-                  <small class="client-email">
-                    <i class="bi bi-box"></i>
-                    {{ livraison.referenceReservation }}
-                  </small>
+                  <div class="client-cell">
+                    <div class="client-avatar">
+                      {{ getInitialesClient(livraison) }}
+                    </div>
+                    <div class="client-details">
+                      <span class="client-name">
+                        {{ livraison.prenomClient }} {{ livraison.nomClient }}
+                      </span>
+                      @if (livraison.telephoneClient) {
+                        <a class="client-phone" [href]="'tel:' + livraison.telephoneClient">
+                          <span class="material-symbols-outlined">call</span>
+                          {{ livraison.telephoneClient }}
+                        </a>
+                      }
+                    </div>
+                  </div>
                 </td>
 
-                <!-- Articles -->
+                <!-- COLONNE 4 : MATÉRIEL & ÉQUIPE AFFECTÉE -->
                 <td>
-                  <span class="status-badge badge-secondary">
-                    {{ livraison.nombreTotalArticles }}
-                    {{ livraison.nombreTotalArticles > 1 ? 'articles' : 'article' }}
+                  <div class="logistics-cell">
+                    <div class="articles-summary" [title]="getApercuProduits(livraison)">
+                      <span class="articles-badge">
+                        <span class="material-symbols-outlined">inventory_2</span>
+                        {{ livraison.nombreTotalArticles }} article(s)
+                      </span>
+                      <span class="articles-preview">{{ getApercuProduits(livraison) }}</span>
+                    </div>
+
+                    <div class="team-row">
+                      @if (livraison.affectations && livraison.affectations.length > 0) {
+                        @for (aff of livraison.affectations; track aff.idAffectation) {
+                          <span class="employe-chip" [title]="aff.emailEmploye">
+                            <span class="material-symbols-outlined">person</span>
+                            {{ aff.prenomEmploye }} {{ aff.nomEmploye }}
+                          </span>
+                        }
+                      } @else {
+                        <span class="unassigned-chip">
+                          <span class="material-symbols-outlined">person_off</span>
+                          Non affectée
+                        </span>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <!-- COLONNE 5 : STATUT -->
+                <td>
+                  <span class="status-badge" [ngClass]="getStatutBadgeClass(livraison.statutLivraison)">
+                    <span class="material-symbols-outlined">
+                      {{ getStatutIcon(livraison.statutLivraison) }}
+                    </span>
+                    <span>{{ statutLabels[livraison.statutLivraison] }}</span>
                   </span>
                 </td>
 
-                <!-- Statut -->
+                <!-- COLONNE 6 : ACTIONS -->
                 <td>
-                  <span [class]="'status-badge badge-' + statutColors[livraison.statutLivraison]">
-                    <i [class]="'bi bi-' + (livraison.statutLivraison === 'EN_ATTENTE' ? 'hourglass-split' :
-                                            livraison.statutLivraison === 'EN_COURS' ? 'truck' :
-                                            livraison.statutLivraison === 'LIVREE' ? 'check-circle' :
-                                            livraison.statutLivraison === 'RETOURNEE' ? 'arrow-return-left' :
-                                            'x-circle')"></i>
-                    {{ statutLabels[livraison.statutLivraison] }}
-                  </span>
-                </td>
-
-                <!-- Actions -->
-                <td class="actions-cell">
                   <div class="action-buttons">
-                    <!-- Voir détails -->
                     <button
                       type="button"
                       class="action-btn btn-view"
                       (click)="voirDetails(livraison.idLivraison)"
-                      title="Voir les détails">
-                      <span class="material-symbols-outlined  cl-dark">view_compact_alt</span>
+                      title="Consulter les détails et gérer les lignes"
+                    >
+                      <span class="material-symbols-outlined">visibility</span>
                     </button>
 
-                    <!-- Modifier -->
                     @if (canModifier(livraison)) {
                       <button
                         type="button"
                         class="action-btn btn-edit"
                         [routerLink]="['/admin/livraisons', livraison.idLivraison, 'edit']"
-                        title="Modifier">
-                        <i class="bi bi-pencil"></i>
+                        title="Modifier la livraison"
+                      >
+                        <span class="material-symbols-outlined">edit</span>
                       </button>
                     }
 
-                    <!-- Marquer en cours -->
                     @if (canMarquerEnCoursFunc(livraison)) {
                       <button
                         type="button"
                         class="action-btn btn-enroute"
                         (click)="marquerEnCours(livraison)"
                         [disabled]="isActionEnCours(livraison.idLivraison)"
-                        title="Marquer en cours">
-                        <i class="bi bi-play-circle"></i>
+                        title="Démarrer la livraison (En cours)"
+                      >
+                        <span class="material-symbols-outlined">play_arrow</span>
                       </button>
                     }
 
-                    <!-- Marquer livrée -->
                     @if (canMarquerLivreeFunc(livraison)) {
                       <button
                         type="button"
                         class="action-btn btn-complete"
                         (click)="marquerLivree(livraison)"
                         [disabled]="isActionEnCours(livraison.idLivraison)"
-                        title="Marquer livrée">
-                        <i class="bi bi-check-circle"></i>
+                        title="Marquer comme livrée"
+                      >
+                        <span class="material-symbols-outlined">check</span>
                       </button>
                     }
 
-                    <!-- Télécharger bon de livraison -->
+                    @if (canMarquerEnRetourFunc(livraison)) {
+                      <button
+                        type="button"
+                        class="action-btn btn-return"
+                        (click)="marquerEnRetour(livraison)"
+                        [disabled]="isActionEnCours(livraison.idLivraison)"
+                        title="Démarrer le retour du matériel"
+                      >
+                        <span class="material-symbols-outlined">assignment_return</span>
+                      </button>
+                    }
+
                     <button
                       type="button"
-                      class="action-btn btn-download"
+                      class="action-btn btn-pdf"
                       (click)="telechargerBonLivraison(livraison)"
-                      title="Télécharger le bon de livraison">
-                      <i class="bi bi-file-pdf"></i>
+                      title="Télécharger le Bon de Livraison (PDF)"
+                    >
+                      <span class="material-symbols-outlined">picture_as_pdf</span>
                     </button>
 
-                    <!-- Supprimer -->
                     @if (canSupprimer(livraison)) {
                       <button
                         type="button"
                         class="action-btn btn-delete"
-                        (click)="demanderConfirmationSuppression(livraison)"
+                        (click)="supprimerLivraison(livraison)"
                         [disabled]="isActionEnCours(livraison.idLivraison)"
-                        title="Supprimer">
-                        <i class="bi bi-trash"></i>
+                        title="Supprimer la livraison"
+                      >
+                        <span class="material-symbols-outlined">delete</span>
                       </button>
                     }
                   </div>
@@ -289,50 +530,44 @@
           </tbody>
         </table>
       </div>
+    </div>
+
+    <!-- PAGINATION -->
+    @if (nombrePages() > 1) {
+      <div class="pagination-bar">
+        <button
+          type="button"
+          class="btn-page"
+          (click)="changerPage(page() - 1)"
+          [disabled]="page() === 1"
+        >
+          <span class="material-symbols-outlined">chevron_left</span>
+          <span>Précédent</span>
+        </button>
+
+        <div class="page-numbers">
+          @for (p of pagesVisibles(); track p) {
+            <button
+              type="button"
+              class="btn-page-num"
+              [class.active]="p === page()"
+              (click)="changerPage(p)"
+            >
+              {{ p }}
+            </button>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="btn-page"
+          (click)="changerPage(page() + 1)"
+          [disabled]="page() === nombrePages()"
+        >
+          <span>Suivant</span>
+          <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+      </div>
     }
   }
 </div>
-
-<!-- Modal de confirmation de suppression -->
-@if (showConfirmModal()) {
-  <div class="modal-overlay">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>
-          <i class="bi bi-exclamation-triangle"></i>
-          Confirmer la suppression
-        </h3>
-      </div>
-      <div class="modal-body">
-        @if (livraisonASupprimer()) {
-          <p>Êtes-vous sûr de vouloir supprimer cette livraison ?</p>
-          <div class="alert alert-danger">
-            <strong>{{ livraisonASupprimer()!.titreLivraison }}</strong><br>
-            <small>
-              Date: {{ livraisonASupprimer()!.dateLivraison }} à {{ livraisonASupprimer()!.heureLivraison }}
-            </small>
-          </div>
-          <p style="color: #dc3545; margin-bottom: 0;">
-            <i class="bi bi-info-circle"></i>
-            Les lignes de réservation associées seront dissociées de cette livraison.
-          </p>
-        }
-      </div>
-      <div class="modal-footer">
-        <button type="button" class="modal-btn btn-cancel" (click)="fermerModalConfirmation()">
-          Annuler
-        </button>
-        <button
-          type="button"
-          class="modal-btn btn-confirm"
-          (click)="supprimerLivraison()"
-          [disabled]="actionEnCours() !== null">
-          @if (actionEnCours()) {
-            <div class="spinner" style="width: 16px; height: 16px; border-width: 2px; display: inline-block; margin-right: 8px;"></div>
-          }
-          Supprimer
-        </button>
-      </div>
-    </div>
-  </div>
-}

@@ -1,502 +1,1016 @@
-<!-- src/app/features/admin/pages/dashboard-statistiques/dashboard-statistiques.component.html -->
-
-<div class="dashboard-statistiques-container">
-
-  <!-- ============ HEADER ============ -->
-  <header class="dashboard-header">
-    <div>
-      <h1><span class="material-symbols-outlined md-48 cl-dark">dashboard</span> Dashboard Analytique</h1>
-      <p class="subtitle">Vue d'ensemble des performances et statistiques</p>
-    </div>
-
-    <!-- Filtres de période -->
-    <div class="period-filters">
-      <button
-        class="filter-btn"
-        [class.active]="periodFilter() === 'moisActuel'"
-        (click)="periodFilter.set('moisActuel'); applyPeriodFilter()">
-        Mois actuel
-      </button>
-      <button
-        class="filter-btn"
-        [class.active]="periodFilter() === 'personnalise'"
-        (click)="periodFilter.set('personnalise')">
-        Période personnalisée
-      </button>
-    </div>
-  </header>
-  <!-- ============ SECTION TÉLÉCHARGEMENTS ============ -->
-  <section *ngIf="!loading() && !error() && stats()" class="download-section">
-    <h3><span class="material-symbols-outlined md-48 cl-dark">upload</span> Exporter les rapports</h3>
-    <div class="download-buttons">
-      <button
-        class="btn-download btn-pdf"
-        (click)="telechargerPDF()"
-        [disabled]="loading()">
-        <span class="icon"><span class="material-symbols-outlined md-48 cl-dark">description</span></span>
-        <span class="text">Télécharger PDF</span>
-      </button>
-
-      <button
-        class="btn-download btn-excel"
-        (click)="telechargerExcel()"
-        [disabled]="loading()">
-        <span class="icon"><span class="material-symbols-outlined md-48 cl-dark">table</span></span>
-        <span class="text">Télécharger Excel</span>
-      </button>
-    </div>
-  </section>
-  <!-- Filtre période personnalisée -->
-  <div *ngIf="periodFilter() === 'personnalise'" class="custom-period-filter">
-    <div class="date-inputs">
-      <div class="input-group">
-        <label>Date début</label>
-        <input
-          type="date"
-          [(ngModel)]="dateDebut"
-          class="date-input">
-      </div>
-      <div class="input-group">
-        <label>Date fin</label>
-        <input
-          type="date"
-          [(ngModel)]="dateFin"
-          class="date-input">
-      </div>
-    </div>
-    <div class="filter-actions">
-      <button class="btn-apply" (click)="applyPeriodFilter()">
-        Appliquer
-      </button>
-      <button class="btn-reset" (click)="resetFilters()">
-        Réinitialiser
-      </button>
-    </div>
-  </div>
-
-  <!-- ============ LOADING STATE ============ -->
-  <div *ngIf="loading()" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement des statistiques...</p>
-  </div>
-
-  <!-- ============ ERROR STATE ============ -->
-  <div *ngIf="error()" class="error-container">
-    <div class="error-icon"><span class="material-symbols-outlined md-36 cl-warning">warning</span></div>
-    <p>{{ error() }}</p>
-    <button class="btn-retry" (click)="loadStatistiques()">Réessayer</button>
-  </div>
-
-  <!-- ============ DASHBOARD CONTENT ============ -->
-  <div *ngIf="!loading() && !error() && stats()" class="dashboard-content">
-
-    <!-- ============ SECTION: KPIs PRINCIPAUX ============ -->
-    <section class="kpis-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">bid_landscape</span> Indicateurs clés</h2>
-
-      <div class="kpis-grid">
-        <!-- CA Total -->
-        <div class="kpi-card highlight">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">account_balance_wallet</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatCurrency(stats()?.chiffreAffairesTotal) }}</h3>
-            <p>Chiffre d'affaires total</p>
-          </div>
+<div class="dash-page">
+  <!-- EN-TÊTE EXÉCUTIF -->
+  <header class="dash-hero">
+    <div class="hero-top">
+      <div class="hero-title-group">
+        <div class="hero-icon">
+          <span class="material-symbols-outlined">monitoring</span>
         </div>
-
-        <!-- CA Mois Actuel -->
-        <div class="kpi-card">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">calendar_month</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatCurrency(stats()?.chiffreAffairesMoisActuel) }}</h3>
-            <p>CA mois actuel</p>
-            <span
-              class="evolution-badge"
-              [ngClass]="getEvolutionClass(stats()?.evolutionCAMensuel)">
-              {{ formatPercentage(stats()?.evolutionCAMensuel) }}
-            </span>
+        <div>
+          <div class="hero-title-row">
+            <h1>Centre de Pilotage</h1>
+            @if (realtimeSync.isConnected()) {
+              <span class="live-pill" title="Synchronisation WebSocket active">
+                <span class="live-dot"></span>
+                Temps réel
+              </span>
+            }
           </div>
-        </div>
-
-        <!-- Panier Moyen -->
-        <div class="kpi-card">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">shopping_cart</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatCurrency(stats()?.panierMoyen) }}</h3>
-            <p>Panier moyen</p>
-          </div>
-        </div>
-
-        <!-- Taux de Conversion -->
-        <div class="kpi-card">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">check_circle</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatPercentage(stats()?.tauxConversion) }}</h3>
-            <p>Taux de conversion</p>
-          </div>
-        </div>
-
-        <!-- Total Réservations -->
-        <div class="kpi-card">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">assignment</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatNumber(stats()?.nombreTotalReservations) }}</h3>
-            <p>Total réservations</p>
-          </div>
-        </div>
-
-        <!-- Réservations Confirmées -->
-        <div class="kpi-card success">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">assignment_turned_in</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatNumber(stats()?.nombreReservationsConfirmees) }}</h3>
-            <p>Réservations confirmées</p>
-          </div>
-        </div>
-
-        <!-- Devis en Attente -->
-        <div class="kpi-card warning">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">clock_loader_90</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatNumber(stats()?.nombreDevisEnAttente) }}</h3>
-            <p>Devis en attente</p>
-          </div>
-        </div>
-
-        <!-- Clients -->
-        <div class="kpi-card">
-          <div class="kpi-icon"><span class="material-symbols-outlined md-48 cl-dark">contacts_product</span></div>
-          <div class="kpi-content">
-            <h3>{{ formatNumber(stats()?.nombreClients) }}</h3>
-            <p>Total clients</p>
-            <small>+{{ stats()?.nouveauxClientsMois }} ce mois</small>
-          </div>
+          <p class="hero-subtitle">
+            @if (stats()) {
+              {{ periodeLabel() }}
+            } @else {
+              Indicateurs de performance et aide à la décision Elegant Hive
+            }
+            @if (derniereMaj(); as maj) {
+              · Mis à jour à {{ formatDateHeure(maj) }}
+            }
+          </p>
         </div>
       </div>
-    </section>
 
-    <!-- ============ SECTION: ALERTES ============ -->
-    <section class="alerts-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">notifications</span> Alertes & Notifications</h2>
+      <div class="hero-actions">
+        <button
+          type="button"
+          class="btn-hero btn-ghost"
+          (click)="loadStatistiques(true)"
+          [disabled]="loading() || refreshing()"
+          title="Actualiser les données"
+        >
+          <span class="material-symbols-outlined" [class.spin]="refreshing()">refresh</span>
+          <span>Actualiser</span>
+        </button>
 
-      <div class="alerts-grid">
-        <!-- Stock Critique -->
-        <div class="alert-card" [class.alert-danger]="stats()?.produitsStockCritique! > 0">
-          <div class="alert-icon"><span class="material-symbols-outlined md-48 cl-dark">box</span></div>
-          <div class="alert-content">
-            <h3>{{ formatNumber(stats()?.produitsStockCritique) }}</h3>
-            <p>Produits en stock critique</p>
-          </div>
-        </div>
+        <button
+          type="button"
+          class="btn-hero btn-ghost"
+          (click)="exporterCsv()"
+          [disabled]="loading() || !stats()"
+        >
+          <span class="material-symbols-outlined">table_view</span>
+          <span>CSV</span>
+        </button>
 
-        <!-- Réclamations -->
-        <div class="alert-card" [class.alert-warning]="stats()?.reclamationsEnCours! > 0">
-          <div class="alert-icon"><span class="material-symbols-outlined md-48 cl-dark">feedback</span></div>
-          <div class="alert-content">
-            <h3>{{ formatNumber(stats()?.reclamationsEnCours) }}</h3>
-            <p>Réclamations en cours</p>
-          </div>
-        </div>
+        <button
+          type="button"
+          class="btn-hero btn-ghost"
+          (click)="telechargerExcel()"
+          [disabled]="loading() || exportingExcel() || !stats()"
+        >
+          <span class="material-symbols-outlined" [class.spin]="exportingExcel()">
+            {{ exportingExcel() ? 'progress_activity' : 'grid_on' }}
+          </span>
+          <span>Excel</span>
+        </button>
 
-        <!-- Paiements en Retard -->
-        <div class="alert-card" [class.alert-danger]="stats()?.paiementsEnRetard! > 0">
-          <div class="alert-icon"><span class="material-symbols-outlined md-48 cl-dark">credit_card</span></div>
-          <div class="alert-content">
-            <h3>{{ formatNumber(stats()?.paiementsEnRetard) }}</h3>
-            <p>Paiements en retard</p>
-          </div>
-        </div>
-
-        <!-- Livraisons Aujourd'hui -->
-        <div class="alert-card alert-info">
-          <div class="alert-icon"><span class="material-symbols-outlined md-48 cl-dark">delivery_truck_speed</span></div>
-          <div class="alert-content">
-            <h3>{{ formatNumber(stats()?.livraisonsAujourdhui) }}</h3>
-            <p>Livraisons aujourd'hui</p>
-          </div>
-        </div>
-
-        <!-- Retours Aujourd'hui -->
-        <div class="alert-card alert-info">
-          <div class="alert-icon"><span class="material-symbols-outlined md-48 cl-dark">replay</span></div>
-          <div class="alert-content">
-            <h3>{{ formatNumber(stats()?.retoursAujourdhui) }}</h3>
-            <p>Retours attendus</p>
-          </div>
-        </div>
+        <button
+          type="button"
+          class="btn-hero btn-gold"
+          (click)="telechargerPDF()"
+          [disabled]="loading() || exportingPdf() || !stats()"
+        >
+          <span class="material-symbols-outlined" [class.spin]="exportingPdf()">
+            {{ exportingPdf() ? 'progress_activity' : 'picture_as_pdf' }}
+          </span>
+          <span>Rapport PDF</span>
+        </button>
       </div>
-    </section>
+    </div>
 
-    <!-- ============ SECTION: ASSISTANT MANAGER IA ============ -->
-    <section class="ai-manager-section">
-      <h2>
-        <span class="material-symbols-outlined md-48 cl-dark">psychology</span>
-        Assistant Manager IA
-      </h2>
+    <!-- BARRE PÉRIODES -->
+    <div class="period-bar">
+      <div class="period-chips" role="group" aria-label="Sélection de période">
+        <button
+          type="button"
+          class="period-chip"
+          [class.active]="periodFilter() === 'moisActuel' && !showCustomPicker()"
+          (click)="selectionnerPeriode('moisActuel')"
+        >
+          Vue globale
+        </button>
+        <button
+          type="button"
+          class="period-chip"
+          [class.active]="periodFilter() === '7J' && !showCustomPicker()"
+          (click)="selectionnerPeriode('7J')"
+        >
+          7 jours
+        </button>
+        <button
+          type="button"
+          class="period-chip"
+          [class.active]="periodFilter() === '30J' && !showCustomPicker()"
+          (click)="selectionnerPeriode('30J')"
+        >
+          30 jours
+        </button>
+        <button
+          type="button"
+          class="period-chip"
+          [class.active]="periodFilter() === 'TRIMESTRE' && !showCustomPicker()"
+          (click)="selectionnerPeriode('TRIMESTRE')"
+        >
+          Trimestre
+        </button>
+        <button
+          type="button"
+          class="period-chip"
+          [class.active]="periodFilter() === 'ANNEE' && !showCustomPicker()"
+          (click)="selectionnerPeriode('ANNEE')"
+        >
+          Année en cours
+        </button>
+        <button
+          type="button"
+          class="period-chip"
+          [class.active]="periodFilter() === 'personnalise' || showCustomPicker()"
+          (click)="selectionnerPeriode('personnalise')"
+        >
+          <span class="material-symbols-outlined">date_range</span>
+          Personnalisé
+        </button>
+      </div>
 
-      <div class="ai-manager-card">
-        <div class="ai-manager-header">
-          <div>
-            <h3>Analyse intelligente de l’activité</h3>
-            <p>
-              Génère une synthèse basée sur les réservations, paiements, livraisons,
-              stocks et réclamations.
-            </p>
-          </div>
-
-          <button
-            class="btn-ai-generate"
-            (click)="genererAnalyseIa()"
-            [disabled]="aiLoading()">
-
-  <span
-    *ngIf="!aiLoading()"
-    class="material-symbols-outlined ai-btn-icon">
-    auto_awesome
-  </span>
-
-            <span
-              *ngIf="aiLoading()"
-              class="ai-button-spinner">
-  </span>
-
-            <span class="ai-btn-content">
-    <span class="ai-btn-label">
-      {{ aiLoading() ? 'Analyse IA en cours...' : 'Générer une analyse' }}
-    </span>
-
-  </span>
+      @if (showCustomPicker()) {
+        <div class="custom-range">
+          <label>
+            <span>Du</span>
+            <input
+              type="date"
+              [ngModel]="dateDebut()"
+              (ngModelChange)="dateDebut.set($event)"
+            />
+          </label>
+          <label>
+            <span>Au</span>
+            <input
+              type="date"
+              [ngModel]="dateFin()"
+              (ngModelChange)="dateFin.set($event)"
+            />
+          </label>
+          <button type="button" class="btn-apply-range" (click)="appliquerPeriodePersonnalisee()">
+            Appliquer
+          </button>
+          <button type="button" class="btn-reset-range" (click)="revenirVueGlobale()">
+            Réinitialiser
           </button>
         </div>
+      }
 
-        <div *ngIf="aiLoading()" class="ai-loading-box">
-<!--          <div class="ai-spinner"></div>-->
-          <p>analyse des indicateurs de la plateforme...</p>
-          <small>Cette opération peut prendre quelques secondes.</small>
-        </div>
+      @if (validationPeriode(); as msg) {
+        <p class="range-error">
+          <span class="material-symbols-outlined">error</span>
+          {{ msg }}
+        </p>
+      }
+    </div>
+  </header>
 
-        <div *ngIf="aiError()" class="ai-error-box">
-          {{ aiError() }}
-        </div>
-
-        <div *ngIf="aiSummary() && !aiLoading()" class="ai-result-box">
-          <div class="ai-result-header">
-            <h4>Nouvelle analyse générée</h4>
-
-            <button
-              class="btn-download-ai"
-              *ngIf="aiHistory().length > 0"
-              (click)="telechargerAnalyseTxt(aiHistory()[0])">
-              Télécharger TXT
+  <!-- ÉTAT DE CHARGEMENT / ERREUR -->
+  @if (loading()) {
+    <section class="state-card">
+      <div class="spinner"></div>
+      <p>Consolidation des indicateurs de performance...</p>
+    </section>
+  } @else {
+    @if (error(); as errMsg) {
+      <section class="state-card error">
+        <span class="material-symbols-outlined state-icon">cloud_off</span>
+        <p>{{ errMsg }}</p>
+        <button type="button" class="btn-primary-slate" (click)="loadStatistiques(false)">
+          Réessayer
+        </button>
+      </section>
+    } @else {
+      @if (stats(); as s) {
+        <!-- BANDEAU INFO MODE PÉRIODE -->
+        @if (estModePeriode()) {
+          <div class="period-notice">
+            <div class="notice-text">
+              <span class="material-symbols-outlined">info</span>
+              <span>
+                Mode période actif (<strong>{{ periodeLabel() }}</strong>) : le chiffre d'affaires,
+                les réservations, le panier moyen, le top produits et le CA par catégorie sont filtrés.
+                Les alertes du jour, courbes 12 mois, avis et statistiques RH sont visibles en vue globale.
+              </span>
+            </div>
+            <button type="button" class="notice-btn" (click)="revenirVueGlobale()">
+              Vue globale
             </button>
           </div>
+        }
 
-          <div class="ai-summary-text">
-            {{ aiSummary() }}
-          </div>
-        </div>
-        <div class="ai-history-layout">
+        <!-- NAVIGATION PAR ONGLETS -->
+        <nav class="tabs-bar" role="tablist" aria-label="Sections du tableau de bord">
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.active]="ongletActif() === 'overview'"
+            [attr.aria-selected]="ongletActif() === 'overview'"
+            (click)="changerOnglet('overview')"
+          >
+            <span class="material-symbols-outlined">dashboard</span>
+            <span>Vue exécutive</span>
+            @if (nombreAlertesCritiques() > 0) {
+              <span class="tab-badge danger">{{ nombreAlertesCritiques() }}</span>
+            }
+          </button>
 
-          <div class="ai-history-list">
-            <div class="ai-history-title">
-              <h4>Historique des analyses</h4>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.active]="ongletActif() === 'catalogue'"
+            [attr.aria-selected]="ongletActif() === 'catalogue'"
+            (click)="changerOnglet('catalogue')"
+          >
+            <span class="material-symbols-outlined">inventory_2</span>
+            <span>Catalogue &amp; Qualité</span>
+          </button>
 
-              <button
-                class="btn-refresh-history"
-                (click)="loadAiHistory()"
-                [disabled]="historyLoading()">
-                Actualiser
-              </button>
-            </div>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn"
+            [class.active]="ongletActif() === 'equipe'"
+            [attr.aria-selected]="ongletActif() === 'equipe'"
+            (click)="changerOnglet('equipe')"
+          >
+            <span class="material-symbols-outlined">groups</span>
+            <span>Équipe</span>
+          </button>
 
-            <div *ngIf="historyLoading()" class="history-loading">
-              Chargement de l’historique...
-            </div>
+          <button
+            type="button"
+            role="tab"
+            class="tab-btn tab-ai"
+            [class.active]="ongletActif() === 'ia'"
+            [attr.aria-selected]="ongletActif() === 'ia'"
+            (click)="changerOnglet('ia')"
+          >
+            <span class="material-symbols-outlined">auto_awesome</span>
+            <span>Assistant IA</span>
+            @if (aiHistory().length > 0) {
+              <span class="tab-badge gold">{{ aiHistory().length }}</span>
+            }
+          </button>
+        </nav>
 
-            <div *ngIf="historyError()" class="ai-error-box">
-              {{ historyError() }}
-            </div>
-
-            <div *ngIf="!historyLoading() && aiHistory().length === 0" class="empty-history">
-              Aucune analyse enregistrée pour le moment.
-            </div>
-
-            <div
-              *ngFor="let analysis of aiHistory()"
-              class="ai-history-item"
-              [class.active]="selectedAiAnalysis()?.id === analysis.id"
-              (click)="selectAiAnalysis(analysis)">
-
-              <div class="history-date">
-                {{ analysis.createdAt | date:'dd/MM/yyyy HH:mm' }}
+        <!-- ===================================================== -->
+          <!-- ONGLET 1 : VUE EXÉCUTIVE                              -->
+          <!-- ===================================================== -->
+        @switch (ongletActif()) {
+          @case ('overview') {
+            <!-- GRILLE KPI -->
+            <section class="kpi-grid">
+              <div class="kpi-card kpi-hero">
+                <div class="kpi-top">
+                  <span class="kpi-label">
+                    {{ estModePeriode() ? 'CA sur la période' : 'Chiffre d’affaires total' }}
+                  </span>
+                  <span class="kpi-icon-box gold">
+                    <span class="material-symbols-outlined">account_balance_wallet</span>
+                  </span>
+                </div>
+                <strong class="kpi-value">{{ formatCurrency(s.chiffreAffairesTotal) }}</strong>
+                <span class="kpi-foot">Paiements validés cumulés</span>
               </div>
 
-              <div class="history-user">
-                Générée par : {{ analysis.generatedBy || 'SYSTEM' }}
+              @if (!estModePeriode()) {
+                <div class="kpi-card">
+                  <div class="kpi-top">
+                    <span class="kpi-label">CA mois actuel</span>
+                    <span class="kpi-icon-box slate">
+                      <span class="material-symbols-outlined">calendar_month</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatCurrency(s.chiffreAffairesMoisActuel) }}</strong>
+                  <span class="trend-pill" [ngClass]="getEvolutionClass(s.evolutionCAMensuel)">
+                    <span class="material-symbols-outlined">
+                      {{ s.evolutionCAMensuel  >= 0 ? 'trending_up' : 'trending_down' }}
+                    </span>
+                    {{ s.evolutionCAMensuel  > 0 ? '+' : '' }}{{ formatPercentage(s.evolutionCAMensuel) }} vs mois préc.
+                  </span>
+                </div>
+              }
+
+              <div class="kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Panier moyen</span>
+                  <span class="kpi-icon-box gold-soft">
+                    <span class="material-symbols-outlined">shopping_cart</span>
+                  </span>
+                </div>
+                <strong class="kpi-value">{{ formatCurrency(s.panierMoyen) }}</strong>
+                <span class="kpi-foot">Par réservation confirmée</span>
               </div>
 
-              <p>
-                {{ analysis.summary | slice:0:120 }}...
-              </p>
-            </div>
-          </div>
+              @if (!estModePeriode()) {
+                <div class="kpi-card">
+                  <div class="kpi-top">
+                    <span class="kpi-label">Taux de conversion</span>
+                    <span class="kpi-icon-box success">
+                      <span class="material-symbols-outlined">conversion_path</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatPercentage(s.tauxConversion) }}</strong>
+                  <div class="mini-progress">
+                    <div class="mini-fill" [style.width.%]="s.tauxConversion > 100 ? 100 : (s.tauxConversion || 0)"></div>
+                  </div>
+                </div>
+              }
 
-          <div class="ai-history-detail">
-            <ng-container *ngIf="selectedAiAnalysis(); else noSelectedAnalysis">
+              <a routerLink="/admin/reservations" class="kpi-card kpi-link">
+                <div class="kpi-top">
+                  <span class="kpi-label">Total réservations</span>
+                  <span class="kpi-icon-box slate">
+                    <span class="material-symbols-outlined">event_note</span>
+                  </span>
+                </div>
+                <strong class="kpi-value">{{ formatNumber(s.nombreTotalReservations) }}</strong>
+                <span class="kpi-foot">Voir le suivi →</span>
+              </a>
 
-              <div class="ai-detail-header">
-                <div>
-                  <h4>Analyse sélectionnée</h4>
-                  <p>
-                    {{ selectedAiAnalysis()?.createdAt | date:'dd/MM/yyyy HH:mm' }}
-                    —
-                    {{ selectedAiAnalysis()?.generatedBy || 'SYSTEM' }}
-                  </p>
+              <div class="kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Confirmées</span>
+                  <span class="kpi-icon-box success">
+                    <span class="material-symbols-outlined">task_alt</span>
+                  </span>
+                </div>
+                <strong class="kpi-value">{{ formatNumber(s.nombreReservationsConfirmees) }}</strong>
+                <span class="kpi-foot">{{ formatPercentage(tauxConfirmation()) }} du total</span>
+              </div>
+
+              @if (!estModePeriode()) {
+                <a routerLink="/admin/devis-validation" class="kpi-card kpi-link">
+                  <div class="kpi-top">
+                    <span class="kpi-label">Devis en attente</span>
+                    <span class="kpi-icon-box warning">
+                      <span class="material-symbols-outlined">pending_actions</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatNumber(s.nombreDevisEnAttente) }}</strong>
+                  <span class="kpi-foot">Traiter les demandes →</span>
+                </a>
+
+                <div class="kpi-card">
+                  <div class="kpi-top">
+                    <span class="kpi-label">Portefeuille clients</span>
+                    <span class="kpi-icon-box slate">
+                      <span class="material-symbols-outlined">group</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatNumber(s.nombreClients) }}</strong>
+                  <span class="trend-pill positive">
+                    +{{ formatNumber(s.nouveauxClientsMois) }} ce mois
+                  </span>
+                </div>
+              }
+            </section>
+
+            <!-- ALERTES OPÉRATIONNELLES -->
+            @if (!estModePeriode() && alertesList().length > 0) {
+              <section class="alerts-strip" aria-label="Centre de vigilance">
+                @for (alerte of alertesList(); track alerte.label) {
+                  <a [routerLink]="alerte.route" class="alert-tile" [ngClass]="'sev-' + alerte.severity">
+                    <div class="alert-tile-icon">
+                      <span class="material-symbols-outlined">{{ alerte.icon }}</span>
+                    </div>
+                    <div class="alert-tile-body">
+                      <span class="alert-val">{{ formatNumber(alerte.value) }}</span>
+                      <span class="alert-lbl">{{ alerte.label }}</span>
+                      <small>{{ alerte.hint }}</small>
+                    </div>
+                    <span class="material-symbols-outlined alert-arrow">chevron_right</span>
+                  </a>
+                }
+              </section>
+            }
+
+            <!-- INSIGHTS DÉCISIONNELS -->
+            @if (insightsList().length > 0) {
+              <section class="insights-row">
+                @for (ins of insightsList(); track ins.label) {
+                  <div class="insight-chip" [ngClass]="'tone-' + ins.tone">
+                    <span class="material-symbols-outlined">{{ ins.icon }}</span>
+                    <div>
+                      <small>{{ ins.label }}</small>
+                      <strong>{{ ins.value }}</strong>
+                      <span>{{ ins.meta }}</span>
+                    </div>
+                  </div>
+                }
+              </section>
+            }
+
+            <!-- GRAPHIQUES VUE EXÉCUTIVE -->
+            @if (!estModePeriode() && hasEvolutionData()) {
+              <section class="charts-grid two-thirds">
+                <article class="card chart-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>
+                        <span class="material-symbols-outlined">show_chart</span>
+                        Trajectoire sur 12 mois
+                      </h2>
+                      <p class="card-sub">Comparaison volume de réservations &amp; chiffre d'affaires encaissé</p>
+                    </div>
+                    <div class="segmented">
+                      <button
+                        type="button"
+                        [class.active]="modeEvolution() === 'combine'"
+                        (click)="modeEvolution.set('combine')"
+                      >
+                        Combiné
+                      </button>
+                      <button
+                        type="button"
+                        [class.active]="modeEvolution() === 'ca'"
+                        (click)="modeEvolution.set('ca')"
+                      >
+                        CA
+                      </button>
+                      <button
+                        type="button"
+                        [class.active]="modeEvolution() === 'reservations'"
+                        (click)="modeEvolution.set('reservations')"
+                      >
+                        Réservations
+                      </button>
+                    </div>
+                  </div>
+                  <div class="canvas-wrap tall">
+                    <canvas #evolutionCanvas></canvas>
+                  </div>
+                </article>
+
+                <article class="card chart-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>
+                        <span class="material-symbols-outlined">donut_large</span>
+                        Statuts des réservations
+                      </h2>
+                      <p class="card-sub">Répartition globale du portefeuille</p>
+                    </div>
+                  </div>
+                  @if (repartitionTotal() > 0) {
+                    <div class="doughnut-wrap">
+                      <canvas #statutsCanvas></canvas>
+                      <div class="doughnut-center">
+                        <strong>{{ formatNumber(repartitionTotal()) }}</strong>
+                        <span>Total</span>
+                      </div>
+                    </div>
+                    <div class="legend-list">
+                      @for (entry of repartitionEntries(); track entry.key) {
+                        <div class="legend-row">
+                          <span class="legend-dot" [style.background]="entry.color"></span>
+                          <span class="legend-label">{{ entry.label }}</span>
+                          <strong>{{ formatNumber(entry.count) }}</strong>
+                          <small>{{ entry.pourcentage.toFixed(1) }}%</small>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="empty-mini">Aucune réservation enregistrée.</div>
+                  }
+                </article>
+              </section>
+            } @else {
+              <!-- VUE GRAPHIQUE IMMÉDIATE EN MODE PÉRIODE -->
+              <section class="charts-grid half">
+                <article class="card chart-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>
+                        <span class="material-symbols-outlined">bar_chart</span>
+                        CA par catégorie
+                      </h2>
+                      <p class="card-sub">{{ periodeLabel() }}</p>
+                    </div>
+                  </div>
+                  @if (caCategoriesList().length > 0) {
+                    <div class="canvas-wrap">
+                      <canvas #caCategorieCanvas></canvas>
+                    </div>
+                  } @else {
+                    <div class="empty-mini">Aucune donnée de catégorie sur cette période.</div>
+                  }
+                </article>
+
+                <article class="card chart-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>
+                        <span class="material-symbols-outlined">leaderboard</span>
+                        Top produits loués
+                      </h2>
+                      <p class="card-sub">{{ periodeLabel() }}</p>
+                    </div>
+                  </div>
+                  @if (topProduitsActifs().length > 0) {
+                    <div class="canvas-wrap">
+                      <canvas #topProduitsCanvas></canvas>
+                    </div>
+                  } @else {
+                    <div class="empty-mini">Aucun produit réservé sur cette période.</div>
+                  }
+                </article>
+              </section>
+            }
+          }
+
+          <!-- ===================================================== -->
+            <!-- ONGLET 2 : CATALOGUE & QUALITÉ                        -->
+            <!-- ===================================================== -->
+          @case ('catalogue') {
+            <section class="charts-grid two-thirds">
+              <article class="card chart-card">
+                <div class="card-head">
+                  <div>
+                    <h2>
+                      <span class="material-symbols-outlined">leaderboard</span>
+                      Top 10 Produits
+                    </h2>
+                    <p class="card-sub">
+                      {{ modeTopProduits() === 'ca' ? 'Classement par chiffre d’affaires généré' : 'Classement par volume de locations' }}
+                    </p>
+                  </div>
+                  <div class="segmented">
+                    <button
+                      type="button"
+                      [class.active]="modeTopProduits() === 'locations'"
+                      (click)="modeTopProduits.set('locations')"
+                    >
+                      Locations
+                    </button>
+                    <button
+                      type="button"
+                      [class.active]="modeTopProduits() === 'ca'"
+                      (click)="modeTopProduits.set('ca')"
+                    >
+                      CA (TND)
+                    </button>
+                  </div>
+                </div>
+                @if (topProduitsActifs().length > 0) {
+                  <div class="canvas-wrap tall">
+                    <canvas #topProduitsCanvas></canvas>
+                  </div>
+                } @else {
+                  <div class="empty-mini">Aucun produit loué sur la période sélectionnée.</div>
+                }
+              </article>
+
+              <article class="card chart-card">
+                <div class="card-head">
+                  <div>
+                    <h2>
+                      <span class="material-symbols-outlined">star</span>
+                      Satisfaction par catégorie
+                    </h2>
+                    <p class="card-sub">Moyenne des avis publiés (/5)</p>
+                  </div>
+                  <a routerLink="/admin/avis/statistiques" class="link-mini">Détails →</a>
+                </div>
+                @if (!estModePeriode() && hasNotesCategories()) {
+                  <div class="canvas-wrap tall">
+                    <canvas #notesCategorieCanvas></canvas>
+                  </div>
+                } @else {
+                  <div class="empty-mini">
+                    {{ estModePeriode() ? 'Disponible en vue globale uniquement.' : 'Aucune évaluation par catégorie.' }}
+                  </div>
+                }
+              </article>
+            </section>
+
+            <section class="charts-grid half">
+              <article class="card chart-card">
+                <div class="card-head">
+                  <div>
+                    <h2>
+                      <span class="material-symbols-outlined">category</span>
+                      Chiffre d'affaires par catégorie
+                    </h2>
+                    <p class="card-sub">Contribution au revenu du catalogue</p>
+                  </div>
+                </div>
+                @if (caCategoriesList().length > 0) {
+                  <div class="canvas-wrap">
+                    <canvas #caCategorieCanvas></canvas>
+                  </div>
+                } @else {
+                  <div class="empty-mini">Aucune donnée de CA par catégorie.</div>
+                }
+              </article>
+
+              <article class="card chart-card">
+                <div class="card-head">
+                  <h2>
+                    <span class="material-symbols-outlined">percent</span>
+                    Répartition des parts
+                  </h2>
+                </div>
+                @if (caCategoriesList().length > 0) {
+                  <div class="cat-bars">
+                    @for (cat of caCategoriesList(); track cat.key) {
+                      <div class="cat-bar-row">
+                        <div class="cat-bar-meta">
+                          <strong>{{ cat.label }}</strong>
+                          <span>{{ formatCurrency(cat.valeur) }} · {{ cat.pourcentage.toFixed(1) }}%</span>
+                        </div>
+                        <div class="mini-progress">
+                          <div class="mini-fill" [style.width.%]="cat.pourcentage"></div>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="empty-mini">Aucune catégorie à afficher.</div>
+                }
+              </article>
+            </section>
+
+            <!-- TABLEAU COMPARATIF DES PRODUITS PHARES -->
+            @if (topProduitsActifs().length > 0) {
+              <section class="card table-card">
+                <div class="card-head">
+                  <div>
+                    <h2>
+                      <span class="material-symbols-outlined">workspace_premium</span>
+                      Performance détaillée des produits phares
+                    </h2>
+                    <p class="card-sub">
+                      CA cumulé du Top {{ topProduitsActifs().length }} : <strong>{{ formatCurrency(totalCaTopProduits()) }}</strong>
+                    </p>
+                  </div>
+                  <a routerLink="/admin/produits" class="link-mini">Tout le catalogue →</a>
+                </div>
+                <div class="table-wrap">
+                  <table class="data-table">
+                    <thead>
+                    <tr>
+                      <th>#</th>
+                      <th>Produit</th>
+                      <th>Locations</th>
+                      <th>CA généré</th>
+                      <th>Note</th>
+                      <th class="text-right">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                      @for (p of topProduitsActifs(); track p.idProduit; let i = $index) {
+                        <tr>
+                          <td>
+                            <span class="rank-badge" [class.top]="i < 3">{{ i + 1 }}</span>
+                          </td>
+                          <td>
+                            <div class="prod-cell">
+                              @if (hasValidProductImage(p)) {
+                                <img
+                                  [src]="getImageUrl(p.imageProduit)"
+                                  [alt]="p.nomProduit"
+                                  (error)="onProductImageError(p.idProduit)"
+                                />
+                              } @else {
+                                <span class="thumb-fallback">
+                                  <span class="material-symbols-outlined">inventory_2</span>
+                                </span>
+                              }
+                              <div>
+                                <strong>{{ p.nomProduit }}</strong>
+                                <small>{{ p.codeProduit }}</small>
+                              </div>
+                            </div>
+                          </td>
+                          <td><strong>{{ formatNumber(p.nombreLocations) }}</strong></td>
+                          <td class="td-gold">{{ formatCurrency(p.chiffreAffaires) }}</td>
+                          <td>
+                            @if (p.moyenneNotes && p.moyenneNotes > 0) {
+                              <span class="rating-pill">
+                                <span class="material-symbols-outlined">star</span>
+                                {{ p.moyenneNotes | number:'1.1-1' }}
+                              </span>
+                            } @else {
+                              <span class="muted">—</span>
+                            }
+                          </td>
+                          <td class="text-right">
+                            <div class="row-actions">
+                              <a
+                                [routerLink]="['/admin/produits', p.idProduit, 'avis']"
+                                class="icon-btn"
+                                title="Voir les avis"
+                              >
+                                <span class="material-symbols-outlined">reviews</span>
+                              </a>
+                              <a
+                                [routerLink]="['/admin/produits/edit', p.idProduit]"
+                                class="icon-btn"
+                                title="Modifier le produit"
+                              >
+                                <span class="material-symbols-outlined">edit</span>
+                              </a>
+                            </div>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+          }
+
+          <!-- ===================================================== -->
+            <!-- ONGLET 3 : ÉQUIPE                                     -->
+            <!-- ===================================================== -->
+          @case ('equipe') {
+            @if (estModePeriode()) {
+              <section class="state-card">
+                <span class="material-symbols-outlined state-icon">groups</span>
+                <p>Les indicateurs RH et logistiques de l'équipe sont disponibles sur la vue globale (mois en cours).</p>
+                <button type="button" class="btn-primary-slate" (click)="revenirVueGlobale()">
+                  Revenir à la vue globale
+                </button>
+              </section>
+            } @else {
+              <section class="kpi-grid three">
+                <div class="kpi-card kpi-hero">
+                  <div class="kpi-top">
+                    <span class="kpi-label">Employés actifs</span>
+                    <span class="kpi-icon-box gold">
+                      <span class="material-symbols-outlined">badge</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatNumber(s.nombreEmployesActifs) }}</strong>
+                  <span class="kpi-foot">Effectif opérationnel</span>
                 </div>
 
-                <button
-                  class="btn-download-ai"
-                  (click)="telechargerAnalyseTxt(selectedAiAnalysis()!)">
-                  Télécharger TXT
-                </button>
+                <div class="kpi-card">
+                  <div class="kpi-top">
+                    <span class="kpi-label">Taux de présence moyen</span>
+                    <span class="kpi-icon-box success">
+                      <span class="material-symbols-outlined">how_to_reg</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatPercentage(s.tauxPresenceMoyen) }}</strong>
+                  <div class="mini-progress">
+                    <div class="mini-fill" [style.width.%]="s.tauxPresenceMoyen > 100 ? 100 : (s.tauxPresenceMoyen || 0)"></div>
+                  </div>
+                </div>
+
+                <a routerLink="/admin/pointages" class="kpi-card kpi-link">
+                  <div class="kpi-top">
+                    <span class="kpi-label">Livraisons du Top 5</span>
+                    <span class="kpi-icon-box slate">
+                      <span class="material-symbols-outlined">local_shipping</span>
+                    </span>
+                  </div>
+                  <strong class="kpi-value">{{ formatNumber(totalLivraisonsTopEquipe()) }}</strong>
+                  <span class="kpi-foot">Gérer les pointages →</span>
+                </a>
+              </section>
+
+              <section class="charts-grid half">
+                <article class="card chart-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>
+                        <span class="material-symbols-outlined">analytics</span>
+                        Livraisons &amp; Assiduité
+                      </h2>
+                      <p class="card-sub">Comparaison des 5 collaborateurs les plus actifs</p>
+                    </div>
+                  </div>
+                  @if (topEmployesList().length > 0) {
+                    <div class="canvas-wrap tall">
+                      <canvas #equipeCanvas></canvas>
+                    </div>
+                  } @else {
+                    <div class="empty-mini">Aucune donnée de livraison d'équipe disponible.</div>
+                  }
+                </article>
+
+                <article class="card chart-card">
+                  <div class="card-head">
+                    <div>
+                      <h2>
+                        <span class="material-symbols-outlined">social_leaderboard</span>
+                        Classement Top 5 Équipe
+                      </h2>
+                      <p class="card-sub">Performance terrain &amp; taux de présence</p>
+                    </div>
+                    <a routerLink="/admin/calendrier" class="link-mini">Planning →</a>
+                  </div>
+                  @if (topEmployesList().length > 0) {
+                    <div class="emp-list">
+                      @for (emp of topEmployesList(); track emp.idEmploye; let i = $index) {
+                        <div class="emp-row">
+                          <span class="rank-badge" [class.top]="i < 3">{{ i + 1 }}</span>
+                          @if (hasValidEmployeeImage(emp)) {
+                            <img
+                              class="emp-avatar"
+                              [src]="getImageUrl(emp.imageProfil)"
+                              [alt]="emp.nomComplet"
+                              (error)="onEmployeeImageError(emp.idEmploye)"
+                            />
+                          } @else {
+                            <span class="emp-initials">{{ getInitials(emp.nomComplet) }}</span>
+                          }
+                          <div class="emp-info">
+                            <strong>{{ emp.nomComplet }}</strong>
+                            <small>{{ emp.email }}</small>
+                            <div class="mini-progress">
+                              <div class="mini-fill" [style.width.%]="emp.tauxPresence > 100 ? 100 : (emp.tauxPresence || 0)"></div>
+                            </div>
+                          </div>
+                          <div class="emp-metrics">
+                            <strong>{{ formatNumber(emp.nombreLivraisons) }} liv.</strong>
+                            <small>{{ formatPercentage(emp.tauxPresence) }} prés.</small>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  } @else {
+                    <div class="empty-mini">Aucun employé classé pour le moment.</div>
+                  }
+                </article>
+              </section>
+            }
+          }
+
+          <!-- ===================================================== -->
+            <!-- ONGLET 4 : ASSISTANT MANAGER IA                       -->
+            <!-- ===================================================== -->
+          @case ('ia') {
+            <section class="ai-banner">
+              <div class="ai-banner-text">
+                <span class="ai-chip">
+                  <span class="material-symbols-outlined">psychology</span>
+                  Intelligence Décisionnelle
+                </span>
+                <h2>Assistant Manager IA</h2>
+                <p>
+                  Synthèse automatique des réservations, paiements en retard, livraisons,
+                  niveaux de stock critiques et réclamations pour orienter vos priorités.
+                </p>
               </div>
+              <button
+                type="button"
+                class="btn-hero btn-gold"
+                (click)="genererAnalyseIa()"
+                [disabled]="aiLoading()"
+              >
+                <span class="material-symbols-outlined" [class.spin]="aiLoading()">
+                  {{ aiLoading() ? 'progress_activity' : 'auto_awesome' }}
+                </span>
+                <span>{{ aiLoading() ? 'Analyse en cours...' : 'Générer une analyse' }}</span>
+              </button>
+            </section>
 
-              <div class="ai-summary-text">
-                {{ selectedAiAnalysis()?.summary }}
+            @if (aiError(); as aiErr) {
+              <div class="period-notice error-tint">
+                <div class="notice-text">
+                  <span class="material-symbols-outlined">error</span>
+                  <span>{{ aiErr }}</span>
+                </div>
               </div>
+            }
 
-            </ng-container>
+            <section class="ai-workspace">
+              <aside class="card ai-sidebar">
+                <div class="card-head">
+                  <h3>Historique</h3>
+                  <button
+                    type="button"
+                    class="icon-btn"
+                    (click)="loadAiHistory()"
+                    [disabled]="historyLoading()"
+                    title="Actualiser l'historique"
+                  >
+                    <span class="material-symbols-outlined" [class.spin]="historyLoading()">refresh</span>
+                  </button>
+                </div>
 
-            <ng-template #noSelectedAnalysis>
-              <div class="no-analysis-selected">
-                Sélectionnez une analyse dans l’historique pour voir son contenu.
-              </div>
-            </ng-template>
-          </div>
+                @if (historyLoading()) {
+                  <div class="empty-mini">Chargement de l'historique...</div>
+                } @else {
+                  @if (historyError(); as hErr) {
+                    <div class="empty-mini">{{ hErr }}</div>
+                  } @else if (aiHistory().length === 0) {
+                    <div class="empty-mini">Aucune analyse enregistrée pour le moment.</div>
+                  } @else {
+                    <div class="ai-history-scroll">
+                      @for (item of aiHistory(); track item.id) {
+                        <button
+                          type="button"
+                          class="ai-history-item"
+                          [class.active]="!aiSummary() && selectedAiAnalysis()?.id === item.id"
+                          (click)="selectAiAnalysis(item)"
+                        >
+                          <div class="hist-top">
+                            <strong>{{ formatAiDate(item.createdAt) }}</strong>
+                            <span class="hist-author">{{ item.generatedBy || 'SYSTEM' }}</span>
+                          </div>
+                          <p>{{ item.summary | slice:0:105 }}...</p>
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </aside>
 
-        </div>
-      </div>
-    </section>
+              <article class="card ai-reader">
+                @if (aiLoading()) {
+                  <div class="state-card compact">
+                    <div class="spinner"></div>
+                    <p>L'IA analyse les indicateurs clés de votre agence...</p>
+                  </div>
+                } @else if (activeAiBlocks().length > 0) {
+                  <div class="card-head">
+                    <div>
+                      <h3>
+                        {{ aiSummary() ? 'Nouvelle analyse générée' : 'Analyse archivée' }}
+                      </h3>
+                      @if (!aiSummary() && selectedAiAnalysis(); as sel) {
+                        <p class="card-sub">
+                          {{ formatAiDate(sel.createdAt) }} · par {{ sel.generatedBy || 'SYSTEM' }}
+                        </p>
+                      }
+                    </div>
+                    <div class="row-actions">
+                      <button type="button" class="btn-outline-sm" (click)="copierAnalyseIa()">
+                        <span class="material-symbols-outlined">
+                          {{ copiedAi() ? 'check' : 'content_copy' }}
+                        </span>
+                        <span>{{ copiedAi() ? 'Copié' : 'Copier' }}</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-outline-sm"
+                        (click)="telechargerAnalyseTxt(selectedAiAnalysis())"
+                      >
+                        <span class="material-symbols-outlined">download</span>
+                        <span>TXT</span>
+                      </button>
+                    </div>
+                  </div>
 
-    <!-- ============ SECTION: GRAPHIQUES PRINCIPAUX ============ -->
-    <section class="charts-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">insert_chart</span> Analyses graphiques</h2>
-
-      <div class="charts-grid">
-        <!-- Évolution du CA -->
-        <div class="chart-card large">
-          <h3><span class="material-symbols-outlined md-48 cl-dark">finance_mode</span> Évolution du CA (12 derniers mois)</h3>
-          <div class="chart-container">
-            <canvas #evolutionCAChart></canvas>
-          </div>
-        </div>
-
-        <!-- Répartition par statut -->
-        <div class="chart-card">
-          <h3><span class="material-symbols-outlined md-48 cl-dark">pie_chart</span> Répartition des réservations</h3>
-          <div class="chart-container">
-            <canvas #repartitionStatutsChart></canvas>
-          </div>
-        </div>
-
-        <!-- Top produits loués -->
-        <div class="chart-card">
-          <h3><span class="material-symbols-outlined md-48 cl-dark">package_2</span> Top 10 produits loués</h3>
-          <div class="chart-container">
-            <canvas #topProduitsChart></canvas>
-          </div>
-        </div>
-
-        <!-- CA par catégorie -->
-        <div class="chart-card">
-          <h3><span class="material-symbols-outlined md-48 cl-dark">stacked_bar_chart</span> CA par catégorie</h3>
-          <div class="chart-container">
-            <canvas #caParCategorieChart></canvas>
-          </div>
-        </div>
-
-        <!-- Évolution réservations -->
-        <div class="chart-card large">
-          <h3><span class="material-symbols-outlined md-48 cl-dark">finance_mode</span> Évolution des réservations (12 mois)</h3>
-          <div class="chart-container">
-            <canvas #evolutionReservationsChart></canvas>
-          </div>
-        </div>
-
-        <!-- Notes par catégorie -->
-        <div class="chart-card">
-          <h3><span class="material-symbols-outlined md-48 cl-dark">star</span> Satisfaction par catégorie</h3>
-          <div class="chart-container">
-            <canvas #notesParCategorieChart></canvas>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ SECTION: TOP PRODUITS ============ -->
-    <section class="top-products-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">package_2</span> Top Produits</h2>
-
-      <div class="top-products-grid">
-        <div *ngFor="let produit of stats()?.topProduitsLoues?.slice(0, 5)" class="product-card">
-          <img
-            [src]="produit.imageProduit ? 'http://localhost:8080' + produit.imageProduit : 'assets/images/default-product.png'"
-            [alt]="produit.nomProduit"
-            class="product-image">
-          <div class="product-info">
-            <h4>{{ produit.nomProduit }}</h4>
-            <p class="product-code">{{ produit.codeProduit }}</p>
-            <div class="product-stats">
-              <span class="stat">{{ produit.nombreLocations }} locations</span>
-              <span class="stat">{{ formatCurrency(produit.chiffreAffaires) }}</span>
-              <span class="stat">⭐ {{ produit.moyenneNotes }}/5</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ============ SECTION: STATISTIQUES EMPLOYÉS ============ -->
-    <section class="employees-section">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">groups_3</span> Performances Équipe</h2>
-
-      <div class="employees-stats">
-        <div class="employee-summary-card">
-          <div class="summary-icon"><span class="material-symbols-outlined md-48 cl-dark">person</span></div>
-          <div class="summary-content">
-            <h3>{{ formatNumber(stats()?.nombreEmployesActifs) }}</h3>
-            <p>Employés actifs</p>
-          </div>
-        </div>
-
-        <div class="employee-summary-card">
-          <div class="summary-icon"><span class="material-symbols-outlined md-48 cl-dark">person_raised_hand</span></div>
-          <div class="summary-content">
-            <h3>{{ formatPercentage(stats()?.tauxPresenceMoyen) }}</h3>
-            <p>Taux de présence moyen</p>
-          </div>
-        </div>
-      </div>
-
-      <h3><span class="material-symbols-outlined md-48 cl-dark">social_leaderboard</span> Top 5 Employés (livraisons effectuées)</h3>
-      <div class="top-employees-list">
-        <div *ngFor="let employe of stats()?.topEmployesLivraisons" class="employee-card">
-          <img
-            [src]="employe.imageProfil ? 'http://localhost:8080' + employe.imageProfil : 'assets/images/default-avatar.png'"
-            [alt]="employe.nomComplet"
-            class="employee-avatar">
-          <div class="employee-info">
-            <h4>{{ employe.nomComplet }}</h4>
-            <p>{{ employe.email }}</p>
-            <div class="employee-stats">
-              <span class="badge">{{ employe.nombreLivraisons }} livraisons</span>
-              <span class="badge">{{ formatPercentage(employe.tauxPresence) }} présence</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-  </div>
-
+                  <div class="ai-body">
+                    @for (block of activeAiBlocks(); track $index) {
+                      @switch (block.kind) {
+                        @case ('heading') {
+                          <h4>
+                            @for (seg of block.segments; track $index) {
+                              {{ seg.text }}
+                            }
+                          </h4>
+                        }
+                        @case ('bullet') {
+                          <div class="ai-bullet">
+                            <span class="bullet-dot"></span>
+                            <span>
+                              @for (seg of block.segments; track $index) {
+                                @if (seg.bold) {
+                                  <strong>{{ seg.text }}</strong>
+                                } @else {
+                                  {{ seg.text }}
+                                }
+                              }
+                            </span>
+                          </div>
+                        }
+                        @default {
+                          <p>
+                            @for (seg of block.segments; track $index) {
+                              @if (seg.bold) {
+                                <strong>{{ seg.text }}</strong>
+                              } @else {
+                                {{ seg.text }}
+                              }
+                            }
+                          </p>
+                        }
+                      }
+                    }
+                  </div>
+                } @else {
+                  <div class="empty-mini tall-empty">
+                    <span class="material-symbols-outlined state-icon">auto_awesome</span>
+                    <p>Lancez une analyse ou sélectionnez un rapport dans l'historique.</p>
+                  </div>
+                }
+              </article>
+            </section>
+          }
+        }
+      }
+    }
+  }
 </div>

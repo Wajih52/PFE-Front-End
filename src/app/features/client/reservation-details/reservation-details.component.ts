@@ -1,9 +1,18 @@
-// src/app/features/client/reservation-details/reservation-details.component.ts
-
-import {Component, OnInit, inject, signal, DestroyRef, computed} from '@angular/core';
+import {
+  Component,
+  OnInit,
+  HostListener,
+  inject,
+  signal,
+  DestroyRef,
+  computed
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {ActivatedRoute, Router, RouterLink} from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ToastrService } from 'ngx-toastr';
+
 import { ReservationService } from '../../../services/reservation.service';
 import { AuthService } from '../../../core/services/auth.service';
 import {
@@ -11,27 +20,34 @@ import {
   LigneReservationResponseDto,
   ModifierUneLigneRequestDto,
   DecalerToutesLignesRequestDto,
-  ModificationDatesResponseDto,
-  StatutReservationLabels, LigneReservationRequestDto, StatutLivraisonLabels, StatutLivraison
+  StatutReservationLabels,
+  LigneReservationRequestDto,
+  StatutLivraisonLabels,
+  StatutLivraison
 } from '../../../core/models/reservation.model';
-import {ProduitResponse} from '../../../core/models';
-import {LigneReservationService} from '../../../services/ligne-reservation.service';
-import {ProduitService} from '../../../services/produit.service';
-import {StorageService} from '../../../core/services/storage.service';
+import { ProduitResponse } from '../../../core/models';
+import { LigneReservationService } from '../../../services/ligne-reservation.service';
+import { ProduitService } from '../../../services/produit.service';
+import { StorageService } from '../../../core/services/storage.service';
 import { FactureService } from '../../../services/facture.service';
 import {
   FactureResponse,
   isFactureInactive,
   StatutFactureBadgeClasses,
-  StatutFactureLabels, trierFacturesActivesEnPremier
+  StatutFactureLabels,
+  trierFacturesActivesEnPremier
 } from '../../../core/models/facture.model';
-import {AvisService} from '../../../services/avis.service';
-import {ScrollService} from '../../../services/scroll.service';
-import {OnboardingTourService} from '../../../services/onboarding-tour.service';
-import {RealtimeSyncService} from '../../../core/services/realtime-sync.service';
-import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {ToastrService} from 'ngx-toastr';
+import { AvisService } from '../../../services/avis.service';
+import { ScrollService } from '../../../services/scroll.service';
+import { OnboardingTourService } from '../../../services/onboarding-tour.service';
+import { RealtimeSyncService } from '../../../core/services/realtime-sync.service';
+import { variables } from '../../../core/environement/variables';
 
+export interface EtapeCycleVie {
+  label: string;
+  icon: string;
+  state: 'done' | 'active' | 'pending';
+}
 
 @Component({
   selector: 'app-reservation-details',
@@ -44,48 +60,59 @@ export class ReservationDetailsComponent implements OnInit {
   private reservationService = inject(ReservationService);
   private ligneReservationService = inject(LigneReservationService);
   private produitService = inject(ProduitService);
+  private factureService = inject(FactureService);
+  private avisService = inject(AvisService);
+  private authService = inject(AuthService);
+  private storage = inject(StorageService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private storage= inject(StorageService);
-  private factureService = inject(FactureService);
-  private authService = inject(AuthService);
-  private avisService = inject(AvisService);
-  private scrollService =inject(ScrollService);
+  private scrollService = inject(ScrollService);
   private onboardingTour = inject(OnboardingTourService);
   private realtimeSync = inject(RealtimeSyncService);
-  private destroyRef = inject(DestroyRef);
   private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
 
-  // Signals
+  // Données principales
   reservation = signal<ReservationResponseDto | null>(null);
-  produitsAvecAvis = signal<Set<number>>(new Set());
   isLoading = signal<boolean>(true);
   errorMessage = signal<string>('');
   successMessage = signal<string>('');
+  modalErrorMessage = signal<string>('');
 
-  // Modals
+  // Catalogue pour ajout de ligne
+  produitsDisponibles = signal<ProduitResponse[]>([]);
+
+  // Avis existants (espace client)
+  produitsAvecAvis = signal<Set<number>>(new Set());
+
+  // Factures associées
+  factures = signal<FactureResponse[]>([]);
+  loadingFactures = signal<boolean>(false);
+
+  // Agrandissement des zones d'observations
+  observationAdminEtendue = signal<boolean>(false);
+  observationClientEtendue = signal<boolean>(false);
+  showObservationAdminModal = signal<boolean>(false);
+
+  // Modales d'action
   showDecalageModal = signal<boolean>(false);
   showModifierLigneModal = signal<boolean>(false);
   showAnnulerModal = signal<boolean>(false);
-
-  //  pour gestion des lignes
   showAjouterLigneModal = signal<boolean>(false);
   showEditerLigneModal = signal<boolean>(false);
   showSupprimerLigneModal = signal<boolean>(false);
 
-
-  // Formulaires
+  // Formulaires modales
   nombreJoursDecalage = signal<number>(0);
   motifDecalage = signal<string>('');
-  motifAnnulation = signal<string>('');
 
   ligneSelectionnee = signal<LigneReservationResponseDto | null>(null);
   nouvelleDateDebut = signal<string>('');
   nouvelleDateFin = signal<string>('');
   motifModifLigne = signal<string>('');
 
-  // FORMULAIRES pour ajouter/éditer une ligne
-  produitsDisponibles = signal<ProduitResponse[]>([]);
+  motifAnnulation = signal<string>('');
+
   formulaireLigne = signal<LigneReservationRequestDto>({
     idProduit: 0,
     quantite: 1,
@@ -94,29 +121,102 @@ export class ReservationDetailsComponent implements OnInit {
     observations: ''
   });
 
-  // Labels
+  // Recherche parmi les produits réservés
+  rechercheProduitReserve = signal<string>('');
+
+  // Référentiels & labels
   readonly statutLabels = StatutReservationLabels;
   readonly statutLivraisonLabels = StatutLivraisonLabels;
-
-  factures = signal<FactureResponse[]>([]);
-  loadingFactures = signal<boolean>(false);
   readonly factureStatutLabels = StatutFactureLabels;
   readonly factureBadgeClasses = StatutFactureBadgeClasses;
   readonly isFactureInactive = isFactureInactive;
 
   idReservation?: number;
-
   afficherPulseGuide = signal<boolean>(false);
   private guideDejaTente = false;
 
-  modalErrorMessage = signal<string>('');
+  // ============================================
+  // COMPUTED : POURCENTAGE PAIEMENT & STEPPER
+  // ============================================
+  readonly pourcentagePaiement = computed<number>(() => {
+    const res = this.reservation();
+    if (!res) return 0;
+    if (res.paiementComplet) return 100;
+    const total = res.montantTotal || 0;
+    if (total <= 0) return 0;
+    const paye = res.montantPaye ?? Math.max(0, total - (res.montantRestant || 0));
+    return Math.min(100, Math.max(0, Math.round((paye / total) * 100)));
+  });
 
-  // Recherche parmi les produits réservés
-  rechercheProduitReserve = signal<string>('');
+  readonly etapesCycleVie = computed<EtapeCycleVie[]>(() => {
+    const res = this.reservation();
+    if (!res || res.statutReservation === 'ANNULE') {
+      return [];
+    }
+
+    const statutRes = res.statutReservation;
+    const statutLiv = res.statutLivraisonRes;
+
+    let currentStep = 0;
+    if (statutRes === 'EN_ATTENTE') {
+      currentStep = 0;
+    } else if (statutRes === 'TERMINE' || statutLiv === 'RETOURNEE') {
+      currentStep = 4;
+    } else if (
+      statutLiv === 'LIVREE' ||
+      statutLiv === 'RETOUR' ||
+      statutLiv === 'RETOUR_PARTIEL'
+    ) {
+      currentStep = 3;
+    } else if (statutLiv === 'EN_COURS') {
+      currentStep = 2;
+    } else if (statutRes === 'CONFIRME') {
+      currentStep = 1;
+    }
+
+    const definitions = [
+      { label: res.estDevis ? 'Devis créé' : 'Demande', icon: 'fa-file-alt' },
+      { label: 'Confirmée', icon: 'fa-check-circle' },
+      { label: 'En livraison', icon: 'fa-truck-moving' },
+      { label: 'Livrée', icon: 'fa-box-open' },
+      { label: 'Retournée / Clôturée', icon: 'fa-flag-checkered' }
+    ];
+
+    return definitions.map((step, index) => ({
+      label: step.label,
+      icon: step.icon,
+      state: index < currentStep ? 'done' : index === currentStep ? 'active' : 'pending'
+    }));
+  });
+
+  readonly lignesReserveesFiltrees = computed<LigneReservationResponseDto[]>(() => {
+    const res = this.reservation();
+    const lignes = res?.lignesReservation || [];
+    const terme = this.normaliserTexte(this.rechercheProduitReserve());
+
+    if (!terme) {
+      return lignes;
+    }
+
+    return lignes.filter(ligne => {
+      const nom = this.normaliserTexte(ligne.nomProduit);
+      const code = this.normaliserTexte(ligne.codeProduit);
+      const matchSerie = (ligne.numerosSeries || []).some(sn =>
+        this.normaliserTexte(sn).includes(terme)
+      );
+      return nom.includes(terme) || code.includes(terme) || matchSerie;
+    });
+  });
+
+  readonly aLivraisonLiee = computed<boolean>(() => {
+    const res = this.reservation();
+    if (!res) return false;
+    return (res.lignesReservation || []).some(
+      l => l.idLivraison !== null && l.idLivraison !== undefined
+    );
+  });
 
   ngOnInit(): void {
-
-
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) {
       this.errorMessage.set('ID de réservation invalide');
@@ -124,15 +224,12 @@ export class ReservationDetailsComponent implements OnInit {
       return;
     }
 
-    // Conversion  en number
     this.idReservation = Number(id);
-
     if (this.idReservation) {
       this.chargerReservation(this.idReservation);
       this.chargerProduitsDisponibles();
       this.chargerFactures();
     }
-
 
     if (this.isClient()) {
       this.verifierAvisExistants();
@@ -156,9 +253,24 @@ export class ReservationDetailsComponent implements OnInit {
       });
   }
 
-  /**
-   * Charger les détails de la réservation
-   */
+  @HostListener('document:keydown.escape')
+  onEscapePress(): void {
+    if (
+      this.showDecalageModal() ||
+      this.showModifierLigneModal() ||
+      this.showAnnulerModal() ||
+      this.showAjouterLigneModal() ||
+      this.showEditerLigneModal() ||
+      this.showSupprimerLigneModal() ||
+      this.showObservationAdminModal()
+    ) {
+      this.fermerModals();
+    }
+  }
+
+  // ============================================
+  // CHARGEMENT DES DONNÉES
+  // ============================================
   chargerReservation(id: number): void {
     this.isLoading.set(true);
     this.errorMessage.set('');
@@ -169,11 +281,9 @@ export class ReservationDetailsComponent implements OnInit {
         this.isLoading.set(false);
         this.declencherGuideSiPremierUsage();
 
-        // Si c'est un client, vérifier quels produits ont déjà un avis
         if (this.isClient()) {
           this.verifierAvisExistants();
         }
-
       },
       error: (error) => {
         console.error('Erreur lors du chargement de la réservation:', error);
@@ -183,7 +293,7 @@ export class ReservationDetailsComponent implements OnInit {
     });
   }
 
-  chargerFactures(silent : boolean = false): void {
+  chargerFactures(silent: boolean = false): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (!id) return;
 
@@ -202,28 +312,7 @@ export class ReservationDetailsComponent implements OnInit {
       }
     });
   }
-  telechargerFacture(facture: FactureResponse): void {
-    this.factureService.downloadFacturePdf(
-      facture.idFacture,
-      facture.numeroFacture
-    );
-  }
 
-  voirDetailFacture(facture: FactureResponse): void {
-    // Navigation selon le rôle
-    const role = this.storage.getUserRoles();
-    if (role.includes('CLIENT')) {
-      this.router.navigate(['/client/mes-factures', facture.idFacture]);
-    } else {
-      this.router.navigate(['/admin/factures', facture.idFacture]);
-    }
-  }
-
-
-
-  /**
-   * Charger la liste des produits pour ajouter une ligne
-   */
   chargerProduitsDisponibles(): void {
     this.produitService.getProduitsDisponibles().subscribe({
       next: (produits) => {
@@ -235,22 +324,62 @@ export class ReservationDetailsComponent implements OnInit {
     });
   }
 
-  onDatesChange(): void {
-    const formulaire = this.formulaireLigne();
+  // ============================================
+  // OBSERVATIONS ADMINISTRATION (AGRANDISSEMENT)
+  // ============================================
+  toggleObservationAdminEtendue(): void {
+    this.observationAdminEtendue.update(val => !val);
+  }
 
-    if (formulaire.dateDebut && formulaire.dateFin && formulaire.dateDebut > formulaire.dateFin) {
-      this.modalErrorMessage.set('La date de début est supérieure à la date de fin.');
-    } else {
-      this.modalErrorMessage.set('');
+  toggleObservationClientEtendue(): void {
+    this.observationClientEtendue.update(val => !val);
+  }
+
+  ouvrirModalObservationAdmin(): void {
+    this.showObservationAdminModal.set(true);
+  }
+
+  fermerModalObservationAdmin(): void {
+    this.showObservationAdminModal.set(false);
+  }
+
+  copierObservationAdmin(): void {
+    const texte = this.reservation()?.commentaireAdmin;
+    if (!texte) return;
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(texte).then(() => {
+        this.toastr.success("Observations de l'administration copiées.");
+      });
     }
   }
-  // ============================================
-  //  GESTION DES LIGNES : AJOUTER
-  // ============================================
 
-  /**
-   * Ouvrir le modal pour ajouter une ligne
-   */
+  // ============================================
+  // FACTURES
+  // ============================================
+  telechargerFacture(facture: FactureResponse): void {
+    this.factureService.downloadFacturePdf(facture.idFacture, facture.numeroFacture);
+  }
+
+  voirDetailFacture(facture: FactureResponse): void {
+    if (this.peutConsulterLivraison()) {
+      this.router.navigate(['/admin/factures', facture.idFacture]);
+    } else {
+      this.router.navigate(['/client/mes-factures', facture.idFacture]);
+    }
+  }
+
+  getTypeFactureLabel(type: string): string {
+    const labels: Record<string, string> = {
+      DEVIS: 'Devis',
+      PRO_FORMA: 'Pro-forma',
+      FINALE: 'Facture Finale'
+    };
+    return labels[type] || type;
+  }
+
+  // ============================================
+  // GESTION DES LIGNES : AJOUTER
+  // ============================================
   ouvrirModalAjouterLigne(): void {
     const res = this.reservation();
     if (!res) return;
@@ -266,26 +395,44 @@ export class ReservationDetailsComponent implements OnInit {
     this.showAjouterLigneModal.set(true);
   }
 
-  /**
-   * Ajouter une nouvelle ligne à la réservation
-   */
+  updateFormulaireField<K extends keyof LigneReservationRequestDto>(
+    field: K,
+    value: LigneReservationRequestDto[K]
+  ): void {
+    this.formulaireLigne.update(current => ({
+      ...current,
+      [field]: value
+    }));
+  }
+
+  onDatesChange(): void {
+    const formulaire = this.formulaireLigne();
+    if (formulaire.dateDebut && formulaire.dateFin && formulaire.dateDebut > formulaire.dateFin) {
+      this.modalErrorMessage.set('La date de début est supérieure à la date de fin.');
+    } else {
+      this.modalErrorMessage.set('');
+    }
+  }
+
   ajouterNouvelleLigne(): void {
     const res = this.reservation();
     const formulaire = this.formulaireLigne();
+    if (!res) return;
+
     this.modalErrorMessage.set('');
 
-    if (!res || !formulaire.idProduit) {
+    if (!formulaire.idProduit || formulaire.idProduit === 0) {
       this.modalErrorMessage.set('Veuillez sélectionner un produit.');
       return;
     }
 
     if (!formulaire.dateDebut || !formulaire.dateFin) {
-      this.modalErrorMessage.set('Les dates sont obligatoires.');
+      this.modalErrorMessage.set('Les dates de début et de fin sont obligatoires.');
       return;
     }
 
     if (formulaire.dateDebut > formulaire.dateFin) {
-      this.modalErrorMessage.set('La date de début est supérieure à la date de fin.');
+      this.modalErrorMessage.set('La date de début doit être antérieure ou égale à la date de fin.');
       return;
     }
 
@@ -294,23 +441,21 @@ export class ReservationDetailsComponent implements OnInit {
       return;
     }
 
-    // Appeler le service
-    this.ligneReservationService.ajouterLigneReservation(
-      res.idReservation,
-      formulaire
-    ).subscribe({
+    this.ligneReservationService.ajouterLigneReservation(res.idReservation, formulaire).subscribe({
       next: (ligneCree) => {
         this.modalErrorMessage.set('');
-        this.successMessage.set(` Ligne "${ligneCree.nomProduit}" ajoutée avec succès !`);
+        this.successMessage.set(`Ligne "${ligneCree.nomProduit}" ajoutée avec succès !`);
         this.showAjouterLigneModal.set(false);
-        setTimeout(() => this.successMessage.set(''), 3000);
-        // Recharger la réservation pour voir les changements
+        setTimeout(() => this.successMessage.set(''), 3500);
+
         this.chargerReservation(res.idReservation);
         this.chargerFactures(true);
       },
       error: (error) => {
-        console.error('Erreur lors de l\'ajout:', error);
-        this.modalErrorMessage.set(error.error?.message || 'Impossible d\'ajouter la ligne. Vérifiez la disponibilité.');
+        console.error("Erreur lors de l'ajout:", error);
+        this.modalErrorMessage.set(
+          error.error?.message || "Impossible d'ajouter la ligne. Vérifiez la disponibilité."
+        );
       }
     });
   }
@@ -318,10 +463,6 @@ export class ReservationDetailsComponent implements OnInit {
   // ============================================
   // GESTION DES LIGNES : ÉDITER
   // ============================================
-
-  /**
-   * Ouvrir le modal pour éditer une ligne (quantité/dates/observations)
-   */
   ouvrirModalEditerLigne(ligne: LigneReservationResponseDto): void {
     this.ligneSelectionnee.set(ligne);
     this.formulaireLigne.set({
@@ -335,13 +476,9 @@ export class ReservationDetailsComponent implements OnInit {
     this.showEditerLigneModal.set(true);
   }
 
-  /**
-   * Enregistrer les modifications d'une ligne
-   */
   enregistrerModificationLigne(): void {
     const ligne = this.ligneSelectionnee();
     const formulaire = this.formulaireLigne();
-
     if (!ligne) return;
 
     this.modalErrorMessage.set('');
@@ -351,41 +488,39 @@ export class ReservationDetailsComponent implements OnInit {
       return;
     }
 
+    if (formulaire.dateDebut > formulaire.dateFin) {
+      this.modalErrorMessage.set('La date de début doit être antérieure ou égale à la date de fin.');
+      return;
+    }
+
     if (formulaire.quantite < 1) {
       this.modalErrorMessage.set('La quantité doit être au moins 1.');
       return;
     }
 
-    // Appeler le service
-    this.ligneReservationService.modifierLigne(
-      ligne.idLigneReservation,
-      formulaire
-    ).subscribe({
+    this.ligneReservationService.modifierLigne(ligne.idLigneReservation, formulaire).subscribe({
       next: (ligneModifiee) => {
-        this.successMessage.set(` Ligne "${ligneModifiee.nomProduit}" modifiée avec succès !`);
+        this.successMessage.set(`Ligne "${ligneModifiee.nomProduit}" modifiée avec succès !`);
         this.showEditerLigneModal.set(false);
         this.modalErrorMessage.set('');
-        // Recharger la réservation
+
         const res = this.reservation();
         if (res) this.chargerReservation(res.idReservation);
         this.chargerFactures(true);
-        setTimeout(() => this.successMessage.set(''), 3000);
+        setTimeout(() => this.successMessage.set(''), 3500);
       },
       error: (error) => {
         console.error('Erreur lors de la modification:', error);
         this.modalErrorMessage.set(
-          error.error?.message || 'Impossible de modifier la ligne. Vérifiez la disponibilité.');
+          error.error?.message || 'Impossible de modifier la ligne. Vérifiez la disponibilité.'
+        );
       }
     });
   }
 
   // ============================================
-  //  GESTION DES LIGNES : SUPPRIMER
+  // GESTION DES LIGNES : SUPPRIMER
   // ============================================
-
-  /**
-   * Ouvrir le modal de confirmation de suppression
-   */
   ouvrirModalSupprimerLigne(ligne: LigneReservationResponseDto): void {
     this.ligneSelectionnee.set(ligne);
     this.errorMessage.set('');
@@ -393,16 +528,14 @@ export class ReservationDetailsComponent implements OnInit {
     this.showSupprimerLigneModal.set(true);
   }
 
-  /**
-   * Supprimer une ligne de la réservation
-   */
   confirmerSuppressionLigne(): void {
     const ligne = this.ligneSelectionnee();
     if (!ligne) return;
+
     this.modalErrorMessage.set('');
 
     this.ligneReservationService.supprimerLigne(ligne.idLigneReservation).subscribe({
-      next: (response) => {
+      next: () => {
         const avaitRemise = this.aUneRemiseActive();
         this.successMessage.set(
           avaitRemise
@@ -410,12 +543,14 @@ export class ReservationDetailsComponent implements OnInit {
             : `Ligne "${ligne.nomProduit}" supprimée avec succès !`
         );
         this.showSupprimerLigneModal.set(false);
+
         const res = this.reservation();
         if (res) {
           this.chargerReservation(res.idReservation);
           this.chargerFactures(true);
         }
-        setTimeout(() => this.successMessage.set(''), 3000);
+
+        setTimeout(() => this.successMessage.set(''), 3500);
       },
       error: (error) => {
         console.error('Erreur lors de la suppression:', error);
@@ -426,87 +561,80 @@ export class ReservationDetailsComponent implements OnInit {
     });
   }
 
-
   // ============================================
   // DÉCALAGE GLOBAL
   // ============================================
-
-  /**
-   * Ouvrir le modal de décalage global
-   */
   ouvrirModalDecalage(): void {
     this.nombreJoursDecalage.set(0);
     this.motifDecalage.set('');
+    this.modalErrorMessage.set('');
     this.showDecalageModal.set(true);
   }
 
-  /**
-   * Décaler toutes les lignes
-   */
+  appliquerDecalageRapide(jours: number): void {
+    this.nombreJoursDecalage.set(jours);
+  }
+
   decalerToutesLesLignes(): void {
     const reservation = this.reservation();
     if (!reservation) return;
 
     if (this.nombreJoursDecalage() === 0) {
-      this.errorMessage.set('Veuillez indiquer un nombre de jours.');
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Veuillez indiquer un nombre de jours différent de 0.');
       return;
     }
 
     if (!this.motifDecalage().trim()) {
-      this.errorMessage.set('Veuillez indiquer un motif.');
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Veuillez indiquer un motif.');
       return;
     }
 
     const request: DecalerToutesLignesRequestDto = {
       nombreJours: this.nombreJoursDecalage(),
-      motif: this.motifDecalage()
+      motif: this.motifDecalage().trim()
     };
 
     this.reservationService.decalerToutesLesLignes(reservation.idReservation, request).subscribe({
-      next: (response) => {
-        this.successMessage.set(` Dates décalées de ${request.nombreJours} jour(s) avec succès !`);
+      next: () => {
+        this.successMessage.set(`Dates décalées de ${request.nombreJours} jour(s) avec succès !`);
         this.showDecalageModal.set(false);
-        // Recharger les données
         this.chargerReservation(reservation.idReservation);
-        setTimeout(() => this.successMessage.set(''), 3000);
+        this.chargerFactures(true);
+        setTimeout(() => this.successMessage.set(''), 3500);
       },
       error: (error) => {
         console.error('Erreur lors du décalage:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible de décaler les dates. Vérifiez la disponibilité.');
-        this.showDecalageModal.set(false);
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        this.modalErrorMessage.set(
+          error.error?.message || 'Impossible de décaler les dates. Vérifiez la disponibilité.'
+        );
       }
     });
   }
 
   // ============================================
-  // MODIFICATION D'UNE LIGNE
+  // MODIFICATION DES DATES D'UNE LIGNE
   // ============================================
-
-  /**
-   * Ouvrir le modal de modification d'une ligne
-   */
   ouvrirModalModifierLigne(ligne: LigneReservationResponseDto): void {
     this.ligneSelectionnee.set(ligne);
     this.nouvelleDateDebut.set(ligne.dateDebut);
     this.nouvelleDateFin.set(ligne.dateFin);
     this.motifModifLigne.set('');
+    this.modalErrorMessage.set('');
     this.showModifierLigneModal.set(true);
   }
 
-  /**
-   * Modifier une ligne spécifique
-   */
   modifierUneLigne(): void {
     const reservation = this.reservation();
     const ligne = this.ligneSelectionnee();
     if (!reservation || !ligne) return;
 
     if (!this.nouvelleDateDebut() || !this.nouvelleDateFin()) {
-      this.errorMessage.set('Veuillez renseigner les deux dates.');
-      setTimeout(() => this.errorMessage.set(''), 3000);
+      this.modalErrorMessage.set('Veuillez renseigner les deux dates.');
+      return;
+    }
+
+    if (this.nouvelleDateDebut() > this.nouvelleDateFin()) {
+      this.modalErrorMessage.set('La date de début doit être antérieure ou égale à la date de fin.');
       return;
     }
 
@@ -516,51 +644,41 @@ export class ReservationDetailsComponent implements OnInit {
       motif: this.motifModifLigne()
     };
 
-    this.reservationService.modifierUneLigne(
-      reservation.idReservation,
-      ligne.idLigneReservation,
-      request
-    ).subscribe({
-      next: (response) => {
-        this.successMessage.set(` Ligne "${ligne.nomProduit}" modifiée avec succès !`);
-        this.showModifierLigneModal.set(false);
-        // Recharger les données
-        this.chargerReservation(reservation.idReservation);
-        this.chargerFactures(true);
-        this.scrollService.scrollToTop();
-        setTimeout(() => this.successMessage.set(''), 3000);
-      },
-      error: (error) => {
-        console.error('Erreur lors de la modification:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible de modifier cette ligne. Vérifiez la disponibilité.');
-        this.showModifierLigneModal.set(false);
-        this.scrollService.scrollToFirstError();
-        setTimeout(() => this.errorMessage.set(''), 3000);
-      }
-    });
+    this.reservationService
+      .modifierUneLigne(reservation.idReservation, ligne.idLigneReservation, request)
+      .subscribe({
+        next: () => {
+          this.successMessage.set(`Dates de "${ligne.nomProduit}" modifiées avec succès !`);
+          this.showModifierLigneModal.set(false);
+          this.chargerReservation(reservation.idReservation);
+          this.chargerFactures(true);
+          this.scrollService.scrollToTop();
+          setTimeout(() => this.successMessage.set(''), 3500);
+        },
+        error: (error) => {
+          console.error('Erreur lors de la modification:', error);
+          this.modalErrorMessage.set(
+            error.error?.message || 'Impossible de modifier cette ligne. Vérifiez la disponibilité.'
+          );
+          this.scrollService.scrollToFirstError();
+        }
+      });
   }
 
   // ============================================
   // ANNULATION
   // ============================================
-
-  /**
-   * Ouvrir le modal d'annulation
-   */
   ouvrirModalAnnuler(): void {
     this.motifAnnulation.set('');
+    this.modalErrorMessage.set('');
     this.showAnnulerModal.set(true);
   }
 
-  /**
-   * Annuler la réservation
-   */
   annulerReservation(): void {
     const reservation = this.reservation();
     if (!reservation) return;
 
     const motif = this.motifAnnulation().trim();
-
     const requete$ = this.isAdminOuManager()
       ? this.reservationService.annulerDevisParAdmin(reservation.idReservation, motif)
       : this.reservationService.annulerReservationParClient(reservation.idReservation, motif);
@@ -569,70 +687,45 @@ export class ReservationDetailsComponent implements OnInit {
       next: () => {
         this.successMessage.set('Réservation annulée avec succès.');
         this.showAnnulerModal.set(false);
-
-        // Redirige vers /admin/reservations pour l'admin ou /client/mes-commandes pour le client
         setTimeout(() => {
           this.retourListeCommandes();
-        }, 1500);
+        }, 1400);
       },
       error: (error) => {
-        console.error('Erreur lors de l\'annulation:', error);
-        this.errorMessage.set(error.error?.message || 'Impossible d\'annuler la réservation.');
-        this.showAnnulerModal.set(false);
-        setTimeout(() => this.errorMessage.set(''), 3000);
+        console.error("Erreur lors de l'annulation:", error);
+        this.modalErrorMessage.set(
+          error.error?.message || "Impossible d'annuler la réservation."
+        );
       }
     });
   }
 
-  // partie Avis Produits
-
+  // ============================================
+  // AVIS PRODUITS (ESPACE CLIENT)
+  // ============================================
   verifierAvisExistants(): void {
     if (!this.idReservation) return;
 
     this.avisService.getMesAvis().subscribe({
       next: (avis) => {
-        const avisCetteReservation = avis.filter(a =>
-          a.idReservation === this.idReservation
-        );
-
-        const produitsAvecAvisSet = new Set(
-          avisCetteReservation.map(a => a.idProduit)
-        );
-
+        const avisCetteReservation = avis.filter(a => a.idReservation === this.idReservation);
+        const produitsAvecAvisSet = new Set(avisCetteReservation.map(a => a.idProduit));
         this.produitsAvecAvis.set(produitsAvecAvisSet);
       }
     });
   }
-  isClient(): boolean|undefined {
-    // Vérifier si l'utilisateur connecté est un CLIENT
-    const user = this.authService.getCurrentUser();
-    return user?.roles.includes('CLIENT');
+
+  isClient(): boolean {
+    return this.storage.isClient() && !this.peutConsulterLivraison();
   }
 
   laisserAvis(idProduit: number): void {
     this.router.navigate(['/client/avis/creer', this.idReservation, idProduit]);
   }
 
-  lignesReserveesFiltrees = computed<LigneReservationResponseDto[]>(() => {
-    const res = this.reservation();
-    const lignes = res?.lignesReservation || [];
-    const terme = this.normaliserTexte(this.rechercheProduitReserve());
-
-    if (!terme) {
-      return lignes;
-    }
-
-    return lignes.filter(ligne => {
-      const nom = this.normaliserTexte(ligne.nomProduit);
-      const code = this.normaliserTexte(ligne.codeProduit);
-      const matchSerie = (ligne.numerosSeries || []).some(sn =>
-        this.normaliserTexte(sn).includes(terme)
-      );
-
-      return nom.includes(terme) || code.includes(terme) || matchSerie;
-    });
-  });
-
+  // ============================================
+  // RECHERCHE & HELPERS
+  // ============================================
   private normaliserTexte(valeur?: string): string {
     return (valeur || '')
       .toLowerCase()
@@ -644,9 +737,6 @@ export class ReservationDetailsComponent implements OnInit {
   reinitialiserRechercheProduit(): void {
     this.rechercheProduitReserve.set('');
   }
-  // ============================================
-  // HELPERS
-  // ============================================
 
   fermerModals(): void {
     this.showDecalageModal.set(false);
@@ -655,49 +745,31 @@ export class ReservationDetailsComponent implements OnInit {
     this.showAjouterLigneModal.set(false);
     this.showEditerLigneModal.set(false);
     this.showSupprimerLigneModal.set(false);
-    this.modalErrorMessage.set('')
-
+    this.showObservationAdminModal.set(false);
+    this.modalErrorMessage.set('');
   }
 
   peutModifier(): boolean {
     const res = this.reservation();
-    if (!res) return false;
-
-    if (res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
+    if (!res || res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
       return false;
     }
-
-    // Admin / Manager : autorisé même aujourd'hui tant que non livrée
     if (this.isAdminOuManager()) {
       return !this.estDejaLivreeOuRetournee(res);
     }
-
-    // Client : autorisé uniquement avant le jour J
-    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
-      && this.estAvantJourJ(res.dateDebut);
+    if (!this.isClient()) {
+      return false;
+    }
+    return (
+      (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE') &&
+      this.estAvantJourJ(res.dateDebut)
+    );
   }
 
   peutAnnuler(): boolean {
-    const res = this.reservation();
-    if (!res) return false;
-
-    if (res.statutReservation === 'ANNULE' || res.statutReservation === 'TERMINE') {
-      return false;
-    }
-
-    // Admin / Manager : autorisé même aujourd'hui tant que non livrée
-    if (this.isAdminOuManager()) {
-      return !this.estDejaLivreeOuRetournee(res);
-    }
-
-    // Client : autorisé uniquement avant le jour J
-    return (res.statutReservation === 'CONFIRME' || res.statutReservation === 'EN_ATTENTE')
-      && this.estAvantJourJ(res.dateDebut);
+    return this.peutModifier();
   }
 
-  /**
-   * Autorise uniquement le personnel (Admin, Manager, Employé) à ouvrir la livraison liée
-   */
   peutConsulterLivraison(): boolean {
     return (
       this.storage.isAdmin() ||
@@ -706,18 +778,13 @@ export class ReservationDetailsComponent implements OnInit {
     );
   }
 
-  /**
-   * Redirige vers la livraison liée à la réservation ou affiche un toast si aucune n'existe
-   */
   ouvrirLivraisonLiee(): void {
     if (!this.peutConsulterLivraison()) {
       return;
     }
 
     const res = this.reservation();
-    if (!res) {
-      return;
-    }
+    if (!res) return;
 
     const lignes = res.lignesReservation || [];
     const idsLivraison = Array.from(
@@ -728,7 +795,6 @@ export class ReservationDetailsComponent implements OnInit {
       )
     );
 
-    // Cas 1 : Aucune livraison n'a encore été créée pour cette réservation
     if (idsLivraison.length === 0) {
       this.toastr.warning(
         "Aucune livraison n'a encore été créée pour cette réservation.",
@@ -737,13 +803,11 @@ export class ReservationDetailsComponent implements OnInit {
       return;
     }
 
-    // Cas 2 : Une seule livraison liée -> redirection directe
     if (idsLivraison.length === 1) {
       this.router.navigate(['/admin/livraisons', idsLivraison[0]]);
       return;
     }
 
-    // Cas 3 : Plusieurs livraisons (livraison fractionnée) -> ouvre la livraison active en priorité
     const ligneActive = lignes.find(
       l =>
         l.idLivraison !== null &&
@@ -751,8 +815,8 @@ export class ReservationDetailsComponent implements OnInit {
         l.statutLivraisonLigne !== 'RETOURNEE' &&
         l.statutLivraisonLigne !== 'ANNULEE'
     );
-    const idLivraisonCible = ligneActive?.idLivraison ?? idsLivraison[0];
 
+    const idLivraisonCible = ligneActive?.idLivraison ?? idsLivraison[0];
     this.toastr.info(
       `Cette réservation possède ${idsLivraison.length} livraisons. Ouverture de la livraison #${idLivraisonCible}.`,
       'Livraisons multiples'
@@ -760,8 +824,8 @@ export class ReservationDetailsComponent implements OnInit {
     this.router.navigate(['/admin/livraisons', idLivraisonCible]);
   }
 
-
   formatDate(dateString: string): string {
+    if (!dateString) return '—';
     const date = new Date(dateString);
     return date.toLocaleDateString('fr-FR', {
       day: '2-digit',
@@ -771,6 +835,7 @@ export class ReservationDetailsComponent implements OnInit {
   }
 
   formatDateTime(dateString: string): string {
+    if (!dateString) return '—';
     const date = new Date(dateString);
     return date.toLocaleDateString('fr-FR', {
       day: '2-digit',
@@ -780,6 +845,7 @@ export class ReservationDetailsComponent implements OnInit {
       minute: '2-digit'
     });
   }
+
   calculerJours(dateDebut: string, dateFin: string): number {
     return this.reservationService.calculateDaysBetween(dateDebut, dateFin);
   }
@@ -796,56 +862,50 @@ export class ReservationDetailsComponent implements OnInit {
   }
 
   retourListeCommandes(): void {
-    const res = this.reservation()
-    if (this.storage.isClient()) {
-      if (res?.estDevis) {
-        this.router.navigate(['/client/mes-devis']);
-      } else {
-        this.router.navigate(['/client/mes-commandes']);
-      }
-    }else if (this.storage.isAdmin() || this.storage.hasRole('MANAGER') || this.storage.hasRole('EMPLOYE')) {
+    const res = this.reservation();
+    if (this.peutConsulterLivraison()) {
       this.router.navigate(['/admin/reservations']);
-    }else {
+    } else if (this.storage.isClient()) {
+      this.router.navigate([res?.estDevis ? '/client/mes-devis' : '/client/mes-commandes']);
+    } else {
       this.router.navigate(['/home']);
     }
   }
 
-  /**
-   * Obtenir l'URL de l'image du produit
-   */
   getImageUrl(ligne: LigneReservationResponseDto): string {
     if (ligne.imageProduit) {
-      // Si l'image est un chemin relatif, ajouter le base URL du serveur
-      if (ligne.imageProduit.startsWith('/') || ligne.imageProduit.startsWith('uploads/')) {
-        return `http://localhost:8080${ligne.imageProduit.startsWith('/') ? '' : '/'}${ligne.imageProduit}`;
+      if (ligne.imageProduit.startsWith('http://') || ligne.imageProduit.startsWith('https://')) {
+        return ligne.imageProduit;
       }
-      // Si c'est déjà une URL complète, la retourner telle quelle
-      return ligne.imageProduit;
+      const base = variables.apiImg.endsWith('/')
+        ? variables.apiImg.slice(0, -1)
+        : variables.apiImg;
+      const path = ligne.imageProduit.startsWith('/')
+        ? ligne.imageProduit
+        : `/${ligne.imageProduit}`;
+      return `${base}${path}`;
     }
-    // Image placeholder si pas d'image
-    return 'https://via.placeholder.com/300x250/C8A882/FFFFFF?text=' + encodeURIComponent(ligne.nomProduit);
+    return `https://via.placeholder.com/300x250/C8A882/FFFFFF?text=${encodeURIComponent(ligne.nomProduit)}`;
   }
 
-
-
-  /**
-   * Obtenir la classe CSS du badge de statut de livraison
-   */
-  getStatutLivraisonBadgeClass(statut: StatutLivraison | undefined): string {
+  getStatutLivraisonBadgeClass(statut: StatutLivraison | string | undefined): string {
     if (!statut) return 'badge-secondary';
-
-    const badges: Record<StatutLivraison, string> = {
-      'NOT_TODAY': 'badge-secondary',
-      'EN_ATTENTE': 'badge-warning',
-      'EN_COURS': 'badge-info',
-      'LIVREE': 'badge-success',
-      'RETOUR': 'badge-primary',
-      'RETOUR_PARTIEL': 'badge-warning',
-      'RETOURNEE': 'badge-success',
-      'ANNULEE': 'badge-danger'
+    const badges: Record<string, string> = {
+      NOT_TODAY: 'badge-secondary',
+      EN_ATTENTE: 'badge-warning',
+      EN_COURS: 'badge-info',
+      LIVREE: 'badge-success',
+      RETOUR: 'badge-primary',
+      RETOUR_PARTIEL: 'badge-warning',
+      RETOURNEE: 'badge-success',
+      ANNULEE: 'badge-danger'
     };
-
     return badges[statut] || 'badge-secondary';
+  }
+
+  getStatutLivraisonLabel(statut?: string): string {
+    if (!statut) return '';
+    return this.statutLivraisonLabels[statut as StatutLivraison] || statut;
   }
 
   private declencherGuideSiPremierUsage(): void {
@@ -864,7 +924,7 @@ export class ReservationDetailsComponent implements OnInit {
     return !ligne.statutLivraisonLigne || !statutsLigneBloques.includes(ligne.statutLivraisonLigne);
   }
 
-  private isAdminOuManager(): boolean {
+  isAdminOuManager(): boolean {
     return this.storage.isAdmin() || this.storage.hasRole('MANAGER');
   }
 
@@ -873,19 +933,15 @@ export class ReservationDetailsComponent implements OnInit {
     return !!res.statutLivraisonRes && statutsBloques.includes(res.statutLivraisonRes);
   }
 
-  /**
-   * Indique si la réservation bénéficie actuellement d'une remise globale
-   */
   aUneRemiseActive(): boolean {
     const res = this.reservation();
     if (!res) return false;
-    return (res.remiseMontant != null && res.remiseMontant > 0)
-      || (res.remisePourcentage != null && res.remisePourcentage > 0);
+    return (
+      (res.remiseMontant != null && res.remiseMontant > 0) ||
+      (res.remisePourcentage != null && res.remisePourcentage > 0)
+    );
   }
 
-  /**
-   * Retourne le libellé lisible de la remise active (ex: "25.00 DT" ou "10%")
-   */
   getLibelleRemise(): string {
     const res = this.reservation();
     if (!res) return '';
@@ -898,10 +954,6 @@ export class ReservationDetailsComponent implements OnInit {
     return '';
   }
 
-  /**
-   * Détecte en direct dans la modale d'édition si la nouvelle quantité ou durée
-   * fait baisser le montant brut (ce qui déclenchera l'annulation de la remise)
-   */
   editionVaAnnulerRemise(): boolean {
     if (!this.aUneRemiseActive()) return false;
     const ligne = this.ligneSelectionnee();
@@ -912,16 +964,12 @@ export class ReservationDetailsComponent implements OnInit {
 
     const anciensJours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
     const nouveauxJours = this.calculerJours(form.dateDebut, form.dateFin);
-
     const ancienSousTotal = ligne.quantite * ligne.prixUnitaire * anciensJours;
     const nouveauSousTotal = (form.quantite || 0) * ligne.prixUnitaire * nouveauxJours;
 
-    return nouveauSousTotal < (ancienSousTotal - 0.01);
+    return nouveauSousTotal < ancienSousTotal - 0.01;
   }
 
-  /**
-   * Détecte en direct dans la modale de modification de dates si la durée diminue
-   */
   modifDatesVaAnnulerRemise(): boolean {
     if (!this.aUneRemiseActive()) return false;
     const ligne = this.ligneSelectionnee();
@@ -933,16 +981,15 @@ export class ReservationDetailsComponent implements OnInit {
 
     const anciensJours = this.calculerJours(ligne.dateDebut, ligne.dateFin);
     const nouveauxJours = this.calculerJours(debut, fin);
+
     return nouveauxJours < anciensJours;
   }
 
   private estAvantJourJ(dateDebutStr: string): boolean {
     const aujourdhui = new Date();
     aujourdhui.setHours(0, 0, 0, 0);
-
     const dateDebut = new Date(dateDebutStr);
     dateDebut.setHours(0, 0, 0, 0);
-
     return dateDebut > aujourdhui;
   }
 

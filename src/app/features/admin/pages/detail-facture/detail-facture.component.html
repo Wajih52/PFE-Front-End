@@ -1,52 +1,58 @@
-<!-- src/app/features/pages/factures/detail-facture/detail-facture.component.html -->
-
-<div class="detail-facture-container">
-
-  <!-- Navigation -->
-  <div class="breadcrumb">
-    <a routerLink="/admin/factures">
-      <i class="fas fa-file-invoice"></i> Factures
+<div class="detail-facture-admin-container">
+  <!-- ==================== FIL D'ARIANE ==================== -->
+  <nav class="breadcrumb-nav" aria-label="Fil d'Ariane">
+    <a routerLink="/admin/factures" class="crumb-link">
+      <i class="fas fa-file-invoice-dollar"></i>
+      <span>Gestion des Factures</span>
     </a>
-    <span class="separator">/</span>
-    <span class="current">{{ facture?.numeroFacture || 'Détail' }}</span>
-  </div>
+    @if (facture) {
+      <i class="fas fa-chevron-right crumb-sep"></i>
+      <a
+        [routerLink]="['/admin/reservation-details', facture.idReservation]"
+        class="crumb-link"
+      >
+        <i class="fas fa-calendar-check"></i>
+        <span>{{ facture.referenceReservation }}</span>
+      </a>
+      <i class="fas fa-chevron-right crumb-sep"></i>
+      <span class="crumb-current">{{ facture.numeroFacture }}</span>
+    }
+  </nav>
 
-  <!-- Messages -->
-  @if (succes) {
-    <div class="alert alert-success">
-      <i class="fas fa-check-circle"></i>
-      {{ succes }}
+  <!-- ==================== ÉTAT CHARGEMENT ==================== -->
+  @if (loading) {
+    <div class="state-card">
+      <div class="gold-spinner"></div>
+      <p>Chargement du document comptable...</p>
     </div>
   }
 
-  @if (erreur) {
-    <div class="alert alert-error">
+  <!-- ==================== ÉTAT ERREUR ==================== -->
+  @if (erreur && !loading) {
+    <div class="state-card error">
       <i class="fas fa-exclamation-triangle"></i>
-      {{ erreur }}
+      <h3>Document introuvable</h3>
+      <p>{{ erreur }}</p>
+      <button type="button" (click)="retourListe()" class="btn-gold">
+        <i class="fas fa-arrow-left"></i>
+        <span>Retour aux factures</span>
+      </button>
     </div>
   }
 
-  <!-- Loader -->
-  @if (loading && !facture) {
-    <div class="loading-container">
-      <div class="loader"></div>
-      <p>Chargement de la facture...</p>
-    </div>
-  }
+  <!-- ==================== CONTENU PRINCIPAL ==================== -->
+  @if (facture && !loading && !erreur) {
+    <!-- EN-TÊTE ARDOISE & OR -->
+    <header class="admin-header">
+      <div class="header-left">
+        <div class="header-icon-box" [ngClass]="getTypeBadgeClass(facture.typeFacture)">
+          <i class="fas" [ngClass]="getTypeIcon(facture.typeFacture)"></i>
+        </div>
 
-  <!-- Contenu principal -->
-  @if (facture) {
-    <div class="facture-content">
-
-      <!-- En-tête -->
-      <div class="facture-header">
-        <div class="header-left">
-          <h1>
-            <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
-            {{ facture.numeroFacture }}
-          </h1>
-          <div class="facture-meta">
-            <span class="facture-type">
+        <div class="header-title-group">
+          <div class="title-row">
+            <h1>{{ facture.numeroFacture }}</h1>
+            <span class="type-pill" [ngClass]="getTypeBadgeClass(facture.typeFacture)">
               {{ typeLabels[facture.typeFacture] }}
             </span>
             <span [class]="'badge ' + badgeClasses[facture.statutFacture]">
@@ -54,245 +60,508 @@
               {{ statutLabels[facture.statutFacture] }}
             </span>
           </div>
-        </div>
 
-        <div class="header-actions">
-          <button (click)="telechargerPdf()" class="btn btn-primary">
-            <i class="fas fa-download"></i>
-            Télécharger PDF
-          </button>
-          @if (peutModifierFacture) {
-          <button (click)="regenererPdf()" class="btn btn-secondary" [disabled]="loading">
-            <i class="fas fa-sync-alt"></i>
-            Régénérer PDF
-          </button>
-          }
-          <button (click)="retourListe()" class="btn btn-outline">
-            <i class="fas fa-arrow-left"></i>
-            Retour
-          </button>
+          <p class="subtitle">
+            <span>
+              <i class="far fa-calendar-alt"></i>
+              Émise le {{ formatDate(facture.dateCreation) }}
+            </span>
+            <span class="dot-sep">·</span>
+            <span>
+              <i class="fas fa-user-cog"></i>
+              Générée par {{ facture.generePar }}
+            </span>
+            @if (facture.dateEcheance) {
+              <span class="dot-sep">·</span>
+              <span class="due-highlight">
+                <i class="fas fa-hourglass-end"></i>
+                Échéance : {{ formatDate(facture.dateEcheance) }}
+              </span>
+            }
+          </p>
         </div>
       </div>
 
-      <!-- Grid principal -->
-      <div class="detail-grid">
+      <div class="header-actions">
+        <button
+          type="button"
+          (click)="retourListe()"
+          class="btn-header-ghost"
+          title="Retourner à la liste des factures"
+        >
+          <i class="fas fa-arrow-left"></i>
+          <span>Retour</span>
+        </button>
 
-        <!-- Informations générales -->
-        <div class="detail-card">
-          <h2>
-            <i class="fas fa-info-circle"></i>
-            Informations Générales
-          </h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <label>Numéro de facture</label>
-              <span class="value numero">{{ facture.numeroFacture }}</span>
-            </div>
-            <div class="info-item">
-              <label>Type de facture</label>
-              <span class="value">{{ typeLabels[facture.typeFacture] }}</span>
-            </div>
-            <div class="info-item">
-              <label>Date de création</label>
-              <span class="value">{{ formatDate(facture.dateCreation) }}</span>
-            </div>
-            @if (facture.dateEcheance) {
-              <div class="info-item">
-                <label>Date d'échéance</label>
-                <span class="value">{{ formatDate(facture.dateEcheance) }}</span>
+        @if (peutModifierFacture) {
+          <button
+            type="button"
+            (click)="regenererPdf()"
+            class="btn-header-slate"
+            [disabled]="regenerating"
+            title="Recalculer et régénérer le fichier PDF"
+          >
+            <i class="fas fa-sync-alt" [class.fa-spin]="regenerating"></i>
+            <span>{{ regenerating ? 'Régénération...' : 'Régénérer PDF' }}</span>
+          </button>
+        }
+
+        <button
+          type="button"
+          (click)="telechargerPdf()"
+          class="btn-header-gold"
+          title="Télécharger le PDF officiel"
+        >
+          <i class="fas fa-download"></i>
+          <span>Télécharger PDF</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- BANNIÈRES CONTEXTUELLES -->
+    @if (isInactive(facture.statutFacture)) {
+      <div class="context-banner archived">
+        <i class="fas fa-archive"></i>
+        <div>
+          <strong>Document archivé ({{ statutLabels[facture.statutFacture] }})</strong>
+          <p>
+            Cette pièce comptable a été remplacée ou annulée dans le cycle de facturation et n'est plus comptabilisée dans le chiffre d'affaires actif.
+          </p>
+        </div>
+      </div>
+    }
+
+    @if (facture.statutFacture === StatutFacture.A_REGLER && reservation && !reservation.paiementComplet) {
+      <div class="context-banner warning">
+        <i class="fas fa-exclamation-circle"></i>
+        <div>
+          <strong>Règlement client attendu</strong>
+          <p>
+            Un solde restant de <strong>{{ formatMontant(reservation.montantRestant) }}</strong> est en attente d'encaissement sur la réservation {{ facture.referenceReservation }}.
+          </p>
+        </div>
+      </div>
+    }
+
+    <!-- GRILLE PRINCIPALE ASYMÉTRIQUE -->
+    <div class="detail-layout">
+      <!-- ==================== COLONNE GAUCHE ==================== -->
+      <div class="main-column">
+        <!-- 1. INFORMATIONS & CYCLE DU DOCUMENT -->
+        <section class="panel-card">
+          <div class="panel-header">
+            <div class="panel-title">
+              <span class="panel-icon"><i class="fas fa-file-alt"></i></span>
+              <div>
+                <h2>Informations du Document</h2>
+                <p>Références comptables, dates clés et suivi automatique du statut</p>
               </div>
-            }
-            <div class="info-item">
-              <label>Générée par</label>
-              <span class="value">{{ facture.generePar }}</span>
             </div>
           </div>
-        </div>
 
-        <!-- Statut (avec édition) -->
-        <div class="detail-card">
-          <h2>
-            <i class="fas fa-flag"></i>
-            Statut de la Facture
-          </h2>
-          <div class="statut-display">
-            <div class="statut-badge-large" [class]="badgeClasses[facture.statutFacture]">
-              <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
-              {{ statutLabels[facture.statutFacture] }}
-            </div>
-            <p class="statut-auto-hint">
-              <i class="fas fa-sync-alt"></i>
-              Mis à jour automatiquement selon l'état de la réservation, des livraisons et des paiements.
-            </p>
-          </div>
-        </div>
+          <div class="panel-body">
+            <div class="info-grid-3">
+              <div class="info-box">
+                <span class="info-label">Numéro de pièce</span>
+                <strong class="info-value mono">{{ facture.numeroFacture }}</strong>
+              </div>
 
-        <!-- Client -->
-        <div class="detail-card">
-          <h2>
-            <i class="fas fa-user"></i>
-            Informations Client
-          </h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <label>Nom complet</label>
-              <span class="value">{{ facture.nomClient }} {{ facture.prenomClient }}</span>
+              <div class="info-box">
+                <span class="info-label">Catégorie</span>
+                <strong class="info-value">{{ typeLabels[facture.typeFacture] }}</strong>
+              </div>
+
+              <div class="info-box">
+                <span class="info-label">Date d'émission</span>
+                <strong class="info-value">{{ formatDate(facture.dateCreation) }}</strong>
+              </div>
+
+              <div class="info-box">
+                <span class="info-label">Date d'échéance</span>
+                <strong class="info-value" [class.muted]="!facture.dateEcheance">
+                  {{ facture.dateEcheance ? formatDate(facture.dateEcheance) : 'Non définie' }}
+                </strong>
+              </div>
+
+              <div class="info-box">
+                <span class="info-label">Émis par</span>
+                <strong class="info-value">{{ facture.generePar }}</strong>
+              </div>
+
             </div>
-            <div class="info-item">
-              <label>Email</label>
-              <span class="value">
-                <a [href]="'mailto:' + facture.emailClient">{{ facture.emailClient }}</a>
-              </span>
-            </div>
-            @if (facture.telephoneClient) {
-              <div class="info-item">
-                <label>Téléphone</label>
-                <span class="value">
-                  <a [href]="'tel:' + facture.telephoneClient">{{ facture.telephoneClient }}</a>
+
+            <div class="statut-lifecycle-box">
+              <div class="lifecycle-left">
+                <span class="lifecycle-label">Statut actuel du document</span>
+                <span [class]="'badge badge-lg ' + badgeClasses[facture.statutFacture]">
+                  <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
+                  {{ statutLabels[facture.statutFacture] }}
                 </span>
               </div>
-            }
-          </div>
-        </div>
-
-        <!-- Réservation -->
-        <div class="detail-card">
-          <h2>
-            <i class="fas fa-calendar-check"></i>
-            Réservation Associée
-          </h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <label>Référence</label>
-              <span class="value">
-                <a (click)="voirReservation()" class="link-reservation">
-                  {{ facture.referenceReservation }}
-                  <i class="fas fa-external-link-alt"></i>
-                </a>
-              </span>
-            </div>
-            @if (reservation) {
-              <div class="info-item">
-                <label>Période</label>
-                <span class="value">
-                  Du {{ reservation.dateDebut }} au {{ reservation.dateFin }}
-                </span>
-              </div>
-              <div class="info-item">
-                <label>Statut réservation</label>
-                <span class="value">{{ reservation.statutReservation }}</span>
-              </div>
-              <div class="info-item">
-                <label>Nombre de produits</label>
-                <span class="value">{{ reservation.nombreProduits }}</span>
-              </div>
-            }
-          </div>
-        </div>
-
-        <!-- Montants -->
-        <div class="detail-card montants-card">
-          <h2>
-            <i class="fas fa-euro-sign"></i>
-            Montants
-          </h2>
-          <div class="montants-grid">
-            @if (facture.montantRemise && facture.montantRemise > 0) {
-              <div class="montant-ligne">
-                <span class="label">Total TTC (sans remise)</span>
-                <span class="valeur">{{ formatMontant(facture.montantTTC + facture.montantRemise) }}</span>
-              </div>
-              <div class="montant-ligne remise">
-                <span class="label">Remise appliquée</span>
-                <span class="valeur">- {{ formatMontant(facture.montantRemise) }}</span>
-              </div>
-            }
-            <div class="montant-ligne">
-              <span class="label">Montant HT</span>
-              <span class="valeur">{{ formatMontant(facture.montantHT) }}</span>
-            </div>
-            <div class="montant-ligne">
-              <span class="label">TVA (19%)</span>
-              <span class="valeur">{{ formatMontant(facture.montantTVA) }}</span>
-            </div>
-            <div class="montant-ligne total">
-              <span class="label">Montant Total TTC</span>
-              <span class="valeur">{{ formatMontant(facture.montantTTC) }}</span>
+              <p class="lifecycle-hint">
+                <i class="fas fa-sync-alt"></i>
+                Synchronisé automatiquement avec l'avancement de la réservation, des livraisons et des paiements validés.
+              </p>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Paiement (pour factures finales) -->
-        @if ((facture.typeFacture === TypeFacture.FINALE || facture.typeFacture === TypeFacture.PRO_FORMA) && reservation) {
-          <div class="detail-card paiement-card">
-            <h2>
-              <i class="fas fa-credit-card"></i>
-              Informations de Paiement
-            </h2>
-            <div class="paiement-info">
-              <div class="paiement-ligne">
-                <span class="label">Montant payé</span>
-                <span class="valeur paye">
-                  {{ formatMontant(reservation.montantPaye || 0) }}
-                </span>
-              </div>
-              <div class="paiement-ligne">
-                <span class="label">Reste à payer</span>
-                <span class="valeur restant">
-                  {{ formatMontant(reservation.montantRestant) }}
-                </span>
-              </div>
-              @if (reservation.paiementComplet) {
-                <div class="paiement-status paye-complet">
-                  <i class="fas fa-check-circle"></i>
-                  Paiement complet
+        <!-- 2. CLIENT & RÉSERVATION ASSOCIÉE -->
+        <div class="split-cards-row">
+          <!-- Carte Client -->
+          <section class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="panel-icon"><i class="fas fa-user-tie"></i></span>
+                <div>
+                  <h2>Informations Client</h2>
+                  <p>Coordonnées de facturation</p>
                 </div>
-              } @else {
-                <div class="paiement-status paye-partiel">
-                  <i class="fas fa-exclamation-circle"></i>
-                  Paiement en attente
+              </div>
+            </div>
+
+            <div class="panel-body">
+              <div class="client-identity-card">
+                <div class="client-avatar">{{ getInitialesClient() }}</div>
+                <div class="client-details">
+                  <strong>{{ facture.prenomClient }} {{ facture.nomClient }}</strong>
+                  <span>Client enregistré</span>
+                </div>
+              </div>
+
+              <div class="contact-list">
+                <div class="contact-row">
+                  <span class="contact-label">
+                    <i class="fas fa-envelope"></i> Email
+                  </span>
+                  <a [href]="'mailto:' + facture.emailClient" class="contact-link">
+                    {{ facture.emailClient }}
+                  </a>
+                </div>
+
+                @if (facture.telephoneClient) {
+                  <div class="contact-row">
+                    <span class="contact-label">
+                      <i class="fas fa-phone-alt"></i> Téléphone
+                    </span>
+                    <a [href]="'tel:' + facture.telephoneClient" class="contact-link">
+                      {{ facture.telephoneClient }}
+                    </a>
+                  </div>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- Carte Réservation -->
+          <section class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="panel-icon"><i class="fas fa-calendar-check"></i></span>
+                <div>
+                  <h2>Réservation Liée</h2>
+                  <p>Dossier événementiel source</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-body">
+              <div class="reservation-ref-banner">
+                <div>
+                  <span class="ref-eyebrow">Référence dossier</span>
+                  <button
+                    type="button"
+                    (click)="voirReservation()"
+                    class="btn-ref-link"
+                    title="Ouvrir la fiche complète de la réservation"
+                  >
+                    <span>{{ facture.referenceReservation }}</span>
+                    <i class="fas fa-external-link-alt"></i>
+                  </button>
+                </div>
+                @if (reservation) {
+                  <span class="res-status-pill">
+                    {{ statutReservationLabels[reservation.statutReservation] || reservation.statutReservation }}
+                  </span>
+                }
+              </div>
+
+              @if (reservation) {
+                <div class="contact-list">
+                  <div class="contact-row">
+                    <span class="contact-label">
+                      <i class="fas fa-calendar-day"></i> Période
+                    </span>
+                    <span class="contact-val">
+                      Du {{ reservation.dateDebut }} au {{ reservation.dateFin }}
+                      <small>({{ reservation.joursLocation }} j)</small>
+                    </span>
+                  </div>
+
+                  <div class="contact-row">
+                    <span class="contact-label">
+                      <i class="fas fa-boxes"></i> Articles
+                    </span>
+                    <span class="contact-val">
+                      {{ reservation.nombreProduits }} article(s) réservé(s)
+                    </span>
+                  </div>
                 </div>
               }
             </div>
-          </div>
+          </section>
+        </div>
+
+        <!-- 3. ARTICLES & PRESTATIONS DE LA RÉSERVATION -->
+        @if (reservation && reservation.lignesReservation && reservation.lignesReservation.length > 0) {
+          <section class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="panel-icon"><i class="fas fa-list-ul"></i></span>
+                <div>
+                  <h2>Détail des Articles Facturés</h2>
+                  <p>Équipements et prestations inclus dans la réservation {{ facture.referenceReservation }}</p>
+                </div>
+              </div>
+              <span class="count-pill">{{ reservation.lignesReservation.length }} ligne(s)</span>
+            </div>
+
+            <div class="table-responsive">
+              <table class="lines-table">
+                <thead>
+                <tr>
+                  <th>Article</th>
+                  <th>Période</th>
+                  <th class="text-center">Qté</th>
+                  <th class="text-right">Prix / j</th>
+                  <th class="text-right">Sous-total</th>
+                </tr>
+                </thead>
+                <tbody>
+                  @for (ligne of reservation.lignesReservation; track ligne.idLigneReservation) {
+                    <tr>
+                      <td>
+                        <div class="product-cell">
+                          <strong>{{ ligne.nomProduit }}</strong>
+                          @if (ligne.codeProduit) {
+                            <span class="code-tag">{{ ligne.codeProduit }}</span>
+                          }
+                        </div>
+                      </td>
+                      <td class="period-cell">
+                        {{ ligne.dateDebut }} → {{ ligne.dateFin }}
+                      </td>
+                      <td class="text-center">
+                        <span class="qty-pill">×{{ ligne.quantite }}</span>
+                      </td>
+                      <td class="text-right money-muted">
+                        {{ formatMontant(ligne.prixUnitaire) }}
+                      </td>
+                      <td class="text-right money-strong">
+                        {{ formatMontant(ligne.sousTotal) }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </section>
         }
 
-        <!-- Notes et conditions -->
+        <!-- 4. NOTES & CONDITIONS DE PAIEMENT -->
         @if (facture.notes || facture.conditionsPaiement) {
-          <div class="detail-card notes-card">
-            <h2>
-              <i class="fas fa-sticky-note"></i>
-              Notes et Conditions
-            </h2>
-            @if (facture.notes) {
-              <div class="note-section">
-                <h3>Notes</h3>
-                <p>{{ facture.notes }}</p>
+          <section class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="panel-icon"><i class="fas fa-sticky-note"></i></span>
+                <div>
+                  <h2>Notes & Conditions Contractuelles</h2>
+                  <p>Mentions figurant sur le document officiel</p>
+                </div>
               </div>
-            }
-            @if (facture.conditionsPaiement) {
-              <div class="note-section">
-                <h3>Conditions de paiement</h3>
-                <p>{{ facture.conditionsPaiement }}</p>
-              </div>
-            }
-          </div>
+            </div>
+
+            <div class="panel-body notes-stack">
+              @if (facture.notes) {
+                <div class="note-block">
+                  <h3><i class="fas fa-comment-alt"></i> Notes complémentaires</h3>
+                  <p>{{ facture.notes }}</p>
+                </div>
+              }
+
+              @if (facture.conditionsPaiement) {
+                <div class="note-block conditions">
+                  <h3><i class="fas fa-file-signature"></i> Conditions de paiement</h3>
+                  <p>{{ facture.conditionsPaiement }}</p>
+                </div>
+              }
+            </div>
+          </section>
         }
 
+        <!-- 5. AUTRES DOCUMENTS DU MÊME DOSSIER -->
+        @if (facturesLiees.length > 1) {
+          <section class="panel-card">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="panel-icon"><i class="fas fa-layer-group"></i></span>
+                <div>
+                  <h2>Cycle Documentaire du Dossier</h2>
+                  <p>Toutes les pièces générées pour la réservation {{ facture.referenceReservation }}</p>
+                </div>
+              </div>
+              <span class="count-pill">{{ facturesLiees.length }} pièce(s)</span>
+            </div>
+
+            <div class="panel-body">
+              <div class="linked-docs-list">
+                @for (doc of facturesLiees; track doc.idFacture) {
+                  <button
+                    type="button"
+                    class="linked-doc-item"
+                    [class.current]="doc.idFacture === facture.idFacture"
+                    [class.archived]="isInactive(doc.statutFacture)"
+                    (click)="ouvrirAutreFacture(doc.idFacture)"
+                  >
+                    <div class="doc-left">
+                      <span class="type-pill" [ngClass]="getTypeBadgeClass(doc.typeFacture)">
+                        {{ typeLabels[doc.typeFacture] }}
+                      </span>
+                      <div class="doc-meta">
+                        <strong>{{ doc.numeroFacture }}</strong>
+                        <small>{{ formatDate(doc.dateCreation) }} · {{ formatMontant(doc.montantTTC) }}</small>
+                      </div>
+                    </div>
+
+                    <div class="doc-right">
+                      @if (doc.idFacture === facture.idFacture) {
+                        <span class="current-tag">Document affiché</span>
+                      }
+                      <span [class]="'badge ' + badgeClasses[doc.statutFacture]">
+                        {{ statutLabels[doc.statutFacture] }}
+                      </span>
+                      @if (doc.idFacture !== facture.idFacture) {
+                        <i class="fas fa-chevron-right arrow-icon"></i>
+                      }
+                    </div>
+                  </button>
+                }
+              </div>
+            </div>
+          </section>
+        }
       </div>
 
-      <!-- Actions en bas -->
-      <div class="bottom-actions">
-        <button (click)="voirReservation()" class="btn btn-outline">
-          <i class="fas fa-calendar-check"></i>
-          Voir la réservation
-        </button>
-        <button (click)="telechargerPdf()" class="btn btn-primary">
-          <i class="fas fa-download"></i>
-          Télécharger le PDF
-        </button>
-      </div>
+      <!-- ==================== COLONNE DROITE (SIDEBAR STICKY) ==================== -->
+      <aside class="side-column">
+        <!-- 1. CARTE FINANCIÈRE ARDOISE & OR -->
+        <section class="finance-summary-card">
+          <div class="finance-card-header">
+            <span class="finance-eyebrow">Détail Comptable</span>
+            <h2>
+              <i class="fas fa-calculator"></i>
+              Montants de la Facture
+            </h2>
+          </div>
 
+          <div class="finance-rows">
+            <div class="finance-row">
+              <span>Montant Hors Taxes (HT)</span>
+              <strong>{{ formatMontant(facture.montantHT) }}</strong>
+            </div>
+
+            @if (facture.montantRemise && facture.montantRemise > 0) {
+              <div class="finance-row discount">
+                <span>
+                  <i class="fas fa-tag"></i> Remise appliquée
+                </span>
+                <strong>-{{ formatMontant(facture.montantRemise) }}</strong>
+              </div>
+            }
+
+            <div class="finance-row">
+              <span>TVA</span>
+              <strong>{{ formatMontant(facture.montantTVA) }}</strong>
+            </div>
+
+            <div class="finance-divider"></div>
+
+            <div class="finance-row total">
+              <span>Total Net TTC</span>
+              <strong class="gold-amount">{{ formatMontant(facture.montantTTC) }}</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. SUIVI DES ENCAISSEMENTS (RÉSERVATION) -->
+        @if (reservation) {
+          <section class="panel-card payment-tracking-card">
+            <div class="panel-header">
+              <div class="panel-title">
+                <span class="panel-icon gold"><i class="fas fa-wallet"></i></span>
+                <div>
+                  <h2>Suivi des Paiements</h2>
+                  <p>État financier de la réservation</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-body">
+              <div class="progress-header">
+                <span>Taux d'encaissement</span>
+                <strong>{{ pourcentagePaiement }}%</strong>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [class.complete]="reservation.paiementComplet"
+                  [style.width.%]="pourcentagePaiement"
+                ></div>
+              </div>
+
+              <div class="payment-metrics">
+                <div class="metric-row">
+                  <span>Total réservation</span>
+                  <strong>{{ formatMontant(reservation.montantTotal) }}</strong>
+                </div>
+
+                <div class="metric-row paid">
+                  <span>Montant encaissé</span>
+                  <strong>{{ formatMontant(reservation.montantPaye || 0) }}</strong>
+                </div>
+
+                <div class="metric-row" [class.due]="!reservation.paiementComplet">
+                  <span>Reste à régler</span>
+                  <strong>{{ formatMontant(reservation.montantRestant) }}</strong>
+                </div>
+              </div>
+
+              <div
+                class="payment-banner"
+                [class.complete]="reservation.paiementComplet"
+                [class.partial]="!reservation.paiementComplet"
+              >
+                @if (reservation.paiementComplet) {
+                  <i class="fas fa-check-circle"></i>
+                  <span>Réservation intégralement réglée</span>
+                } @else {
+                  <i class="fas fa-hourglass-half"></i>
+                  <span>Règlement partiel ou en attente</span>
+                }
+              </div>
+
+              <button
+                type="button"
+                (click)="voirReservation()"
+                class="btn-outline-full"
+              >
+                <i class="fas fa-calendar-check"></i>
+                <span>Ouvrir le dossier réservation</span>
+              </button>
+            </div>
+          </section>
+        }
+      </aside>
     </div>
   }
 </div>

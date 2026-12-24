@@ -46,6 +46,25 @@ export interface ReclamationResponse {
   codeReservation?: string;
 }
 
+export interface ReclamationSuiviPublic {
+  codeReclamation: string;
+  dateReclamation: string;
+  objet: string;
+  descriptionReclamation: string;
+  statutReclamation: StatutReclamation;
+  typeReclamation: TypeReclamation;
+  prioriteReclamation: PrioriteReclamation;
+  pieceJointe?: string;
+  reponse?: string;
+  dateReponse?: string;
+  codeReservation?: string;
+}
+
+export interface SuiviOtpResponse {
+  message: string;
+  expiresInSeconds: number;
+  cooldownSeconds: number;
+}
 /**
  * DTO pour traiter une réclamation
  */

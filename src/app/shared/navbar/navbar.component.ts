@@ -1,72 +1,82 @@
-// src/app/shared/navbar/navbar.component.ts
-
-import {Component, OnInit, OnDestroy, inject, PLATFORM_ID} from '@angular/core';
-import {CommonModule, isPlatformBrowser, NgOptimizedImage} from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
+import { Component, HostListener, PLATFORM_ID, inject } from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { PanierService } from '../../services/panier.service';
-import { Subject, takeUntil } from 'rxjs';
-import {ProfileDropdownComponent} from './profile-dropdown/profile-dropdown.component';
-import {NotificationPanelComponent} from '../notification-panel/notification-panel.component';
+import { ProfileDropdownComponent } from './profile-dropdown/profile-dropdown.component';
+import { NotificationPanelComponent } from '../notification-panel/notification-panel.component';
 
 @Component({
   selector: 'app-navbar',
   standalone: true,
-  imports: [CommonModule, RouterModule, ProfileDropdownComponent, NgOptimizedImage, NotificationPanelComponent],
+  imports: [
+    CommonModule,
+    RouterModule,
+    ProfileDropdownComponent,
+    NotificationPanelComponent
+  ],
   templateUrl: './navbar.component.html',
-  styleUrls: ['./navbar.component.scss']
+  styleUrl: './navbar.component.scss'
 })
-export class NavbarComponent implements OnInit, OnDestroy {
+export class NavbarComponent {
   private authService = inject(AuthService);
-  private panierService = inject(PanierService);
   private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
 
-  // Observable pour la réactivité automatique
   isAuthenticated$ = this.authService.isAuthenticated$;
-  currentUser$ = this.authService.currentUser$;
+  isMobileMenuOpen = false;
+  isScrolled = false;
 
-userName : string | null = null;
-
-  private destroy$ = new Subject<void>();
-
-  ngOnInit(): void {
-    // S'abonner aux changements d'authentification pour logger
-    this.currentUser$.pipe(
-      takeUntil(this.destroy$)
-    ).subscribe(user => {
-      this.userName = user ? `${user.prenom} ${user.nom}` : 'Utilisateur';
-    });
+  @HostListener('window:scroll')
+  onWindowScroll(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.isScrolled = window.scrollY > 12;
+    }
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
+  @HostListener('document:keydown.escape')
+  onEscapePress(): void {
+    if (this.isMobileMenuOpen) {
+      this.closeMobileMenu();
+    }
   }
 
-  /**
-   * Naviguer vers la connexion
-   */
-  goToLogin(): void {
-    this.router.navigate(['/auth/login']);
-
+  toggleMobileMenu(): void {
+    this.isMobileMenuOpen = !this.isMobileMenuOpen;
   }
 
-  /**
-   * Naviguer vers l'inscription
-   */
-  goToRegister(): void {
-    this.router.navigate(['/auth/register']);
-
+  closeMobileMenu(): void {
+    this.isMobileMenuOpen = false;
   }
 
   scrollToSection(sectionId: string): void {
-    // Vérifier que nous sommes côté client
-    if (isPlatformBrowser(this.platformId)) {
-      const element = document.getElementById(sectionId);
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
+    this.closeMobileMenu();
+
+    if (!isPlatformBrowser(this.platformId)) return;
+
+    const currentPath = this.router.url.split('#')[0].split('?')[0];
+    if (currentPath === '/home' || currentPath === '/') {
+      this.performSmoothScroll(sectionId);
+    } else {
+      this.router.navigate(['/home']).then(() => {
+        setTimeout(() => this.performSmoothScroll(sectionId), 120);
+      });
     }
+  }
+
+  private performSmoothScroll(sectionId: string): void {
+    const element = document.getElementById(sectionId);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
+  goToLogin(): void {
+    this.closeMobileMenu();
+    this.router.navigate(['/auth/login']);
+  }
+
+  goToRegister(): void {
+    this.closeMobileMenu();
+    this.router.navigate(['/auth/register']);
   }
 }

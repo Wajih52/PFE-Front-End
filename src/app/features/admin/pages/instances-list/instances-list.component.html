@@ -1,409 +1,662 @@
-<!-- src/app/features/admin/pages/instances-list/instances-list.component.html -->
-
 <div class="instances-container">
-  <!-- En-tête -->
-  <div class="header">
-    <div class="header-content">
-      <h1>
-        <span class="material-symbols-outlined md-48 cl-dark">shoppingmode</span> Gestion des Instances
-        <span *ngIf="nomProduitFilter" class="product-filter-badge">
-          {{ nomProduitFilter }}
-        </span>
-      </h1>
-      <div class="header-actions">
-        <button *ngIf="idProduitFilter" class="btn btn-secondary" (click)="goToProducts()">
-          <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span> <strong>Retour aux produits</strong>
-        </button>
-        <button class="btn btn-primary" (click)="goToCreate()">
-          <span class="material-symbols-outlined  cl-dark">add</span> Nouvelle Instance
-        </button>
+  <!-- EN-TÊTE ARDOISE & OR -->
+  <header class="page-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">qr_code_2</span>
+      </div>
+      <div>
+        <div class="title-row">
+          <h1>Gestion des Instances</h1>
+          <span *ngIf="nomProduitFilter" class="product-filter-badge">
+            {{ nomProduitFilter }}
+          </span>
+        </div>
+        <p class="subtitle">
+          Suivi unitaire par numéro de série, QR code, état physique et maintenance du matériel
+        </p>
       </div>
     </div>
-  </div>
 
-  <!-- Statistiques -->
-  <div class="stats-cards">
-    <div class="stat-card stat-total">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">package_2</span></div>
-      <div class="stat-info">
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-icon-refresh"
+        (click)="loadInstances()"
+        [disabled]="isLoading"
+        title="Actualiser la liste">
+        <span class="material-symbols-outlined" [class.spin]="isLoading">refresh</span>
+      </button>
+
+      <button
+        *ngIf="idProduitFilter"
+        type="button"
+        class="btn-header-secondary"
+        (click)="goToProducts()">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Retour aux produits</span>
+      </button>
+
+      <button type="button" class="btn-header-primary" (click)="goToCreate()">
+        <span class="material-symbols-outlined">add</span>
+        <span>Nouvelle instance</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- CARTES KPI INTERACTIVES -->
+  <section class="stats-grid">
+    <div
+      class="stat-card stat-total"
+      [class.selected]="filterKpi === 'ALL' && !filterStatut"
+      (click)="filtrerParKpi('ALL')"
+      title="Afficher toutes les instances">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">inventory_2</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats.total }}</div>
-        <div class="stat-label">Total instances</div>
+        <div class="stat-label">Total parc</div>
       </div>
     </div>
 
-    <div class="stat-card stat-disponible">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">check_box</span></div>
-      <div class="stat-info">
+    <div
+      class="stat-card stat-disponible"
+      [class.selected]="filterKpi === 'DISPONIBLE'"
+      (click)="filtrerParKpi('DISPONIBLE')"
+      title="Filtrer les instances disponibles">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats.disponibles }}</div>
         <div class="stat-label">Disponibles</div>
       </div>
     </div>
 
-    <div class="stat-card stat-reserve">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">progress_activity</span></div>
-      <div class="stat-info">
-        <div class="stat-value">{{ stats.reserves }}</div>
-        <div class="stat-label">En Utilisation</div>
+    <div
+      class="stat-card stat-location"
+      [class.selected]="filterKpi === 'EN_LOCATION'"
+      (click)="filtrerParKpi('EN_LOCATION')"
+      title="Filtrer les instances réservées, en livraison ou chez le client">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">local_shipping</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.enLocation }}</div>
+        <div class="stat-label">En location / réservées</div>
       </div>
     </div>
 
-    <div class="stat-card stat-maintenance">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">build</span></div>
-      <div class="stat-info">
+    <div
+      class="stat-card stat-maintenance"
+      [class.selected]="filterKpi === 'EN_MAINTENANCE'"
+      (click)="filtrerParKpi('EN_MAINTENANCE')"
+      title="Filtrer les instances actuellement en maintenance">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">build</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats.enMaintenance }}</div>
         <div class="stat-label">En maintenance</div>
       </div>
     </div>
 
-    <div class="stat-card stat-hors-service">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">cancel</span></div>
-      <div class="stat-info">
+    <div
+      class="stat-card stat-hors-service"
+      [class.selected]="filterKpi === 'HORS_SERVICE'"
+      (click)="filtrerParKpi('HORS_SERVICE')"
+      title="Filtrer les instances hors service">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">block</span>
+      </div>
+      <div class="stat-content">
         <div class="stat-value">{{ stats.horsService }}</div>
         <div class="stat-label">Hors service</div>
       </div>
     </div>
-  </div>
 
-  <!-- Message d'erreur -->
-  <div *ngIf="errorMessage" class="alert alert-error">
-    <span class="material-symbols-outlined cl-warning">warning</span> {{ errorMessage }}
-  </div>
-
-  <!-- Filtres et recherche -->
-  <div class="filters-section">
-    <div class="search-bar">
-      <input
-        type="text"
-        [(ngModel)]="searchTerm"
-        (ngModelChange)="applyFilters()"
-        placeholder="🔍 Rechercher par numéro de série, produit..."
-        class="form-control"
-      />
+    <div
+      class="stat-card stat-perdu"
+      [class.selected]="filterKpi === 'PERDU'"
+      (click)="filtrerParKpi('PERDU')"
+      title="Filtrer les instances déclarées perdues">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">search_off</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.perdus }}</div>
+        <div class="stat-label">Perdues</div>
+      </div>
     </div>
+  </section>
 
-    <div class="filters">
-      <select
-        [(ngModel)]="filterStatut"
-        (ngModelChange)="applyFilters()"
-        class="form-select"
-      >
-        <option value="">Tous les statuts</option>
-        <option *ngFor="let statut of statutsList" [value]="statut">
-          {{ StatutInstanceLabels[statut] }}
-        </option>
-      </select>
-
-      <input
-        type="text"
-        [(ngModel)]="filterProduit"
-        (ngModelChange)="applyFilters()"
-        placeholder="Filtrer par produit..."
-        class="form-control"
-      />
-
-      <button class="btn btn-secondary" (click)="resetFilters()">
-        <span class="material-symbols-outlined  cl-info">autorenew</span> Réinitialiser
-      </button>
-    </div>
-  </div>
-
-  <!-- Résultats -->
-  <div class="results-info">
-    <p>
-      <strong>{{ filteredInstances.length }}</strong> instance(s) trouvée(s)
-      <span *ngIf="filteredInstances.length !== allInstances.length">
-        sur {{ allInstances.length }} au total
+  <!-- BANDEAU ALERTE MAINTENANCE PRÉVENTIVE -->
+  <div *ngIf="stats.maintenanceRequise > 0" class="maintenance-alert-bar">
+    <div class="alert-left">
+      <span class="material-symbols-outlined">notification_important</span>
+      <span>
+        <strong>{{ stats.maintenanceRequise }}</strong> instance(s) ont une date de maintenance échue ou prévue sous 7 jours.
       </span>
-    </p>
-    <div class="pagination-controls">
-      <label>
-        Afficher
-        <select [(ngModel)]="itemsPerPage" (ngModelChange)="onItemsPerPageChange()" class="form-select-sm">
-          <option [value]="10">10</option>
-          <option [value]="25">25</option>
-          <option [value]="50">50</option>
-          <option [value]="100">100</option>
-        </select>
-        par page
-      </label>
     </div>
+    <button
+      type="button"
+      class="btn-alert-filter"
+      [class.active]="filterKpi === 'MAINTENANCE_REQUISE'"
+      (click)="filtrerParKpi('MAINTENANCE_REQUISE')">
+      {{ filterKpi === 'MAINTENANCE_REQUISE' ? 'Afficher tout' : 'Voir les instances concernées' }}
+    </button>
   </div>
 
-  <!-- Tableau des instances -->
-  <div class="table-container">
-    <div *ngIf="isLoading" class="loading">
-      <div class="spinner"></div>
-      <p>Chargement des instances...</p>
+  <!-- ZONE DE FILTRAGE -->
+  <section class="card filters-card">
+    <div class="filters-grid" [class.single-product-mode]="!!idProduitFilter">
+      <div class="filter-field search-field">
+        <label>Recherche</label>
+        <div class="input-with-icon">
+          <span class="material-symbols-outlined">search</span>
+          <input
+            type="text"
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilters()"
+            placeholder="N° série, produit, réservation, observation..." />
+          <button
+            *ngIf="searchTerm"
+            type="button"
+            class="clear-input"
+            (click)="searchTerm = ''; applyFilters()"
+            title="Effacer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="filter-field">
+        <label>Statut opérationnel</label>
+        <select [(ngModel)]="filterStatut" (ngModelChange)="onStatutSelectChange()">
+          <option value="">Tous les statuts</option>
+          <option *ngFor="let statut of statutsList" [value]="statut">
+            {{ getStatutLabel(statut) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label>État physique</label>
+        <select [(ngModel)]="filterEtatPhysique" (ngModelChange)="applyFilters()">
+          <option value="">Tous les états</option>
+          <option *ngFor="let etat of etatsPhysiquesList" [value]="etat">
+            {{ getEtatPhysiqueLabel(etat) }}
+          </option>
+        </select>
+      </div>
+
+      <div *ngIf="!idProduitFilter" class="filter-field">
+        <label>Produit associé</label>
+        <input
+          type="text"
+          [(ngModel)]="filterProduit"
+          (ngModelChange)="applyFilters()"
+          placeholder="Nom ou code produit..." />
+      </div>
+
+      <div class="filter-actions">
+        <button
+          type="button"
+          class="btn-reset"
+          (click)="resetFilters()"
+          [disabled]="!hasActiveFilters()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- MESSAGE D'ERREUR -->
+  <div *ngIf="errorMessage" class="alert-banner error">
+    <span class="material-symbols-outlined">error</span>
+    <span>{{ errorMessage }}</span>
+  </div>
+
+  <!-- TABLEAU PRINCIPAL -->
+  <section class="card table-card">
+    <div class="table-toolbar">
+      <div class="results-summary">
+        <strong>{{ filteredInstances.length }}</strong> instance(s) affichée(s)
+        <span *ngIf="filteredInstances.length !== allInstances.length" class="muted">
+          sur {{ allInstances.length }} au total
+        </span>
+      </div>
+
+      <div class="page-size-selector">
+        <label for="itemsPerPageSelect">Afficher</label>
+        <select
+          id="itemsPerPageSelect"
+          [(ngModel)]="itemsPerPage"
+          (ngModelChange)="onItemsPerPageChange()">
+          <option [ngValue]="10">10</option>
+          <option [ngValue]="25">25</option>
+          <option [ngValue]="50">50</option>
+          <option [ngValue]="100">100</option>
+        </select>
+        <span>par page</span>
+      </div>
     </div>
 
-    <table *ngIf="!isLoading" class="table">
-      <thead>
-      <tr>
-        <th (click)="sortBy('numeroSerie')" class="sortable">
-          Numéro de série
-          <span *ngIf="sortColumn === 'numeroSerie'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-        </th>
-        <th (click)="sortBy('nomProduit')" class="sortable">
-          Produit
-          <span *ngIf="sortColumn === 'nomProduit'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-        </th>
-        <th (click)="sortBy('statut')" class="sortable">
-          Statut
-          <span *ngIf="sortColumn === 'statut'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-        </th>
-        <th>Etat Physique</th>
-        <th>Commentaire</th>
-        <th (click)="sortBy('dateAcquisition')" class="sortable">
-          Date d'ajout
-          <span *ngIf="sortColumn === 'dateAcquisition'">
-              {{ sortDirection === 'asc' ? '▲' : '▼' }}
-            </span>
-        </th>
-        <th>Maintenance</th>
-        <th>Actions</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr *ngFor="let instance of paginatedInstances" (click)="goToDetails(instance)" class="clickable-row">
-        <td>
-          <code class="numero-serie">{{ instance.numeroSerie }}</code>
-        </td>
-        <td>
-          <strong>{{ instance.nomProduit }}</strong>
-          <br>
-        </td>
-        <td>
-            <span class="status-badge" [ngClass]="getStatutClass(instance.statut)">
-              {{ StatutInstanceLabels[instance.statut] }}
-            </span>
-        </td>
-        <td>
-           <span class="status-badge" [ngClass]="getEtatPhysiqueClass(instance.etatPhysique)">
-                              {{ EtatPhysiqueLabels[instance.etatPhysique] }}
-                       </span>
-        </td>
-        <td>
-          <small *ngIf="instance.observation" class="text-muted">
-            {{ instance.observation | slice:0:30 }}{{ instance.observation.length > 30 ? '...' : '' }}
-          </small>
-          <span *ngIf="!instance.observation" class="text-muted">-</span>
-        </td>
-        <td>
-          {{ instance.dateAcquisition | date:'dd/MM/yyyy' }}
-          <br>
-          <small class="text-muted">par <strong>{{ instance.ajoutPar }}</strong></small>
-        </td>
-        <td>
-          <div *ngIf="instance.statut === StatutInstance.EN_MAINTENANCE" class="maintenance-info">
-            <span class="maintenance-badge"><span class="material-symbols-outlined  cl-dark">build</span> En maintenance</span>
-            <small *ngIf="instance.dateDerniereMaintenance">
-              Sortie Le : {{ instance.dateDerniereMaintenance | date:'dd/MM/yyyy' }}
-            </small>
-          </div>
-          <span *ngIf="instance.statut !== StatutInstance.EN_MAINTENANCE" class="text-muted">-</span>
-        </td>
-        <td (click)="$event.stopPropagation()" class="actions-cell">
-          <div class="action-buttons">
-            <!-- Menu déroulant pour changement de statut -->
-            <div class="dropdown">
-              <button class="btn btn-sm btn-secondary dropdown-toggle">
-                <span class="material-symbols-outlined  cl-info">autorenew</span> Statut
-              </button>
-              <div class="dropdown-menu">
+    <div *ngIf="isLoading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Chargement des instances du parc...</p>
+    </div>
+
+    <div *ngIf="!isLoading" class="table-responsive">
+      <table class="instances-table">
+        <thead>
+        <tr>
+          <th (click)="sortBy('numeroSerie')" class="sortable">
+            <span>N° de série</span>
+            <span class="sort-indicator" *ngIf="sortColumn === 'numeroSerie'">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th (click)="sortBy('nomProduit')" class="sortable">
+            <span>Produit</span>
+            <span class="sort-indicator" *ngIf="sortColumn === 'nomProduit'">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th (click)="sortBy('statut')" class="sortable">
+            <span>Statut</span>
+            <span class="sort-indicator" *ngIf="sortColumn === 'statut'">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th>État physique</th>
+          <th>Observation</th>
+          <th (click)="sortBy('dateAcquisition')" class="sortable">
+            <span>Ajoutée le</span>
+            <span class="sort-indicator" *ngIf="sortColumn === 'dateAcquisition'">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th>Maintenance</th>
+          <th class="text-right">Actions</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        <tr
+          *ngFor="let instance of paginatedInstances"
+          (click)="goToDetails(instance)"
+          class="clickable-row"
+          [class.row-maintenance]="instance.statut === StatutInstance.EN_MAINTENANCE"
+          [class.row-inactive]="instance.statut === StatutInstance.HORS_SERVICE || instance.statut === StatutInstance.PERDU">
+          <td>
+            <div class="serial-cell">
+              <code class="numero-serie">{{ instance.numeroSerie }}</code>
+              <span *ngIf="instance.numeroReservation" class="res-tag" title="Réservation liée">
+                  <span class="material-symbols-outlined">event_note</span>
+                {{ instance.numeroReservation }}
+                </span>
+            </div>
+          </td>
+
+          <td>
+            <div class="product-cell">
+              <strong>{{ instance.nomProduit }}</strong>
+              <small *ngIf="instance.codeProduit">{{ instance.codeProduit }}</small>
+            </div>
+          </td>
+
+          <td>
+              <span class="status-badge" [ngClass]="getStatutClass(instance.statut)">
+                {{ getStatutLabel(instance.statut) }}
+              </span>
+          </td>
+
+          <td>
+              <span class="etat-badge" [ngClass]="getEtatPhysiqueClass(instance.etatPhysique)">
+                {{ getEtatPhysiqueLabel(instance.etatPhysique) }}
+              </span>
+          </td>
+
+          <td>
+              <span
+                *ngIf="instance.observation"
+                class="observation-text"
+                [title]="instance.observation">
+                {{ instance.observation | slice:0:36 }}{{ instance.observation.length > 36 ? '...' : '' }}
+              </span>
+            <span *ngIf="!instance.observation" class="muted">—</span>
+          </td>
+
+          <td>
+            <div class="date-cell">
+              <span>{{ instance.dateAcquisition | date:'dd/MM/yyyy' }}</span>
+              <small *ngIf="instance.ajoutPar">par {{ instance.ajoutPar }}</small>
+            </div>
+          </td>
+
+          <td>
+            <!-- Cas 1 : Actuellement en maintenance -->
+            <div *ngIf="instance.statut === StatutInstance.EN_MAINTENANCE" class="maintenance-cell in-progress">
+                <span class="maint-pill active">
+                  <span class="material-symbols-outlined">build</span>
+                  En cours
+                </span>
+              <small *ngIf="instance.motif" [title]="instance.motif">
+                {{ instance.motif | slice:0:28 }}{{ instance.motif.length > 28 ? '...' : '' }}
+              </small>
+            </div>
+
+            <!-- Cas 2 : Prochaine maintenance planifiée -->
+            <div
+              *ngIf="instance.statut !== StatutInstance.EN_MAINTENANCE && instance.dateProchaineMaintenance"
+              class="maintenance-cell"
+              [class.urgent]="isMaintenanceUrgente(instance)">
+                <span class="maint-date">
+                  <span class="material-symbols-outlined">
+                    {{ isMaintenanceUrgente(instance) ? 'warning' : 'event_available' }}
+                  </span>
+                  Prévue : {{ instance.dateProchaineMaintenance | date:'dd/MM/yyyy' }}
+                </span>
+              <small *ngIf="instance.dateDerniereMaintenance">
+                Dernière : {{ instance.dateDerniereMaintenance | date:'dd/MM/yyyy' }}
+              </small>
+            </div>
+
+            <!-- Cas 3 : Aucune info -->
+            <span
+              *ngIf="instance.statut !== StatutInstance.EN_MAINTENANCE && !instance.dateProchaineMaintenance"
+              class="muted">
+                —
+              </span>
+          </td>
+
+          <td (click)="$event.stopPropagation()" class="actions-cell">
+            <div class="action-buttons">
+              <!-- Dropdown changement rapide de statut -->
+              <div class="status-dropdown" *ngIf="peutChangerStatutSimple(instance)">
                 <button
-                  *ngFor="let statut of statutsFiltresDropdown"
-                  [disabled]="statut === instance.statut"
-                  (click)="changerStatut(instance, statut)"
-                  class="dropdown-item"
-                >
-                  {{ StatutInstanceLabels[statut] }}
+                  type="button"
+                  class="btn-action btn-status-toggle"
+                  (click)="toggleStatutMenu(instance.idInstance, $event)"
+                  title="Changer le statut">
+                  <span class="material-symbols-outlined">swap_horiz</span>
+                  <span>Statut</span>
+                </button>
+
+                <div
+                  *ngIf="openStatutMenuId === instance.idInstance"
+                  class="dropdown-menu-panel"
+                  (click)="$event.stopPropagation()">
+                  <button
+                    *ngFor="let statut of statutsFiltresDropdown"
+                    type="button"
+                    [disabled]="statut === instance.statut"
+                    (click)="changerStatut(instance, statut)"
+                    class="dropdown-item">
+                    <span class="dot" [ngClass]="getStatutClass(statut)"></span>
+                    <span>{{ getStatutLabel(statut) }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Envoyer en maintenance -->
+              <button
+                *ngIf="instance.statut === StatutInstance.DISPONIBLE || instance.statut === StatutInstance.HORS_SERVICE"
+                type="button"
+                class="btn-icon-action btn-maint"
+                (click)="openMaintenanceModal(instance)"
+                title="Envoyer en maintenance">
+                <span class="material-symbols-outlined">build</span>
+              </button>
+
+              <!-- Retour de maintenance -->
+              <button
+                *ngIf="instance.statut === StatutInstance.EN_MAINTENANCE"
+                type="button"
+                class="btn-icon-action btn-return-maint"
+                (click)="openRetourMaintenanceModal(instance)"
+                title="Enregistrer le retour de maintenance">
+                <span class="material-symbols-outlined">check_circle</span>
+              </button>
+
+              <!-- Détails & QR Code -->
+              <button
+                type="button"
+                class="btn-icon-action btn-view"
+                (click)="goToDetails(instance)"
+                title="Fiche détaillée & QR Code">
+                <span class="material-symbols-outlined">qr_code</span>
+              </button>
+
+              <!-- Modifier -->
+              <button
+                type="button"
+                class="btn-icon-action btn-edit"
+                (click)="goToEdit(instance)"
+                title="Modifier l'instance">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+
+              <!-- Historique mouvements -->
+              <button
+                type="button"
+                class="btn-icon-action btn-history"
+                (click)="goToHistoriqueInstance(instance)"
+                title="Historique des mouvements">
+                <span class="material-symbols-outlined">history</span>
+              </button>
+
+              <!-- Supprimer -->
+              <button
+                type="button"
+                class="btn-icon-action btn-delete"
+                (click)="deleteInstance(instance)"
+                title="Supprimer l'instance">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            </div>
+          </td>
+        </tr>
+
+        <!-- ÉTAT VIDE -->
+        <tr *ngIf="paginatedInstances.length === 0">
+          <td colspan="8" class="no-data">
+            <div class="empty-state">
+              <span class="material-symbols-outlined empty-icon">inventory_2</span>
+              <h3>Aucune instance trouvée</h3>
+              <p>
+                {{ hasActiveFilters()
+                ? 'Aucune instance ne correspond aux critères de filtrage sélectionnés.'
+                : 'Commencez par créer une première instance unitaire pour ce matériel.' }}
+              </p>
+              <div class="empty-actions">
+                <button
+                  *ngIf="hasActiveFilters()"
+                  type="button"
+                  class="btn-secondary-outline"
+                  (click)="resetFilters()">
+                  Réinitialiser les filtres
+                </button>
+                <button type="button" class="btn-primary-gold" (click)="goToCreate()">
+                  <span class="material-symbols-outlined">add</span>
+                  <span>Nouvelle instance</span>
                 </button>
               </div>
             </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
 
-            <!-- Bouton maintenance -->
-            <button
-              *ngIf="instance.statut === StatutInstance.DISPONIBLE||instance.statut=== StatutInstance.HORS_SERVICE"
-              class="btn btn-sm btn-warning"
-              (click)="openMaintenanceModal(instance)"
-              title="Envoyer en maintenance"
-            >
-              <span class="material-symbols-outlined  cl-dark">build</span>
-            </button>
-
-            <!-- Bouton retour de maintenance -->
-            <button
-              *ngIf="instance.statut === StatutInstance.EN_MAINTENANCE"
-              class="btn btn-sm btn-success"
-              (click)="openRetourMaintenanceModal(instance)"
-              title="Retour de maintenance"
-            >
-              ✅
-            </button>
-
-            <!-- Bouton éditer -->
-            <button
-              class="btn btn-sm btn-primary"
-              (click)="goToEdit(instance)"
-              title="Modifier"
-            >
-              <span class="material-symbols-outlined cl-dark">edit</span>
-            </button>
-
-            <button
-              class="btn btn-sm btn-info"
-              (click)="goToHistoriqueInstance(instance)"
-              title="Historique des mouvements"
-            >
-              <span class="material-symbols-outlined  cl-dark">book_5</span>
-            </button>
-
-            <!-- Bouton supprimer -->
-            <button
-              class="btn btn-sm btn-danger"
-              (click)="deleteInstance(instance)"
-              title="Supprimer"
-            >
-              <span class="material-symbols-outlined  cl-dark">delete</span>
-            </button>
-          </div>
-        </td>
-      </tr>
-
-      <tr *ngIf="paginatedInstances.length === 0">
-        <td colspan="7" class="no-data">
-          <div class="empty-state">
-            <div class="empty-icon"><span class="material-symbols-outlined md-48 cl-dark">package_2</span></div>
-            <p>Aucune instance trouvée</p>
-            <button class="btn btn-primary" (click)="goToCreate()">
-              <span class="material-symbols-outlined  cl-dark">add</span> Créer la première instance
-            </button>
-          </div>
-        </td>
-      </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Pagination -->
-  <div *ngIf="filteredInstances.length > 0" class="pagination">
-    <button
-      class="btn btn-sm btn-secondary"
-      [disabled]="currentPage === 1"
-      (click)="previousPage()"
-    >
-      <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span>  Précédent
-    </button>
-
-    <div class="page-numbers">
+    <!-- PAGINATION -->
+    <div *ngIf="!isLoading && filteredInstances.length > 0 && totalPages > 1" class="pagination-bar">
       <button
-        *ngFor="let page of [].constructor(totalPages); let i = index"
-        class="btn btn-sm"
-        [ngClass]="{'btn-primary': currentPage === i + 1, 'btn-secondary': currentPage !== i + 1}"
-        (click)="goToPage(i + 1)"
-      >
-        {{ i + 1 }}
+        type="button"
+        class="page-btn"
+        [disabled]="currentPage === 1"
+        (click)="previousPage()">
+        <span class="material-symbols-outlined">chevron_left</span>
+        <span>Précédent</span>
+      </button>
+
+      <div class="page-numbers">
+        <button
+          *ngFor="let page of pageNumbers"
+          type="button"
+          class="page-num"
+          [class.active]="currentPage === page"
+          (click)="goToPage(page)">
+          {{ page }}
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="page-btn"
+        [disabled]="currentPage === totalPages"
+        (click)="nextPage()">
+        <span>Suivant</span>
+        <span class="material-symbols-outlined">chevron_right</span>
+      </button>
+    </div>
+  </section>
+</div>
+
+<!-- ==========================================
+     MODALE 1 : ENVOYER EN MAINTENANCE
+========================================== -->
+<div *ngIf="showMaintenanceModal" class="modal-overlay" (click)="closeMaintenanceModal()">
+  <div class="modal-container" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <div class="modal-icon-box warning">
+          <span class="material-symbols-outlined">build</span>
+        </div>
+        <div>
+          <h2>Envoyer en maintenance</h2>
+          <p>Immobilisation technique de l'équipement</p>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-close" (click)="closeMaintenanceModal()" aria-label="Fermer">
+        <span class="material-symbols-outlined">close</span>
       </button>
     </div>
 
-    <button
-      class="btn btn-sm btn-secondary"
-      [disabled]="currentPage === totalPages"
-      (click)="nextPage()"
-    >
-      Suivant   <span class="material-symbols-outlined  cl-dark">arrow_right_alt</span>
-    </button>
-  </div>
-</div>
+    <form #maintenanceForm="ngForm" (ngSubmit)="envoyerEnMaintenance()">
+      <div class="modal-body">
+        <div class="instance-recap-box">
+          <div class="recap-item">
+            <span>Numéro de série</span>
+            <code>{{ instanceForMaintenance?.numeroSerie }}</code>
+          </div>
+          <div class="recap-item">
+            <span>Produit</span>
+            <strong>{{ instanceForMaintenance?.nomProduit }}</strong>
+          </div>
+        </div>
 
-<!-- Modal de maintenance -->
-<div *ngIf="showMaintenanceModal" class="modal-overlay" (click)="closeMaintenanceModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <h3><span class="material-symbols-outlined md-48 cl-dark">build</span> Envoyer en maintenance</h3>
-      <button class="close-btn" (click)="closeMaintenanceModal()">✖</button>
-    </div>
-    <div class="modal-body">
-      <p><strong>Instance :</strong> {{ instanceForMaintenance?.numeroSerie }}</p>
-      <p><strong>Produit :</strong> {{ instanceForMaintenance?.nomProduit }}</p>
-
-      <form #maintenanceForm="ngForm">
-        <div class="form-group">
-          <label for="motif">Motif de la maintenance *</label>
+        <div class="form-field">
+          <label for="motifMaintenance">Motif de la maintenance <span class="required">*</span></label>
           <textarea
-            id="motif"
+            id="motifMaintenance"
             name="motif"
-            #motif="ngModel"
             [(ngModel)]="maintenanceData.motif"
             required
             rows="3"
-            class="form-control"
-            placeholder="Décrivez la raison de la maintenance..."
-          ></textarea>
+            placeholder="Ex: Révision optique, remplacement câble d'alimentation, nettoyage capteur..."></textarea>
         </div>
-      </form>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-secondary" (click)="closeMaintenanceModal()">
-        Annuler
-      </button>
-      <button
-        class="btn btn-warning"
-        [disabled]="!maintenanceForm.valid"
-        (click)="envoyerEnMaintenance(maintenanceData.motif)"
-      >
-        <span class="material-symbols-outlined  cl-dark">build</span> Envoyer en maintenance
-      </button>
-    </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary-outline"
+          (click)="closeMaintenanceModal()"
+          [disabled]="isSubmittingModal">
+          Annuler
+        </button>
+        <button
+          type="submit"
+          class="btn-warning-solid"
+          [disabled]="!maintenanceForm.valid || !maintenanceData.motif.trim() || isSubmittingModal">
+          <span class="material-symbols-outlined">build</span>
+          <span>{{ isSubmittingModal ? 'Envoi...' : 'Confirmer la mise en maintenance' }}</span>
+        </button>
+      </div>
+    </form>
   </div>
 </div>
 
-<!-- Modal de Retour De maintenance -->
+<!-- ==========================================
+     MODALE 2 : RETOUR DE MAINTENANCE
+========================================== -->
 <div *ngIf="showRetourMaintenanceModal" class="modal-overlay" (click)="closeRetourMaintenanceModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
+  <div class="modal-container" (click)="$event.stopPropagation()">
     <div class="modal-header">
-      <h3><span class="material-symbols-outlined cl-dark">build</span>
-        <span class="material-symbols-outlined  cl-dark">undo</span> Retour De la maintenance</h3>
-      <button class="close-btn" (click)="closeRetourMaintenanceModal()">
-        <span class="material-symbols-outlined cl-dark">tab_close</span></button>
-    </div>
-    <div class="modal-body">
-      <p><strong>Instance :</strong> {{ instanceForRetourMaintenance?.numeroSerie }}</p>
-      <p><strong>Produit :</strong> {{ instanceForRetourMaintenance?.nomProduit }}</p>
-
-      <form #maintenanceForm="ngForm">
-        <div class="form-group">
-            <label for="dateProchain">Date de Prochain Maintenance prévue *</label>
-            <input
-              type="date"
-              id="dateProchain"
-              name="dateProchain"
-              #dateProchain="ngModel"
-              [(ngModel)]="retourMaintenanceData.dateProchaineMaintenance"
-              required
-              class="form-control"
-            />
+      <div class="modal-title-group">
+        <div class="modal-icon-box success">
+          <span class="material-symbols-outlined">check_circle</span>
         </div>
-      </form>
-    </div>
-    <div class="modal-footer">
-      <button class="btn btn-secondary" (click)="closeMaintenanceModal()">
-        Annuler
-      </button>
-      <button
-        class="btn btn-warning"
-        [disabled]="!maintenanceForm.valid"
-        (click)="retourDeMaintenance()"
-      >
-        <span class="material-symbols-outlined  cl-dark">undo</span> Retour De la maintenance
+        <div>
+          <h2>Retour de maintenance</h2>
+          <p>Remise en disponibilité du matériel</p>
+        </div>
+      </div>
+      <button type="button" class="btn-modal-close" (click)="closeRetourMaintenanceModal()" aria-label="Fermer">
+        <span class="material-symbols-outlined">close</span>
       </button>
     </div>
+
+    <form #retourForm="ngForm" (ngSubmit)="retourDeMaintenance()">
+      <div class="modal-body">
+        <div class="instance-recap-box">
+          <div class="recap-item">
+            <span>Numéro de série</span>
+            <code>{{ instanceForRetourMaintenance?.numeroSerie }}</code>
+          </div>
+          <div class="recap-item">
+            <span>Produit</span>
+            <strong>{{ instanceForRetourMaintenance?.nomProduit }}</strong>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="dateProchaineMaintenance">
+            Date de la prochaine maintenance préventive <span class="required">*</span>
+          </label>
+          <input
+            type="date"
+            id="dateProchaineMaintenance"
+            name="dateProchain"
+            [(ngModel)]="retourMaintenanceData.dateProchaineMaintenance"
+            [min]="tomorrowDate"
+            required />
+          <small class="field-hint">
+            La date doit être postérieure à aujourd'hui (par défaut : +4 mois).
+          </small>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button
+          type="button"
+          class="btn-secondary-outline"
+          (click)="closeRetourMaintenanceModal()"
+          [disabled]="isSubmittingModal">
+          Annuler
+        </button>
+        <button
+          type="submit"
+          class="btn-success-solid"
+          [disabled]="!retourForm.valid || isSubmittingModal">
+          <span class="material-symbols-outlined">check_circle</span>
+          <span>{{ isSubmittingModal ? 'Traitement...' : 'Remettre en service' }}</span>
+        </button>
+      </div>
+    </form>
   </div>
 </div>
-

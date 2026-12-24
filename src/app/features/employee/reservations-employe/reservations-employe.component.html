@@ -1,392 +1,1192 @@
-<!-- src/app/features/employee/reservations-employe/reservations-employe.component.html -->
-
-<div class="reservations-employe">
-  <div class="page-header">
-    <h1><span class="material-symbols-outlined md-48 cl-dark">event_note</span> Réservations</h1>
-    <p class="subtitle">Réservations où vous êtes affecté en tant que livreur</p>
-  </div>
-
-  <!-- Statistiques Rapides -->
-  <div class="stats-cards">
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">numbers</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().total }}</h3>
-        <p>Total réservations</p>
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">calendar_month</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().aVenir }}</h3>
-        <p>À venir</p>
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">schedule</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().enCours }}</h3>
-        <p>En cours</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Filtres -->
-  <div class="filters-section">
-    <div class="filter-group">
-      <label>Période :</label>
-      <div class="filter-buttons">
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'toutes'"
-          (click)="changerPeriode('toutes')">
-          Toutes
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'a-venir'"
-          (click)="changerPeriode('a-venir')">
-          À venir
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'en-cours'"
-          (click)="changerPeriode('en-cours')">
-          En cours
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'passees'"
-          (click)="changerPeriode('passees')">
-          Passées
-        </button>
-      </div>
-    </div>
-
-    <div class="filter-group">
-      <label>Statut :</label>
-      <div class="filter-buttons">
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === 'TOUS'"
-          (click)="changerStatut('TOUS')">
-          Tous
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === StatutReservation.EN_ATTENTE"
-          (click)="changerStatut(StatutReservation.EN_ATTENTE)">
-          En attente
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === StatutReservation.CONFIRME"
-          (click)="changerStatut(StatutReservation.CONFIRME)">
-          Confirmées
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === StatutReservation.ANNULE"
-          (click)="changerStatut(StatutReservation.ANNULE)">
-          Annulées
-        </button>
-      </div>
-    </div>
-
-    <div class="search-box">
-      <input
-        type="text"
-        placeholder="🔍 Rechercher par référence ou client..."
-        [value]="filtreRecherche()"
-        (input)="changerRecherche($event)"
-        class="search-input">
-    </div>
-  </div>
-
-  <!-- Loading State -->
-  <div *ngIf="isLoading()" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement des réservations...</p>
-  </div>
-
-  <!-- Liste des Réservations -->
-  <div *ngIf="!isLoading()" class="reservations-list">
-
-    <div *ngIf="reservationsFiltrees().length === 0" class="empty-state">
-      <p><span class="material-symbols-outlined md-36 cl-dark">inbox</span> Aucune réservation ne correspond à vos critères</p>
-    </div>
-
-    <div *ngFor="let reservation of reservationsFiltrees()"
-         class="reservation-card"
-         (click)="ouvrirModal(reservation)">
-
-      <div class="reservation-header">
-        <div class="reservation-ref">
-          <h3>{{ reservation.referenceReservation }}</h3>
-          <span class="badge" [ngClass]="getStatutClass(reservation.statutReservation)">
-            {{ getStatutLabel(reservation.statutReservation) }}
+<div class="reservations-page theme-employe">
+  <div class="reservations-container">
+    <!-- ==================== HERO ==================== -->
+    <header class="page-hero">
+      <div class="hero-left">
+        <div class="hero-meta">
+          <span class="role-badge">
+            <span class="material-symbols-outlined">badge</span>
+            <span>Espace Employé</span>
           </span>
+
+          <span
+            class="live-indicator"
+            [class.offline]="!realtimeConnecte()"
+            role="status"
+            [attr.title]="
+              realtimeConnecte()
+                ? 'Synchronisation temps réel active'
+                : 'Reconnexion WebSocket en cours'
+            "
+          >
+            <span class="live-dot"></span>
+            <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
+          </span>
+
+          @if (currentUser()?.poste) {
+            <span class="poste-chip">
+              <span class="material-symbols-outlined">work</span>
+              <span>{{ currentUser()?.poste }}</span>
+            </span>
+          }
         </div>
 
-        <div class="reservation-montant">
-          <span class="montant-label">Montant total</span>
-          <span class="montant-value">{{ formatMontant(reservation.montantTotal) }}</span>
-        </div>
+        <h1 class="hero-title">
+          @if (userDisplayName()) {
+            Mes réservations · <span class="user-name">{{ userDisplayName() }}</span>
+          } @else {
+            Mes Réservations
+          }
+        </h1>
+        <p class="hero-subtitle">
+          Consultez les réservations auxquelles vous êtes affecté en tant que livreur, vérifiez le matériel prévu et accédez rapidement aux tournées liées.
+        </p>
       </div>
 
-      <div class="reservation-body">
-        <div class="info-row">
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">person</span></span>
-            <div class="info-content">
-              <span class="label">Client</span>
-              <span class="value">{{ reservation.prenomClient }} {{ reservation.nomClient }}</span>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">mail</span></span>
-            <div class="info-content">
-              <span class="label">Email</span>
-              <span class="value">{{ reservation.emailClient }}</span>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">mobile</span></span>
-            <div class="info-content">
-              <span class="label">Téléphone</span>
-              <span class="value">{{ reservation.telephoneClient || 'Non renseigné' }}</span>
-            </div>
-          </div>
+      <div class="hero-right">
+        @if (lastUpdated()) {
+          <span class="sync-stamp">
+            <span class="material-symbols-outlined">schedule</span>
+            <span>Mis à jour à {{ lastUpdated() | date: 'HH:mm' }}</span>
+          </span>
+        }
+        <div class="hero-actions">
+          <a [routerLink]="['/employe/livraisons']" class="btn-hero btn-hero-outline">
+            <span class="material-symbols-outlined">local_shipping</span>
+            <span>Mes livraisons</span>
+          </a>
+          <a [routerLink]="['/employe/dashboard']" class="btn-hero btn-hero-outline">
+            <span class="material-symbols-outlined">dashboard</span>
+            <span>Tableau de bord</span>
+          </a>
+          <button
+            type="button"
+            class="btn-hero btn-hero-ghost"
+            (click)="chargerMesReservations(false)"
+            [disabled]="isLoading() || isRefreshing()"
+          >
+            <span
+              class="material-symbols-outlined"
+              [class.spin]="isLoading() || isRefreshing()"
+            >
+              refresh
+            </span>
+            <span>Actualiser</span>
+          </button>
         </div>
-
-        <div class="info-row">
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">calendar_month</span></span>
-            <div class="info-content">
-              <span class="label">Date début</span>
-              <span class="value">{{ formatDate(reservation.dateDebut) }}</span>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">calendar_month</span></span>
-            <div class="info-content">
-              <span class="label">Date fin</span>
-              <span class="value">{{ formatDate(reservation.dateFin) }}</span>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">timer</span></span>
-            <div class="info-content">
-              <span class="label">Durée</span>
-              <span class="value">{{ getNombreJours(reservation.dateDebut, reservation.dateFin) }} jour(s)</span>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined cl-dark">timer</span></span>
-            <div class="info-content">
-              <span class="label">Produits :</span>
-              <span class="value"> {{ reservation.lignesReservation.length }} article(s)</span>
-            </div>
-          </div>
-        </div>
-
       </div>
+    </header>
 
-      <div class="reservation-footer">
-        <span class="footer-info">
-          Créée le {{ formatDate(reservation.dateCreation) }}
-        </span>
-        <span class="link-arrow">→</span>
-      </div>
-    </div>
-  </div>
-</div>
-
-
-<!-- MODAL DES LIGNES DE RÉSERVATION -->
-
-
-@if (showModal() && reservationSelectionnee()) {
-  <div class="modal-overlay" (click)="fermerModal()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-
-      <!-- En-tête du modal -->
-      <div class="modal-header">
-        <div class="modal-title">
-          <i class="fas fa-list-alt"></i>
-          <h2>Détails de la réservation</h2>
-        </div>
-        <button class="btn-close" (click)="fermerModal()">
-          <i class="fas fa-times"></i>
+    <!-- ==================== ALERTE ERREUR ==================== -->
+    @if (errorMessage()) {
+      <div class="alert-banner alert-danger" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <span class="alert-text">{{ errorMessage() }}</span>
+        <button type="button" class="btn-retry" (click)="chargerMesReservations(false)">
+          <span class="material-symbols-outlined">refresh</span>
+          <span>Réessayer</span>
         </button>
       </div>
+    }
 
-      <!-- Info réservation -->
-      <div class="reservation-info">
-        <div class="info-badge">
-          <i class="fas fa-hashtag"></i>
-          {{ reservationSelectionnee()!.referenceReservation }}
+    <!-- ==================== KPI INTERACTIFS ==================== -->
+    <section class="kpi-grid" aria-label="Indicateurs des réservations">
+      <button
+        type="button"
+        class="kpi-card kpi-total"
+        [class.active]="!hasFiltresActifs()"
+        (click)="selectionnerKpi('TOUS')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">event_note</span>
         </div>
-        <div class="info-badge">
-          <i class="fas fa-user"></i>
-          {{ reservationSelectionnee()!.prenomClient }} {{ reservationSelectionnee()!.nomClient }}
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().total }}</span>
+          <span class="kpi-label">Total affectées</span>
+          <span class="kpi-hint">{{ stats().totalArticles }} ligne(s) produit</span>
         </div>
-        <div class="info-badge">
-          <i class="fas fa-calendar"></i>
-          {{ formatDate(reservationSelectionnee()!.dateDebut) }}
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-today"
+        [class.active]="filtrePeriode() === 'aujourdhui' && filtreStatut() === 'TOUS'"
+        (click)="selectionnerKpi('AUJOURDHUI')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">today</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().aujourdhui }}</span>
+          <span class="kpi-label">Aujourd'hui</span>
+          <span class="kpi-hint">Événements du jour</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-upcoming"
+        [class.active]="filtrePeriode() === 'a-venir' && filtreStatut() === 'TOUS'"
+        (click)="selectionnerKpi('A_VENIR')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">calendar_month</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().aVenir }}</span>
+          <span class="kpi-label">À venir</span>
+          <span class="kpi-hint">Prochaines dates</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-progress"
+        [class.active]="filtrePeriode() === 'en-cours' && filtreStatut() === 'TOUS'"
+        (click)="selectionnerKpi('EN_COURS')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">local_shipping</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().enCours }}</span>
+          <span class="kpi-label">En cours</span>
+          <span class="kpi-hint">Confirmées actives</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-balance"
+        [class.active]="filtreStatut() === 'A_PAYER'"
+        (click)="selectionnerKpi('A_PAYER')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">payments</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().aReglerCount }}</span>
+          <span class="kpi-label">Solde restant</span>
+          <span class="kpi-hint mono">{{ formatMontant(stats().montantRestantTotal) }}</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- ==================== BARRE DE FILTRES ==================== -->
+    <section class="card filters-card" aria-label="Filtres et recherche">
+      <div class="filters-top-row">
+        <div class="period-tabs" role="tablist" aria-label="Filtrer par période">
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'toutes'"
+            [attr.aria-selected]="filtrePeriode() === 'toutes'"
+            (click)="changerPeriode('toutes')"
+          >
+            <span>Toutes</span>
+            <span class="tab-count">{{ periodCounts().toutes }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'aujourdhui'"
+            [attr.aria-selected]="filtrePeriode() === 'aujourdhui'"
+            (click)="changerPeriode('aujourdhui')"
+          >
+            <span>Aujourd'hui</span>
+            <span class="tab-count">{{ periodCounts().aujourdhui }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'a-venir'"
+            [attr.aria-selected]="filtrePeriode() === 'a-venir'"
+            (click)="changerPeriode('a-venir')"
+          >
+            <span>À venir</span>
+            <span class="tab-count">{{ periodCounts().aVenir }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'en-cours'"
+            [attr.aria-selected]="filtrePeriode() === 'en-cours'"
+            (click)="changerPeriode('en-cours')"
+          >
+            <span>En cours</span>
+            <span class="tab-count">{{ periodCounts().enCours }}</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'passees'"
+            [attr.aria-selected]="filtrePeriode() === 'passees'"
+            (click)="changerPeriode('passees')"
+          >
+            <span>Passées</span>
+            <span class="tab-count">{{ periodCounts().passees }}</span>
+          </button>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+          <button
+            type="button"
+            class="toggle-btn"
+            [class.active]="modeAffichage() === 'cartes'"
+            (click)="changerModeAffichage('cartes')"
+            title="Vue cartes"
+          >
+            <span class="material-symbols-outlined">grid_view</span>
+            <span>Cartes</span>
+          </button>
+          <button
+            type="button"
+            class="toggle-btn"
+            [class.active]="modeAffichage() === 'tableau'"
+            (click)="changerModeAffichage('tableau')"
+            title="Vue tableau"
+          >
+            <span class="material-symbols-outlined">view_list</span>
+            <span>Tableau</span>
+          </button>
         </div>
       </div>
 
-      <!-- Corps du modal - Liste des lignes -->
-      <div class="modal-body">
-        <h3 class="section-title">
-          <i class="fas fa-boxes"></i>
-          Produits réservés ({{ reservationSelectionnee()!.lignesReservation.length }})
-        </h3>
+      <div class="filters-controls-row">
+        <div class="search-box">
+          <span class="material-symbols-outlined search-icon">search</span>
+          <input
+            type="text"
+            [ngModel]="filtreRecherche()"
+            (ngModelChange)="changerRecherche($event)"
+            placeholder="Rechercher par référence (RES-...), client, téléphone, produit, code ou n° de série..."
+            aria-label="Rechercher une réservation"
+          />
+          @if (filtreRecherche()) {
+            <button
+              type="button"
+              class="btn-clear-search"
+              (click)="changerRecherche('')"
+              aria-label="Effacer la recherche"
+            >
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
+        </div>
 
-        <div class="lignes-container">
-          @for (ligne of reservationSelectionnee()!.lignesReservation; track ligne.idLigneReservation) {
-            <div class="ligne-card">
+        <div class="sort-group">
+          <label for="tri-reservations" class="sort-label" title="Trier par">
+            <span class="material-symbols-outlined">sort</span>
+          </label>
+          <select
+            id="tri-reservations"
+            [ngModel]="triSelectionne()"
+            (ngModelChange)="changerTri($event)"
+          >
+            <option value="date-desc">Date début (plus récentes)</option>
+            <option value="date-asc">Date début (plus proches)</option>
+            <option value="creation-desc">Création (récentes)</option>
+            <option value="montant-desc">Montant (décroissant)</option>
+            <option value="reste-desc">Reste à régler (décroissant)</option>
+            <option value="client-asc">Client (A → Z)</option>
+          </select>
+        </div>
 
-              <!-- En-tête de la ligne -->
-              <div class="ligne-header">
-                <div class="produit-info">
-                  <i class="fas fa-cube"></i>
-                  <strong>{{ ligne.nomProduit }}</strong>
+        @if (hasFiltresActifs()) {
+          <button type="button" class="btn-reset" (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            <span>Réinitialiser</span>
+          </button>
+        }
+      </div>
+
+      <div class="status-pills" aria-label="Filtrer par statut">
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'TOUS'"
+          (click)="changerStatut('TOUS')"
+        >
+          <span>Tous</span>
+          <span class="pill-count">{{ stats().total }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'CONFIRME'"
+          (click)="changerStatut('CONFIRME')"
+        >
+          <span>Confirmées</span>
+          <span class="pill-count">{{ stats().confirmees }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'EN_ATTENTE'"
+          (click)="changerStatut('EN_ATTENTE')"
+        >
+          <span>En attente</span>
+          <span class="pill-count">{{ stats().enAttente }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'TERMINE'"
+          (click)="changerStatut('TERMINE')"
+        >
+          <span>Terminées</span>
+          <span class="pill-count">{{ stats().terminees }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'ANNULE'"
+          (click)="changerStatut('ANNULE')"
+        >
+          <span>Annulées</span>
+          <span class="pill-count">{{ stats().annulees }}</span>
+        </button>
+        @if (stats().aReglerCount > 0) {
+          <button
+            type="button"
+            class="status-pill pill-balance"
+            [class.active]="filtreStatut() === 'A_PAYER'"
+            (click)="changerStatut('A_PAYER')"
+          >
+            <span class="material-symbols-outlined">payments</span>
+            <span>Reste à régler</span>
+            <span class="pill-count">{{ stats().aReglerCount }}</span>
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- ==================== RÉSULTATS ==================== -->
+    @if (isLoading()) {
+      <section class="card state-card" role="status" aria-live="polite">
+        <div class="spinner"></div>
+        <p>Chargement de vos réservations affectées...</p>
+      </section>
+    } @else if (reservationsFiltrees().length === 0) {
+      <section class="card state-card empty-state">
+        <span class="material-symbols-outlined empty-icon">inbox</span>
+        <h3>Aucune réservation trouvée</h3>
+        <p>
+          @if (hasFiltresActifs()) {
+            Aucune de vos réservations ne correspond aux filtres ou à la recherche en cours.
+          } @else {
+            Vous n'êtes encore affecté à aucune réservation pour le moment.
+          }
+        </p>
+        @if (hasFiltresActifs()) {
+          <button type="button" class="btn-primary-soft" (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>Afficher toutes mes réservations</span>
+          </button>
+        }
+      </section>
+    } @else {
+      <div class="results-summary">
+        <span class="results-left">
+          Affichage de <strong>{{ indexDebut() }}</strong>–<strong>{{ indexFin() }}</strong>
+          sur <strong>{{ reservationsFiltrees().length }}</strong> réservation(s)
+        </span>
+        @if (hasFiltresActifs()) {
+          <span class="results-badge">Filtres actifs</span>
+        }
+      </div>
+
+      <!-- ==================== VUE CARTES ==================== -->
+      @if (modeAffichage() === 'cartes') {
+        <section class="reservations-grid" aria-label="Liste des réservations en cartes">
+          @for (reservation of reservationsPaginees(); track reservation.idReservation) {
+            <article
+              class="reservation-card"
+              [class]="getStatutResClass(reservation.statutReservation)"
+              (click)="ouvrirModal(reservation)"
+            >
+              <div class="card-accent"></div>
+
+              <div class="card-top">
+                <div class="card-ref-group">
+                  <span class="ref-badge mono">{{ reservation.referenceReservation }}</span>
+                  <button
+                    type="button"
+                    class="btn-copy-ref"
+                    (click)="copierReference(reservation.referenceReservation, $event)"
+                    title="Copier la référence"
+                    aria-label="Copier la référence"
+                  >
+                    <span class="material-symbols-outlined">content_copy</span>
+                  </button>
+                  @if (getBadgeTemporel(reservation); as badge) {
+                    <span class="time-badge" [class]="badge.cssClass">{{ badge.label }}</span>
+                  }
                 </div>
-                <div
-                  class="statut-livraison-badge"
-                  [style.background-color]="getStatutLivraisonColor(ligne.statutLivraisonLigne)">
-                  {{ getStatutLivraisonLabel(ligne.statutLivraisonLigne) }}
+
+                <div class="card-badges">
+                  <span
+                    class="status-badge"
+                    [class]="getStatutResClass(reservation.statutReservation)"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ getStatutResIcon(reservation.statutReservation) }}
+                    </span>
+                    <span>{{ getStatutResLabel(reservation.statutReservation) }}</span>
+                  </span>
+
+                  @if (reservation.statutLivraisonRes) {
+                    <span
+                      class="status-badge liv-pill"
+                      [class]="getStatutLivraisonClass(reservation.statutLivraisonRes)"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ getStatutLivraisonIcon(reservation.statutLivraisonRes) }}
+                      </span>
+                      <span>{{ getStatutLivraisonLabel(reservation.statutLivraisonRes) }}</span>
+                    </span>
+                  }
                 </div>
               </div>
 
-              <!-- Détails de la ligne -->
-              <div class="ligne-details">
+              <div class="card-body">
+                <!-- Client + Montant -->
+                <div class="client-finance-row">
+                  <div class="client-block">
+                    <div class="client-avatar">{{ getClientInitials(reservation) }}</div>
+                    <div class="client-info">
+                      <span class="client-name">{{ getNomCompletClient(reservation) }}</span>
+                      <div class="client-links">
+                        @if (getTelephoneClient(reservation); as tel) {
+                          <a
+                            [href]="'tel:' + tel"
+                            class="contact-chip mono"
+                            (click)="$event.stopPropagation()"
+                            title="Appeler le client"
+                          >
+                            <span class="material-symbols-outlined">call</span>
+                            <span>{{ tel }}</span>
+                          </a>
+                        }
+                        @if (reservation.emailClient) {
+                          <a
+                            [href]="'mailto:' + reservation.emailClient"
+                            class="contact-chip"
+                            (click)="$event.stopPropagation()"
+                            [title]="reservation.emailClient"
+                          >
+                            <span class="material-symbols-outlined">mail</span>
+                            <span>E-mail</span>
+                          </a>
+                        }
+                      </div>
+                    </div>
+                  </div>
 
-                <!-- Quantité -->
-                <div class="detail-item">
-                  <i class="fas fa-sort-numeric-up"></i>
-                  <span class="label">Quantité :</span>
-                  <span class="value">{{ ligne.quantite }}</span>
-                </div>
-
-                <!-- Prix unitaire -->
-                <div class="detail-item">
-                  <i class="fas fa-tag"></i>
-                  <span class="label">Prix unitaire :</span>
-                  <span class="value">{{ formatMontant(ligne.prixUnitaire) }}</span>
-                </div>
-
-                <!-- Sous-total -->
-                <div class="detail-item highlight">
-                  <i class="fas fa-calculator"></i>
-                  <span class="label">Sous-total :</span>
-                  <span class="value">{{ formatMontant(ligne.sousTotal) }}</span>
-                </div>
-
-                <!-- Période de location -->
-                <div class="detail-item period">
-                  <i class="fas fa-calendar-alt"></i>
-                  <span class="label">Période :</span>
-                  <span class="value">
-                    Du {{ formatDate(ligne.dateDebut) }} au {{ formatDate(ligne.dateFin) }}
-                  </span>
-                </div>
-
-                <!-- Type de produit -->
-                <div class="detail-item">
-                  <i class="fas fa-info-circle"></i>
-                  <span class="label">Type :</span>
-                  <span class="value">
-                    @if (ligne.typeProduit === 'AVEC_REFERENCE') {
-                      <span class="badge-type badge-reference">Avec référence</span>
-                    } @else {
-                      <span class="badge-type badge-quantite">En quantité</span>
+                  <div class="montant-box">
+                    <span class="montant-label">Total</span>
+                    <span class="montant-value mono">
+                      {{ formatMontant(reservation.montantTotal) }}
+                    </span>
+                    @if (aResteAPayer(reservation)) {
+                      <span class="reste-chip mono">
+                        Reste : {{ formatMontant(reservation.montantRestant) }}
+                      </span>
+                    } @else if (reservation.statutReservation !== 'ANNULE' && reservation.paiementComplet) {
+                      <span class="paid-chip">
+                        <span class="material-symbols-outlined">verified</span>
+                        <span>Soldée</span>
+                      </span>
                     }
+                  </div>
+                </div>
+
+                <!-- Période & Durée -->
+                <div class="meta-grid">
+                  <div class="meta-item">
+                    <span class="material-symbols-outlined meta-icon">calendar_month</span>
+                    <div class="meta-content">
+                      <span class="meta-label">Période de location</span>
+                      <span class="meta-value mono">
+                        {{ formatDate(reservation.dateDebut) }} → {{ formatDate(reservation.dateFin) }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div class="meta-item">
+                    <span class="material-symbols-outlined meta-icon">timer</span>
+                    <div class="meta-content">
+                      <span class="meta-label">Durée</span>
+                      <span class="meta-value">
+                        {{ getNombreJours(reservation.dateDebut, reservation.dateFin) }} jour(s)
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Aperçu matériel -->
+                <div class="materials-box">
+                  <div class="materials-header">
+                    <span class="material-symbols-outlined">inventory_2</span>
+                    <strong>{{ reservation.lignesReservation.length }} article(s) réservé(s)</strong>
+                  </div>
+                  <p class="materials-preview" [title]="getApercuProduits(reservation)">
+                    {{ getApercuProduits(reservation) }}
+                  </p>
+                </div>
+              </div>
+
+              <footer class="card-footer">
+                <span class="footer-meta">
+                  Créée le {{ formatDateCourte(reservation.dateCreation) }}
+                </span>
+
+                <div class="footer-actions">
+                  @if (getLivraisonsUniques(reservation); as livs) {
+                    @if (livs.length === 1) {
+                      <button
+                        type="button"
+                        class="btn-action btn-livraison"
+                        (click)="ouvrirLivraison(livs[0].idLivraison, $event)"
+                        [title]="'Ouvrir ' + livs[0].titreLivraison"
+                      >
+                        <span class="material-symbols-outlined">local_shipping</span>
+                        <span>Livraison</span>
+                      </button>
+                    } @else if (livs.length > 1) {
+                      <button
+                        type="button"
+                        class="btn-action btn-livraison"
+                        (click)="ouvrirModal(reservation); $event.stopPropagation()"
+                        title="Voir les livraisons associées"
+                      >
+                        <span class="material-symbols-outlined">local_shipping</span>
+                        <span>{{ livs.length }} livraisons</span>
+                      </button>
+                    }
+                  }
+
+                  <button
+                    type="button"
+                    class="btn-action btn-detail"
+                    (click)="ouvrirModal(reservation); $event.stopPropagation()"
+                  >
+                    <span>Détails</span>
+                    <span class="material-symbols-outlined">arrow_forward</span>
+                  </button>
+                </div>
+              </footer>
+            </article>
+          }
+        </section>
+      } @else {
+        <!-- ==================== VUE TABLEAU ==================== -->
+        <section class="card table-wrapper" aria-label="Liste des réservations en tableau">
+          <table class="reservations-table">
+            <thead>
+            <tr>
+              <th>Réservation</th>
+              <th>Client</th>
+              <th>Période</th>
+              <th>Articles</th>
+              <th>Statuts</th>
+              <th class="text-right">Montant</th>
+              <th class="text-right">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (reservation of reservationsPaginees(); track reservation.idReservation) {
+                <tr (click)="ouvrirModal(reservation)">
+                  <td>
+                    <div class="cell-stack">
+                      <span class="ref-badge mono">{{ reservation.referenceReservation }}</span>
+                      <div class="cell-inline">
+                        @if (getBadgeTemporel(reservation); as badge) {
+                          <span class="time-badge" [class]="badge.cssClass">
+                            {{ badge.label }}
+                          </span>
+                        }
+                        <span class="cell-sub">
+                          Créée {{ formatDateCourte(reservation.dateCreation) }}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="client-cell">
+                      <div class="client-avatar small">
+                        {{ getClientInitials(reservation) }}
+                      </div>
+                      <div class="cell-stack">
+                        <span class="cell-title">{{ getNomCompletClient(reservation) }}</span>
+                        @if (getTelephoneClient(reservation); as tel) {
+                          <a
+                            [href]="'tel:' + tel"
+                            class="cell-sub phone-link mono"
+                            (click)="$event.stopPropagation()"
+                          >
+                            {{ tel }}
+                          </a>
+                        } @else {
+                          <span class="cell-sub">{{ reservation.emailClient }}</span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="cell-stack">
+                      <span class="mono">
+                        <strong>{{ formatDate(reservation.dateDebut) }}</strong>
+                      </span>
+                      <span class="cell-sub mono">
+                        → {{ formatDate(reservation.dateFin) }}
+                        ({{ getNombreJours(reservation.dateDebut, reservation.dateFin) }} j)
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="cell-stack">
+                      <span class="cell-title">
+                        {{ reservation.lignesReservation.length }} article(s)
+                      </span>
+                      <span class="cell-sub truncate" [title]="getApercuProduits(reservation)">
+                        {{ getApercuProduits(reservation) }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="cell-stack badges-stack">
+                      <span
+                        class="status-badge"
+                        [class]="getStatutResClass(reservation.statutReservation)"
+                      >
+                        <span class="material-symbols-outlined">
+                          {{ getStatutResIcon(reservation.statutReservation) }}
+                        </span>
+                        <span>{{ getStatutResLabel(reservation.statutReservation) }}</span>
+                      </span>
+                      @if (reservation.statutLivraisonRes) {
+                        <span
+                          class="status-badge liv-pill"
+                          [class]="getStatutLivraisonClass(reservation.statutLivraisonRes)"
+                        >
+                          <span class="material-symbols-outlined">
+                            {{ getStatutLivraisonIcon(reservation.statutLivraisonRes) }}
+                          </span>
+                          <span>
+                            {{ getStatutLivraisonLabel(reservation.statutLivraisonRes) }}
+                          </span>
+                        </span>
+                      }
+                    </div>
+                  </td>
+
+                  <td class="text-right">
+                    <div class="cell-stack align-end">
+                      <span class="cell-amount mono">
+                        {{ formatMontant(reservation.montantTotal) }}
+                      </span>
+                      @if (aResteAPayer(reservation)) {
+                        <span class="reste-chip small mono">
+                          Reste {{ formatMontant(reservation.montantRestant) }}
+                        </span>
+                      } @else if (reservation.statutReservation !== 'ANNULE' && reservation.paiementComplet) {
+                        <span class="paid-chip small">Soldée</span>
+                      }
+                    </div>
+                  </td>
+
+                  <td class="text-right" (click)="$event.stopPropagation()">
+                    <div class="table-actions">
+                      @if (getLivraisonsUniques(reservation); as livs) {
+                        @if (livs.length === 1) {
+                          <button
+                            type="button"
+                            class="icon-btn btn-livraison"
+                            (click)="ouvrirLivraison(livs[0].idLivraison, $event)"
+                            [title]="'Ouvrir ' + livs[0].titreLivraison"
+                          >
+                            <span class="material-symbols-outlined">local_shipping</span>
+                          </button>
+                        }
+                      }
+                      <button
+                        type="button"
+                        class="icon-btn btn-detail"
+                        (click)="ouvrirModal(reservation)"
+                        title="Voir les détails"
+                      >
+                        <span class="material-symbols-outlined">visibility</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+
+      <!-- ==================== PAGINATION ==================== -->
+      <nav class="card pagination-bar" aria-label="Pagination">
+        <div class="pagination-info">
+          <span>Afficher</span>
+          <select
+            class="page-size-select"
+            [ngModel]="pageSize()"
+            (ngModelChange)="changerTaillePage($event)"
+            aria-label="Nombre de réservations par page"
+          >
+            <option [ngValue]="6">6</option>
+            <option [ngValue]="12">12</option>
+            <option [ngValue]="24">24</option>
+          </select>
+          <span>par page</span>
+        </div>
+
+        <div class="page-buttons">
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="page() <= 1"
+            (click)="allerPage(page() - 1)"
+            aria-label="Page précédente"
+          >
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+          <span class="page-indicator mono">
+            Page <strong>{{ page() }}</strong> / {{ nombrePages() }}
+          </span>
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="page() >= nombrePages()"
+            (click)="allerPage(page() + 1)"
+            aria-label="Page suivante"
+          >
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </div>
+      </nav>
+    }
+  </div>
+</div>
+
+<!-- ==================== MODAL DÉTAILS DE LA RÉSERVATION ==================== -->
+@if (showModal() && reservationSelectionnee(); as res) {
+  <div
+    class="modal-overlay theme-employe"
+    (click)="fermerModal()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-reservation-title"
+  >
+    <div class="modal-content" (click)="$event.stopPropagation()">
+      <!-- En-tête modal -->
+      <div class="modal-header">
+        <div class="modal-title-wrap">
+          <div class="modal-title-icon">
+            <span class="material-symbols-outlined">event_note</span>
+          </div>
+          <div class="modal-title-content">
+            <h2 id="modal-reservation-title">Détails de la réservation</h2>
+            <div class="modal-subtitle-row">
+              <span class="modal-ref mono">{{ res.referenceReservation }}</span>
+              <button
+                type="button"
+                class="btn-copy-ref modal-copy-ref"
+                (click)="copierReference(res.referenceReservation, $event)"
+                title="Copier la référence"
+                aria-label="Copier la référence"
+              >
+                <span class="material-symbols-outlined">content_copy</span>
+              </button>
+              <span class="status-badge light" [class]="getStatutResClass(res.statutReservation)">
+                <span class="material-symbols-outlined">
+                  {{ getStatutResIcon(res.statutReservation) }}
+                </span>
+                <span>{{ getStatutResLabel(res.statutReservation) }}</span>
+              </span>
+              @if (res.statutLivraisonRes) {
+                <span
+                  class="status-badge light"
+                  [class]="getStatutLivraisonClass(res.statutLivraisonRes)"
+                >
+                  <span class="material-symbols-outlined">
+                    {{ getStatutLivraisonIcon(res.statutLivraisonRes) }}
+                  </span>
+                  <span>{{ getStatutLivraisonLabel(res.statutLivraisonRes) }}</span>
+                </span>
+              }
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn-close"
+          (click)="fermerModal()"
+          aria-label="Fermer la fenêtre"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- Barre infos client & période -->
+      <div class="modal-meta-bar">
+        <div class="meta-chip">
+          <span class="material-symbols-outlined">person</span>
+          <span>{{ getNomCompletClient(res) }}</span>
+        </div>
+
+        @if (getTelephoneClient(res); as tel) {
+          <a [href]="'tel:' + tel" class="meta-chip link mono">
+            <span class="material-symbols-outlined">call</span>
+            <span>{{ tel }}</span>
+          </a>
+        }
+
+        @if (res.emailClient) {
+          <a [href]="'mailto:' + res.emailClient" class="meta-chip link">
+            <span class="material-symbols-outlined">mail</span>
+            <span>{{ res.emailClient }}</span>
+          </a>
+        }
+
+        <div class="meta-chip period mono">
+          <span class="material-symbols-outlined">calendar_month</span>
+          <span>
+            {{ formatDate(res.dateDebut) }} → {{ formatDate(res.dateFin) }}
+            ({{ getNombreJours(res.dateDebut, res.dateFin) }} j)
+          </span>
+        </div>
+      </div>
+
+      <!-- Corps scrollable -->
+      <div class="modal-body">
+        <!-- Progression logistique -->
+        @if (getProgressionEtapes(res); as etapes) {
+          @if (etapes.length > 0) {
+            <div class="progress-stepper" aria-label="Avancement de la réservation">
+              @for (etape of etapes; track etape.label; let last = $last) {
+                <div class="step-item" [class]="etape.state">
+                  <div class="step-circle">
+                    <span class="material-symbols-outlined">{{ etape.icon }}</span>
+                  </div>
+                  <span class="step-label">{{ etape.label }}</span>
+                </div>
+                @if (!last) {
+                  <div class="step-line" [class.filled]="etape.state === 'done'"></div>
+                }
+              }
+            </div>
+          }
+        }
+
+        <!-- Raccourcis vers les livraisons liées -->
+        @if (livraisonsLieesModal().length > 0) {
+          <div class="linked-deliveries-box">
+            <div class="box-title">
+              <span class="material-symbols-outlined">local_shipping</span>
+              <span>Livraison(s) associée(s) ({{ livraisonsLieesModal().length }})</span>
+            </div>
+            <div class="deliveries-list">
+              @for (liv of livraisonsLieesModal(); track liv.idLivraison) {
+                <button
+                  type="button"
+                  class="delivery-shortcut"
+                  (click)="ouvrirLivraison(liv.idLivraison, $event)"
+                >
+                  <div class="delivery-info">
+                    <strong>{{ liv.titreLivraison }}</strong>
+                    <small>{{ liv.nbLignes }} ligne(s) rattachée(s)</small>
+                  </div>
+                  <div class="delivery-right">
+                    <span
+                      class="status-badge"
+                      [class]="getStatutLivraisonClass(liv.statut)"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ getStatutLivraisonIcon(liv.statut) }}
+                      </span>
+                      <span>{{ getStatutLivraisonLabel(liv.statut) }}</span>
+                    </span>
+                    <span class="material-symbols-outlined delivery-arrow">open_in_new</span>
+                  </div>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Observations globales -->
+        @if (res.observationsClient || res.commentaireAdmin) {
+          <div class="notes-grid">
+            @if (res.observationsClient) {
+              <div class="note-card note-client">
+                <span class="note-title">
+                  <span class="material-symbols-outlined">chat</span>
+                  <span>Observations client</span>
+                </span>
+                <p>{{ res.observationsClient }}</p>
+              </div>
+            }
+            @if (res.commentaireAdmin) {
+              <div class="note-card note-admin">
+                <span class="note-title">
+                  <span class="material-symbols-outlined">admin_panel_settings</span>
+                  <span>Note agence</span>
+                </span>
+                <p>{{ res.commentaireAdmin }}</p>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- En-tête section produits + recherche -->
+        <div class="section-header-row">
+          <h3 class="section-title">
+            <span class="material-symbols-outlined">inventory_2</span>
+            <span>Produits réservés ({{ res.lignesReservation.length }})</span>
+          </h3>
+
+          @if (res.lignesReservation.length > 2) {
+            <div class="modal-search">
+              <span class="material-symbols-outlined">search</span>
+              <input
+                type="text"
+                [ngModel]="rechercheProduitModal()"
+                (ngModelChange)="rechercheProduitModal.set($event)"
+                placeholder="Filtrer un article ou n° de série..."
+              />
+              @if (rechercheProduitModal()) {
+                <button
+                  type="button"
+                  class="btn-clear-mini"
+                  (click)="rechercheProduitModal.set('')"
+                  aria-label="Effacer le filtre produit"
+                >
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Liste des lignes de réservation -->
+        @if (lignesModalFiltrees().length === 0) {
+          <div class="modal-empty-lines">
+            <span class="material-symbols-outlined">search_off</span>
+            <span>Aucun article ne correspond à « {{ rechercheProduitModal() }} ».</span>
+          </div>
+        } @else {
+          <div class="lignes-container">
+            @for (ligne of lignesModalFiltrees(); track ligne.idLigneReservation) {
+              <div class="ligne-card">
+                <div class="ligne-header">
+                  <div class="produit-identity">
+                    <div class="produit-thumb">
+                      @if (getImageUrl(ligne.imageProduit) && !aErreurImage(ligne.idLigneReservation)) {
+                        <img
+                          [src]="getImageUrl(ligne.imageProduit)"
+                          [alt]="ligne.nomProduit"
+                          (error)="onImageError(ligne.idLigneReservation)"
+                        />
+                      } @else {
+                        <span class="material-symbols-outlined">inventory_2</span>
+                      }
+                    </div>
+                    <div class="produit-title-block">
+                      <strong>{{ ligne.nomProduit }}</strong>
+                      <div class="produit-tags">
+                        @if (ligne.codeProduit) {
+                          <span class="code-chip mono">{{ ligne.codeProduit }}</span>
+                        }
+                        <span
+                          class="type-chip"
+                          [class.type-ref]="ligne.typeProduit === 'AVEC_REFERENCE'"
+                        >
+                          {{
+                            ligne.typeProduit === 'AVEC_REFERENCE'
+                              ? 'Avec référence'
+                              : 'En quantité'
+                          }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <span
+                    class="status-badge"
+                    [class]="getStatutLivraisonClass(ligne.statutLivraisonLigne)"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ getStatutLivraisonIcon(ligne.statutLivraisonLigne) }}
+                    </span>
+                    <span>{{ getStatutLivraisonLabel(ligne.statutLivraisonLigne) }}</span>
                   </span>
                 </div>
 
-                <!-- Instances (si produit avec référence) -->
+                <div class="ligne-metrics">
+                  <div class="metric-cell">
+                    <span class="metric-label">Quantité</span>
+                    <span class="metric-value mono">{{ ligne.quantite }}</span>
+                  </div>
+                  <div class="metric-cell">
+                    <span class="metric-label">Prix unitaire</span>
+                    <span class="metric-value mono">{{ formatMontant(ligne.prixUnitaire) }}</span>
+                  </div>
+                  <div class="metric-cell">
+                    <span class="metric-label">Période ({{ getNombreJours(ligne.dateDebut, ligne.dateFin) }} j)</span>
+                    <span class="metric-value mono">
+                      {{ formatDateCourte(ligne.dateDebut) }} → {{ formatDateCourte(ligne.dateFin) }}
+                    </span>
+                  </div>
+                  <div class="metric-cell metric-highlight">
+                    <span class="metric-label">Sous-total</span>
+                    <span class="metric-value mono">{{ formatMontant(ligne.sousTotal) }}</span>
+                  </div>
+                </div>
+
                 @if (ligne.typeProduit === 'AVEC_REFERENCE' && ligne.numerosSeries && ligne.numerosSeries.length > 0) {
-                  <div class="detail-item instances">
-                    <i class="fas fa-barcode"></i>
-                    <span class="label">Références :</span>
-                    <div class="instances-list">
-                      @for (instance of ligne.numerosSeries; track instance) {
-                        <span class="instance-badge">{{ instance }}</span>
+                  <div class="serial-section">
+                    <span class="serial-label">
+                      <span class="material-symbols-outlined">qr_code_2</span>
+                      <span>Numéros de série ({{ ligne.numerosSeries.length }}) :</span>
+                    </span>
+                    <div class="serial-list">
+                      @for (sn of ligne.numerosSeries; track sn) {
+                        <span class="serial-chip mono">{{ sn }}</span>
                       }
                     </div>
                   </div>
                 }
 
-                <!-- Statut détaillé -->
-                @if (ligne.statutLivraisonLigne === 'LIVREE' || ligne.statutLivraisonLigne === 'RETOURNEE') {
-                  <div class="detail-item success-info">
-                    <i class="fas fa-check-circle"></i>
-                    @if (ligne.statutLivraisonLigne === 'LIVREE') {
-                      <span> Produit livré au client</span>
-                    } @else {
-                      <span> Produit retourné par le client</span>
-                    }
+                @if (ligne.observations) {
+                  <div class="ligne-obs">
+                    <span class="material-symbols-outlined">sticky_note_2</span>
+                    <span>{{ ligne.observations }}</span>
                   </div>
                 }
 
-                @if (ligne.statutLivraisonLigne === 'EN_COURS') {
-                  <div class="detail-item warning-info">
-                    <i class="fas fa-truck"></i>
-                    <span><span class="material-symbols-outlined cl-dark">local_shipping</span> Livraison en cours</span>
+                @if (ligne.idLivraison) {
+                  <div class="ligne-footer">
+                    <button
+                      type="button"
+                      class="ligne-delivery-link"
+                      (click)="ouvrirLivraison(ligne.idLivraison, $event)"
+                    >
+                      <span class="material-symbols-outlined">local_shipping</span>
+                      <span>{{ ligne.titreLivraison || ('Livraison #' + ligne.idLivraison) }}</span>
+                      <span class="material-symbols-outlined">arrow_forward</span>
+                    </button>
                   </div>
                 }
-
-                @if (ligne.statutLivraisonLigne === 'EN_ATTENTE') {
-                  <div class="detail-item info-info">
-                    <i class="fas fa-clock"></i>
-                    <span><span class="material-symbols-outlined cl-dark">schedule</span> En attente de livraison</span>
-                  </div>
-                }
-
               </div>
-
-            </div>
-          }
-        </div>
+            }
+          </div>
+        }
 
         <!-- Résumé financier -->
         <div class="resume-financier">
-          <div class="resume-item">
-            <span class="label">Montant total :</span>
-            <span class="value total">{{ formatMontant(reservationSelectionnee()!.montantTotal) }}</span>
+          <div class="resume-header">
+            <div class="resume-title">
+              <span class="material-symbols-outlined">receipt_long</span>
+              <span>Résumé financier</span>
+            </div>
+            @if (res.modePaiementRes) {
+              <span class="mode-chip">{{ getModePaiementLabel(res.modePaiementRes) }}</span>
+            }
           </div>
-          <div class="resume-item">
-            <span class="label">Montant payé :</span>
-            <span class="value paye">{{ formatMontant(reservationSelectionnee()!.montantPaye || 0)}}</span>
+
+          <div class="payment-progress">
+            <div class="progress-bar">
+              <div
+                class="progress-fill"
+                [style.width.%]="getPourcentagePaye(res)"
+              ></div>
+            </div>
+            <span class="progress-text mono">{{ getPourcentagePaye(res) }}% réglé</span>
           </div>
-          <div class="resume-item">
-            <span class="label">Montant restant :</span>
-            <span class="value restant">{{ formatMontant(reservationSelectionnee()!.montantRestant||0) }}</span>
+
+          <div class="resume-grid">
+            @if ((res.remiseMontant || 0) > 0) {
+              <div class="resume-item">
+                <span class="label">Montant initial</span>
+                <span class="value mono muted">{{ formatMontant(res.montantOriginal) }}</span>
+              </div>
+              <div class="resume-item">
+                <span class="label">
+                  Remise
+                  @if (res.remisePourcentage) {
+                    ({{ res.remisePourcentage }}%)
+                  }
+                </span>
+                <span class="value mono discount">-{{ formatMontant(res.remiseMontant) }}</span>
+              </div>
+            }
+
+            <div class="resume-item">
+              <span class="label">Montant total</span>
+              <span class="value mono total">{{ formatMontant(res.montantTotal) }}</span>
+            </div>
+
+            <div class="resume-item">
+              <span class="label">Montant payé</span>
+              <span class="value mono paye">{{ formatMontant(res.montantPaye || 0) }}</span>
+            </div>
+
+            <div class="resume-item">
+              <span class="label">Montant restant</span>
+              <span
+                class="value mono"
+                [class.restant]="aResteAPayer(res)"
+                [class.paye]="!aResteAPayer(res)"
+              >
+                {{ formatMontant(res.montantRestant || 0) }}
+              </span>
+            </div>
           </div>
         </div>
-
       </div>
 
       <!-- Pied du modal -->
       <div class="modal-footer">
-        <button
-          class="btn btn-primary"
-          (click)="fermerModal()">
-          <i class="fas fa-check"></i>
-          Fermer
-        </button>
-      </div>
+        <span class="modal-created">
+          <span class="material-symbols-outlined">schedule</span>
+          <span>Créée le {{ formatDateTime(res.dateCreation) }}</span>
+        </span>
 
+        <div class="modal-footer-actions">
+          @if (livraisonsLieesModal().length === 1) {
+            <button
+              type="button"
+              class="btn-modal btn-modal-outline"
+              (click)="ouvrirLivraison(livraisonsLieesModal()[0].idLivraison, $event)"
+            >
+              <span class="material-symbols-outlined">local_shipping</span>
+              <span>Ouvrir la livraison</span>
+            </button>
+          }
+          <button type="button" class="btn-modal btn-modal-primary" (click)="fermerModal()">
+            <span class="material-symbols-outlined">check</span>
+            <span>Fermer</span>
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 }

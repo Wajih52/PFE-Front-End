@@ -1,74 +1,617 @@
-<div class="avis-edit-container">
-  <div class="avis-edit-card">
-    <h1><span class="material-symbols-outlined md-48 cl-dark">edit</span> Modifier mon avis</h1>
+<div class="avis-edit-page theme-client">
+  <div class="avis-edit-shell">
+    <!-- FIL D'ARIANE -->
+    <nav class="breadcrumb-bar" aria-label="Fil d'Ariane">
+      <button type="button" class="back-pill" (click)="goBack()">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Mes avis</span>
+      </button>
 
-    @if (loading()) {
-      <div class="loading">Chargement...</div>
-    } @else if (errorMessage()) {
-      <div class="error-message">{{ errorMessage() }}</div>
-    } @else if (avisForm) {
-      <form [formGroup]="avisForm" (ngSubmit)="onSubmit()">
-
-        <!-- Info Produit -->
-        @if (avisActuel()) {
-          <div class="produit-info-box">
-            <strong>Produit :</strong> {{ avisActuel()!.nomProduit }}
-            <br>
-            <small>{{ avisActuel()!.codeProduit }}</small>
-          </div>
+      <span class="crumb-sep">/</span>
+      <span class="crumb-current">
+        @if (idAvis > 0) {
+          Modifier l’avis #{{ idAvis }}
+        } @else {
+          Modifier mon avis
         }
+      </span>
+    </nav>
 
-        <!-- Note (Étoiles) -->
-        <div class="form-group">
-          <label>Note <span class="required">*</span></label>
-          <div class="stars-container">
-            @for (star of [1, 2, 3, 4, 5]; track star) {
-              <span
-                class="star"
-                [class.active]="star <= selectedNote()"
-                (click)="setNote(star)"
-                (mouseenter)="hoverNote.set(star)"
-                (mouseleave)="hoverNote.set(0)">
-                    {{ star <= (hoverNote() || selectedNote()) ? '★' : '☆' }}
-                  </span>
-            }
-          </div>
-          @if (avisForm.get('note')?.invalid && avisForm.get('note')?.touched) {
-            <small class="error">La note est obligatoire</small>
+    <!-- EN-TÊTE -->
+    <header class="page-hero">
+      <div class="hero-copy">
+        <span class="hero-eyebrow">
+          <span class="material-symbols-outlined">rate_review</span>
+          <span>Espace client · Évaluation</span>
+        </span>
+        <h1>Modifier mon avis</h1>
+        <p class="hero-subtitle">
+          Ajustez votre note et votre retour d’expérience tant que votre avis est en attente de modération par notre équipe.
+        </p>
+      </div>
+
+      @if (avisActuel(); as avis) {
+        <div class="hero-meta">
+          <span class="status-pill" [ngClass]="getStatutClass(avis.statut)">
+            <span class="material-symbols-outlined">{{ getStatutIcon(avis.statut) }}</span>
+            <span>{{ getStatutLabel(avis.statut) }}</span>
+          </span>
+          @if (avis.dateAvis) {
+            <span class="hero-date">
+              Déposé le {{ avis.dateAvis | date:'dd/MM/yyyy à HH:mm' }}
+            </span>
           }
         </div>
+      }
+    </header>
 
-        <!-- Commentaire -->
-        <div class="form-group">
-          <label>Commentaire (optionnel)</label>
-          <textarea
-            formControlName="commentaire"
-            rows="5"
-            placeholder="Modifiez votre commentaire..."
-            maxlength="1000">
-              </textarea>
-          <small class="char-count">
-            {{ avisForm.get('commentaire')?.value?.length || 0 }} / 1000
-          </small>
-        </div>
+    <!-- CONTENU PRINCIPAL SELON L'ÉTAT -->
+    @switch (etatPage()) {
+      <!-- CHARGEMENT -->
+      @case ('loading') {
+        <section class="state-card">
+          <div class="loading-spinner"></div>
+          <h2>Chargement de votre avis...</h2>
+          <p>Nous récupérons votre évaluation et les détails de l’article concerné.</p>
+        </section>
+      }
 
-        <!-- Actions -->
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" (click)="goBack()">
-            Annuler
-          </button>
-          <button
-            type="submit"
-            class="btn btn-primary"
-            [disabled]="avisForm.invalid || submitting()">
-            {{ submitting() ? 'Enregistrement...' : 'Enregistrer les modifications' }}
-          </button>
-        </div>
-      </form>
-    }
+      <!-- ID INVALIDE -->
+      @case ('invalid') {
+        <section class="state-card state-warning">
+          <div class="state-icon-circle">
+            <span class="material-symbols-outlined">link_off</span>
+          </div>
+          <h2>Lien invalide</h2>
+          <p>{{ pageErrorMessage() }}</p>
+          <div class="state-actions">
+            <a routerLink="/client/mes-avis" class="btn btn-gold">
+              <span class="material-symbols-outlined">arrow_back</span>
+              <span>Retour à mes avis</span>
+            </a>
+          </div>
+        </section>
+      }
 
-    @if (successMessage()) {
-      <div class="success-message">{{ successMessage() }}</div>
+      <!-- AVIS INTROUVABLE -->
+      @case ('notFound') {
+        <section class="state-card state-warning">
+          <div class="state-icon-circle">
+            <span class="material-symbols-outlined">search_off</span>
+          </div>
+          <h2>Avis introuvable</h2>
+          <p>{{ pageErrorMessage() }}</p>
+          <div class="state-actions">
+            <a routerLink="/client/mes-avis" class="btn btn-gold">
+              <span class="material-symbols-outlined">list_alt</span>
+              <span>Consulter mes avis</span>
+            </a>
+          </div>
+        </section>
+      }
+
+      <!-- ERREUR DE CHARGEMENT -->
+      @case ('error') {
+        <section class="state-card state-danger">
+          <div class="state-icon-circle">
+            <span class="material-symbols-outlined">cloud_off</span>
+          </div>
+          <h2>Chargement impossible</h2>
+          <p>{{ pageErrorMessage() }}</p>
+          <div class="state-actions">
+            <button type="button" class="btn btn-soft" (click)="goBack()">
+              <span class="material-symbols-outlined">arrow_back</span>
+              <span>Mes avis</span>
+            </button>
+            <button type="button" class="btn btn-gold" (click)="chargerAvis(false)">
+              <span class="material-symbols-outlined">refresh</span>
+              <span>Réessayer</span>
+            </button>
+          </div>
+        </section>
+      }
+
+      <!-- AVIS VERROUILLÉ (DÉJÀ MODÉRÉ) -->
+      @case ('locked') {
+        @if (avisActuel(); as avis) {
+          <section class="locked-card">
+            <div class="locked-header">
+              <div class="locked-icon-circle">
+                <span class="material-symbols-outlined">lock</span>
+              </div>
+              <div>
+                <h2>Modification non disponible</h2>
+                <p>
+                  @if (modereEnDirect()) {
+                    Cet avis vient d’être traité par notre équipe pendant votre consultation.
+                  } @else {
+                    Seuls les avis en attente de modération peuvent être modifiés.
+                  }
+                </p>
+              </div>
+              <span class="status-pill" [ngClass]="getStatutClass(avis.statut)">
+                <span class="material-symbols-outlined">{{ getStatutIcon(avis.statut) }}</span>
+                <span>{{ getStatutLabel(avis.statut) }}</span>
+              </span>
+            </div>
+
+            <div class="locked-summary">
+              <div class="locked-product-row">
+                <div>
+                  <span class="meta-label">Article évalué</span>
+                  <h3>{{ avis.nomProduit }}</h3>
+                  @if (avis.codeProduit) {
+                    <span class="code-chip">{{ avis.codeProduit }}</span>
+                  }
+                </div>
+                <div class="locked-stars" [attr.aria-label]="'Note ' + avis.note + ' sur 5'">
+                  @for (star of etoiles; track star) {
+                    <span
+                      class="material-symbols-outlined star-static"
+                      [class.filled]="star <= avis.note">
+                      star
+                    </span>
+                  }
+                  <strong>{{ avis.note }}/5</strong>
+                </div>
+              </div>
+
+              <div class="locked-comment-box">
+                @if (avis.commentaire) {
+                  <p>{{ avis.commentaire }}</p>
+                } @else {
+                  <p class="muted-italic">Aucun commentaire écrit n’a été associé à cette note.</p>
+                }
+              </div>
+
+              @if (avis.commentaireModeration) {
+                <div class="moderation-feedback" [ngClass]="getStatutClass(avis.statut)">
+                  <span class="material-symbols-outlined">admin_panel_settings</span>
+                  <div>
+                    <div class="mod-head">
+                      <strong>Retour de l’équipe</strong>
+                      @if (avis.dateModeration) {
+                        <small>Le {{ avis.dateModeration | date:'dd/MM/yyyy à HH:mm' }}</small>
+                      }
+                    </div>
+                    <p>{{ avis.commentaireModeration }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="state-actions align-end">
+              <a
+                [routerLink]="['/produits', avis.idProduit, 'avis']"
+                class="btn btn-soft">
+                <span class="material-symbols-outlined">open_in_new</span>
+                <span>Avis du produit</span>
+              </a>
+              <a routerLink="/client/mes-avis" class="btn btn-gold">
+                <span class="material-symbols-outlined">arrow_back</span>
+                <span>Retour à mes avis</span>
+              </a>
+            </div>
+          </section>
+        }
+      }
+
+      <!-- SUCCÈS -->
+      @case ('success') {
+        @if (avisSauvegarde(); as saved) {
+          <section class="success-card">
+            <div class="success-icon-circle">
+              <span class="material-symbols-outlined">check_circle</span>
+            </div>
+            <h2>Modifications enregistrées</h2>
+            <p class="success-lead">
+              Votre avis sur <strong>{{ saved.nomProduit }}</strong> a bien été mis à jour. Il reste en attente de validation par notre équipe.
+            </p>
+
+            <div class="saved-preview">
+              <div class="saved-stars">
+                @for (star of etoiles; track star) {
+                  <span
+                    class="material-symbols-outlined star-static"
+                    [class.filled]="star <= saved.note">
+                    star
+                  </span>
+                }
+                <strong>{{ saved.note }}/5</strong>
+              </div>
+              @if (saved.commentaire) {
+                <p class="saved-comment">« {{ saved.commentaire }} »</p>
+              } @else {
+                <p class="saved-comment muted-italic">Note enregistrée sans commentaire écrit.</p>
+              }
+            </div>
+
+            @if (redirectSeconds() > 0) {
+              <div class="redirect-banner">
+                <span class="material-symbols-outlined">schedule</span>
+                <span>Redirection vers vos avis dans <strong>{{ redirectSeconds() }} s</strong>...</span>
+                <button type="button" class="link-inline" (click)="annulerRedirection()">
+                  Rester ici
+                </button>
+              </div>
+            }
+
+            <div class="state-actions">
+              <button type="button" class="btn btn-soft" (click)="modifierEncore()">
+                <span class="material-symbols-outlined">edit</span>
+                <span>Modifier à nouveau</span>
+              </button>
+              <a routerLink="/client/mes-avis" class="btn btn-gold">
+                <span class="material-symbols-outlined">list_alt</span>
+                <span>Voir mes avis</span>
+              </a>
+            </div>
+          </section>
+        }
+      }
+
+      <!-- FORMULAIRE D'ÉDITION -->
+      @case ('ready') {
+        @if (avisActuel(); as avis) {
+          <div class="edit-grid">
+            <!-- COLONNE GAUCHE : FORMULAIRE -->
+            <form
+              [formGroup]="avisForm"
+              (ngSubmit)="onSubmit()"
+              class="card form-card"
+              novalidate>
+              <div class="card-head">
+                <div class="card-head-title">
+                  <span class="material-symbols-outlined icon-gold">edit_note</span>
+                  <h2>Votre évaluation</h2>
+                </div>
+                @if (aDesModifications()) {
+                  <span class="dirty-pill">
+                    <span class="dirty-dot"></span>
+                    <span>Non enregistré</span>
+                  </span>
+                } @else {
+                  <span class="saved-pill">À jour</span>
+                }
+              </div>
+
+              @if (submitError()) {
+                <div class="inline-alert" role="alert">
+                  <span class="material-symbols-outlined">error</span>
+                  <span>{{ submitError() }}</span>
+                </div>
+              }
+
+              <!-- SÉLECTEUR DE NOTE -->
+              <div class="form-section">
+                <div class="field-header">
+                  <label id="note-group-label">
+                    Note globale <span class="required">*</span>
+                  </label>
+                  @if (noteModifiee()) {
+                    <span class="diff-badge">
+                      {{ avis.note }}/5
+                      <span class="material-symbols-outlined">arrow_forward</span>
+                      {{ selectedNote() }}/5
+                    </span>
+                  }
+                </div>
+
+                <div
+                  class="rating-box"
+                  [class.has-error]="isFieldInvalid('note')"
+                  [class.shake]="noteErrorShake()">
+                  <div
+                    class="stars-group"
+                    role="radiogroup"
+                    aria-labelledby="note-group-label"
+                    (mouseleave)="hoverNote.set(0)">
+                    @for (star of etoiles; track star) {
+                      <button
+                        type="button"
+                        class="star-btn"
+                        role="radio"
+                        [attr.aria-checked]="selectedNote() === star"
+                        [attr.aria-label]="star + ' étoile' + (star > 1 ? 's' : '') + ' — ' + noteLabels[star].label"
+                        [class.active]="star <= noteActive()"
+                        [class.selected]="star <= selectedNote()"
+                        [disabled]="submitting() || deleting()"
+                        (click)="setNote(star)"
+                        (mouseenter)="hoverNote.set(star)"
+                        (keydown)="onStarKeydown($event, star)">
+                        <span class="material-symbols-outlined">star</span>
+                      </button>
+                    }
+                  </div>
+
+                  <div class="rating-caption">
+                    @if (noteInfo(); as info) {
+                      <strong class="rating-title">
+                        {{ noteActive() }}/5 · {{ info.label }}
+                      </strong>
+                      <span class="rating-desc">{{ info.desc }}</span>
+                    } @else {
+                      <span class="rating-placeholder">
+                        Cliquez sur une étoile pour évaluer cet article.
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                @if (isFieldInvalid('note')) {
+                  <p class="field-error">
+                    <span class="material-symbols-outlined">error</span>
+                    <span>Veuillez sélectionner une note entre 1 et 5 étoiles.</span>
+                  </p>
+                }
+              </div>
+
+              <!-- COMMENTAIRE -->
+              <div class="form-section">
+                <div class="field-header">
+                  <label for="commentaire-input">
+                    Commentaire <span class="optional-tag">(optionnel)</span>
+                  </label>
+                  <div class="comment-tools">
+                    @if (commentaireModifie()) {
+                      <span class="diff-badge subtle">Modifié</span>
+                    }
+                    @if (commentaireLength() > 0) {
+                      <button
+                        type="button"
+                        class="clear-text-btn"
+                        [disabled]="submitting() || deleting()"
+                        (click)="effacerCommentaire()">
+                        <span class="material-symbols-outlined">ink_eraser</span>
+                        <span>Effacer</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <textarea
+                  id="commentaire-input"
+                  formControlName="commentaire"
+                  rows="6"
+                  [maxlength]="maxCommentaireLength"
+                  placeholder="Partagez ce que vous avez apprécié : état du matériel, ponctualité de la livraison, qualité du service..."
+                  [class.invalid]="isFieldInvalid('commentaire')"></textarea>
+
+                <div class="textarea-footer">
+                  <span class="helper-hint">
+                    Votre commentaire sera visible après validation par notre équipe.
+                  </span>
+                  <span class="char-counter" [ngClass]="seuilCompteurClass()">
+                    {{ commentaireLength() }} / {{ maxCommentaireLength }}
+                  </span>
+                </div>
+
+                @if (isFieldInvalid('commentaire')) {
+                  <p class="field-error">
+                    <span class="material-symbols-outlined">error</span>
+                    <span>Le commentaire ne peut pas dépasser {{ maxCommentaireLength }} caractères.</span>
+                  </p>
+                }
+
+                <!-- SUGGESTIONS RAPIDES -->
+                <div class="suggestions-block">
+                  <span class="suggestions-label">
+                    <span class="material-symbols-outlined">auto_awesome</span>
+                    <span>Idées rapides à ajouter</span>
+                  </span>
+                  <div class="suggestions-list">
+                    @for (suggestion of suggestionsRapides; track suggestion) {
+                      <button
+                        type="button"
+                        class="suggestion-chip"
+                        [class.used]="estSuggestionUtilisee(suggestion)"
+                        [disabled]="submitting() || deleting() || estSuggestionUtilisee(suggestion)"
+                        (click)="ajouterSuggestion(suggestion)">
+                        <span class="material-symbols-outlined">
+                          {{ estSuggestionUtilisee(suggestion) ? 'check' : 'add' }}
+                        </span>
+                        <span>{{ suggestion }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <!-- BARRE D'ACTIONS -->
+              <div class="form-footer">
+                <div class="footer-left">
+                  <button
+                    type="button"
+                    class="btn btn-soft"
+                    [disabled]="submitting() || deleting()"
+                    (click)="goBack()">
+                    <span>Annuler</span>
+                  </button>
+
+                  @if (peutSupprimer()) {
+                    <button
+                      type="button"
+                      class="btn btn-danger-ghost"
+                      [disabled]="submitting() || deleting()"
+                      (click)="supprimerAvis()">
+                      <span class="material-symbols-outlined">delete</span>
+                      <span>{{ deleting() ? 'Suppression...' : 'Supprimer' }}</span>
+                    </button>
+                  }
+                </div>
+
+                <div class="footer-right">
+                  @if (aDesModifications()) {
+                    <button
+                      type="button"
+                      class="btn btn-ghost-reset"
+                      [disabled]="submitting() || deleting()"
+                      (click)="reinitialiserModifications()">
+                      <span class="material-symbols-outlined">restart_alt</span>
+                      <span>Rétablir</span>
+                    </button>
+                  }
+
+                  <button
+                    type="submit"
+                    class="btn btn-gold"
+                    [disabled]="submitting() || deleting() || !aDesModifications() || avisForm.invalid">
+                    @if (submitting()) {
+                      <span class="btn-spinner"></span>
+                      <span>Enregistrement...</span>
+                    } @else {
+                      <span class="material-symbols-outlined">save</span>
+                      <span>Enregistrer les modifications</span>
+                    }
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            <!-- COLONNE DROITE : CONTEXTE & APERÇU EN DIRECT -->
+            <aside class="side-column">
+              <!-- PRODUIT & RÉSERVATION -->
+              <section class="card context-card">
+                <div class="product-media-row">
+                  <div class="product-thumb">
+                    @if (imageProduitUrl(); as imgUrl) {
+                      <img
+                        [src]="imgUrl"
+                        [alt]="avis.nomProduit"
+                        (error)="onImageError()" />
+                    } @else {
+                      <div class="thumb-fallback">
+                        <span class="material-symbols-outlined">inventory_2</span>
+                      </div>
+                    }
+                  </div>
+
+                  <div class="product-details">
+                    @if (categorieLabel(); as cat) {
+                      <span class="category-chip">{{ cat }}</span>
+                    }
+                    <h3>{{ avis.nomProduit }}</h3>
+                    @if (avis.codeProduit) {
+                      <span class="code-chip">{{ avis.codeProduit }}</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="meta-rows">
+                  @if (avis.numeroReservation || avis.idReservation) {
+                    <div class="meta-row">
+                      <span class="meta-key">
+                        <span class="material-symbols-outlined">receipt_long</span>
+                        <span>Réservation</span>
+                      </span>
+                      @if (avis.idReservation) {
+                        <a
+                          [routerLink]="['/client/reservation-details', avis.idReservation]"
+                          class="meta-link">
+                          <span>{{ avis.numeroReservation || ('#' + avis.idReservation) }}</span>
+                          <span class="material-symbols-outlined">arrow_outward</span>
+                        </a>
+                      } @else {
+                        <span class="meta-val">{{ avis.numeroReservation }}</span>
+                      }
+                    </div>
+                  }
+
+                  @if (avis.dateDebutReservation && avis.dateFinReservation) {
+                    <div class="meta-row">
+                      <span class="meta-key">
+                        <span class="material-symbols-outlined">date_range</span>
+                        <span>Location</span>
+                      </span>
+                      <span class="meta-val">
+                        {{ avis.dateDebutReservation | date:'dd/MM/yyyy' }}
+                        →
+                        {{ avis.dateFinReservation | date:'dd/MM/yyyy' }}
+                      </span>
+                    </div>
+                  }
+
+                  <div class="meta-row">
+                    <span class="meta-key">
+                      <span class="material-symbols-outlined">visibility</span>
+                      <span>Fiche produit</span>
+                    </span>
+                    <a
+                      [routerLink]="['/produits', avis.idProduit, 'avis']"
+                      class="meta-link">
+                      <span>Voir les avis publics</span>
+                      <span class="material-symbols-outlined">open_in_new</span>
+                    </a>
+                  </div>
+                </div>
+              </section>
+
+              <!-- APERÇU EN DIRECT -->
+              <section class="card preview-card">
+                <div class="preview-head">
+                  <span class="preview-label">
+                    <span class="material-symbols-outlined">visibility</span>
+                    <span>Aperçu de votre avis</span>
+                  </span>
+                  <span class="preview-tag">En direct</span>
+                </div>
+
+                <div class="preview-author-row">
+                  <div class="avatar-circle">{{ clientInitiales() }}</div>
+                  <div class="author-meta">
+                    <strong>{{ nomAuteurApercu() }}</strong>
+                    <small>Client vérifié · Elegant Hive</small>
+                  </div>
+                </div>
+
+                <div class="preview-stars">
+                  @for (star of etoiles; track star) {
+                    <span
+                      class="material-symbols-outlined star-static"
+                      [class.filled]="star <= selectedNote()">
+                      star
+                    </span>
+                  }
+                  <span class="preview-score">{{ selectedNote() }}/5</span>
+                </div>
+
+                @if (commentaireText().trim().length > 0) {
+                  <p class="preview-comment">{{ commentaireText().trim() }}</p>
+                } @else {
+                  <p class="preview-comment empty">
+                    Aucun commentaire écrit — seule votre note en étoiles sera affichée.
+                  </p>
+                }
+
+                @if (aDesModifications()) {
+                  <div class="changes-summary">
+                    <span class="material-symbols-outlined">difference</span>
+                    <ul>
+                      @if (noteModifiee()) {
+                        <li>Note : {{ avis.note }}/5 → <strong>{{ selectedNote() }}/5</strong></li>
+                      }
+                      @if (commentaireModifie()) {
+                        <li>Texte du commentaire modifié</li>
+                      }
+                    </ul>
+                  </div>
+                }
+              </section>
+
+              <!-- RAPPEL MODÉRATION -->
+              <div class="info-note">
+                <span class="material-symbols-outlined">verified_user</span>
+                <div>
+                  <strong>Modération équitable</strong>
+                  <p>
+                    Une fois validé ou rejeté par notre équipe, cet avis ne pourra plus être modifié afin de garantir la fiabilité des retours clients.
+                  </p>
+                </div>
+              </div>
+            </aside>
+          </div>
+        }
+      }
     }
   </div>
 </div>

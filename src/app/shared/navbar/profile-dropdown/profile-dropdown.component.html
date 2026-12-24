@@ -1,81 +1,135 @@
-<!-- src/app/shared/navbar/profile-dropdown/profile-dropdown.component.html -->
-
-<div class="profile-dropdown-container">
-  <!-- Bouton déclencheur -->
+<div class="profile-dropdown-container" [ngClass]="themeClass">
+  <!-- Bouton déclencheur dans la navbar -->
   <button
+    type="button"
     class="profile-trigger-btn"
+    [class.active]="isOpen"
     (click)="toggleDropdown()"
-    (mouseenter)="openDropdown()"
     [attr.aria-expanded]="isOpen"
-    [attr.aria-haspopup]="true">
-
-    <!-- Avatar ou initiales -->
+    aria-haspopup="menu"
+    [attr.aria-label]="'Menu du profil de ' + (userName || 'utilisateur')">
     <div class="user-avatar">
-      <img *ngIf="userImage" [src]="getImageUrl(userImage)" [alt]="userName" class="avatar-img">
-      <span *ngIf="!userImage" class="avatar-initials">{{ getUserInitials() }}</span>
+      @if (hasValidImage) {
+        <img
+          [src]="getImageUrl(userImage)"
+          [alt]="userName"
+          class="avatar-img"
+          (error)="onImageError()" />
+      } @else {
+        <span class="avatar-initials">{{ getUserInitials() }}</span>
+      }
+      <span class="online-indicator"></span>
     </div>
 
-    <!-- Nom utilisateur -->
     <span class="user-name">{{ userName }}</span>
 
-    <!-- Icône dropdown -->
-    <span class="dropdown-icon" [class.open]="isOpen">▼</span>
+    <span class="material-symbols-outlined dropdown-chevron" [class.open]="isOpen">
+      expand_more
+    </span>
   </button>
 
-  <!-- Menu dropdown -->
+  <!-- Panneau déroulant -->
   <div
     class="dropdown-menu"
     [class.open]="isOpen"
-    (mouseleave)="closeDropdown()"
     role="menu"
-    [attr.aria-hidden]="!isOpen">
+    [attr.aria-hidden]="!isOpen"
+    [attr.inert]="!isOpen ? '' : null">
 
-    <!-- En-tête du dropdown avec infos utilisateur -->
+    <!-- En-tête identité adapté au rôle -->
     <div class="dropdown-header">
       <div class="header-avatar">
-        <img *ngIf="userImage" [src]="getImageUrl(userImage)" [alt]="userName" class="header-avatar-img">
-        <span *ngIf="!userImage" class="header-avatar-initials">{{ getUserInitials() }}</span>
+        @if (hasValidImage) {
+          <img
+            [src]="getImageUrl(userImage)"
+            [alt]="userName"
+            class="header-avatar-img"
+            (error)="onImageError()" />
+        } @else {
+          <span class="header-avatar-initials">{{ getUserInitials() }}</span>
+        }
       </div>
+
       <div class="header-info">
-        <div class="header-name">{{ userName }}</div>
-        <div class="header-email">{{ userEmail }}</div>
+        <div class="header-name-row">
+          <span class="header-name" [title]="userName">{{ userName }}</span>
+        </div>
+        <div class="header-email" [title]="userEmail">{{ userEmail }}</div>
+
+        @if (primaryRoleLabel) {
+          <div class="header-roles-row">
+            <span class="header-role-badge">
+              <span class="material-symbols-outlined role-icon">{{ primaryRoleIcon }}</span>
+              <span>{{ primaryRoleLabel }}</span>
+            </span>
+
+            @for (role of secondaryRoles; track role) {
+              <span class="header-role-secondary">+ {{ role }}</span>
+            }
+          </div>
+        }
       </div>
     </div>
 
-    <!-- Séparateur -->
-    <div class="dropdown-divider"></div>
-
-    <!-- Items du menu -->
+    <!-- Liste des actions -->
     <div class="dropdown-items">
-      <div *ngFor="let item of dropdownItems" [class]="getItemClasses(item)">
-        <!-- Séparateur -->
-        <div *ngIf="item.label === '---'" class="dropdown-divider"></div>
+      @for (item of dropdownItems; track item.id) {
+        <div [class]="getItemClasses(item)">
+          @if (item.label === '---') {
+            <div class="dropdown-divider" role="separator"></div>
+          } @else if (item.route && !item.action) {
+            <a
+              class="dropdown-link"
+              [routerLink]="item.disabled ? null : item.route"
+              routerLinkActive="route-active"
+              [routerLinkActiveOptions]="{ exact: isExactRoute(item.route) }"
+              [class.disabled]="item.disabled"
+              [attr.aria-disabled]="item.disabled ? true : null"
+              (click)="onLinkClick($event, item)"
+              role="menuitem">
+              @if (item.icon) {
+                <span class="item-icon-box">
+                  <span class="material-symbols-outlined">{{ item.icon }}</span>
+                </span>
+              }
 
-        <!-- Item normal -->
-        <a *ngIf="item.label !== '---'"
-           class="dropdown-link"
-           [routerLink]="item.route || null"
-           [class.disabled]="item.disabled"
-           (click)="onItemClick(item)"
-           role="menuitem">
+              <span class="item-label">{{ item.label }}</span>
 
-          <!-- Icône -->
-          <span class="material-symbols-outlined section-icon" *ngIf="item.icon">{{ item.icon }}</span>
+              @if (item.badge) {
+                <span
+                  class="item-badge"
+                  [ngClass]="'badge-' + item.badge.type">
+                  {{ item.badge.value }}
+                </span>
+              }
+            </a>
+          } @else {
+            <button
+              type="button"
+              class="dropdown-link"
+              [disabled]="item.disabled"
+              [class.disabled]="item.disabled"
+              (click)="onActionClick(item)"
+              role="menuitem">
+              @if (item.icon) {
+                <span class="item-icon-box">
+                  <span class="material-symbols-outlined">{{ item.icon }}</span>
+                </span>
+              }
 
-          <!-- Label -->
-          <span class="item-label">{{ item.label }}</span>
+              <span class="item-label">{{ item.label }}</span>
 
-          <!-- Badge -->
-          <span *ngIf="item.badge"
-                class="item-badge"
-                [class.badge-info]="item.badge.type === 'info'"
-                [class.badge-success]="item.badge.type === 'success'"
-                [class.badge-warning]="item.badge.type === 'warning'"
-                [class.badge-danger]="item.badge.type === 'danger'">
-            {{ item.badge.value }}
-          </span>
-        </a>
-      </div>
+              @if (item.badge) {
+                <span
+                  class="item-badge"
+                  [ngClass]="'badge-' + item.badge.type">
+                  {{ item.badge.value }}
+                </span>
+              }
+            </button>
+          }
+        </div>
+      }
     </div>
   </div>
 </div>

@@ -1,4 +1,4 @@
-import {Component, OnInit, inject, signal, Input} from '@angular/core';
+import { Component, Input, OnChanges, OnInit, SimpleChanges, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { AvisService } from '../../../services/avis.service';
@@ -11,7 +11,7 @@ import { AvisResponseDto, StatistiquesAvisDto } from '../../../core/models/avis.
   templateUrl: './produit-avis-public.component.html',
   styleUrl: './produit-avis-public.component.scss'
 })
-export class ProduitAvisPublicComponent implements OnInit {
+export class ProduitAvisPublicComponent implements OnInit, OnChanges {
   private avisService = inject(AvisService);
   private route = inject(ActivatedRoute);
 
@@ -20,37 +20,41 @@ export class ProduitAvisPublicComponent implements OnInit {
   loading = signal(false);
   Math = Math;
 
-
   @Input() idProduit?: number;
+  @Input() embedded = false;
 
   ngOnInit(): void {
-    // Si pas d'@Input, récupérer depuis la route (mode page dédiée)
     if (!this.idProduit) {
       const routeId = this.route.snapshot.paramMap.get('id');
       if (routeId) {
         this.idProduit = +routeId;
       }
     }
+    this.chargerDonnees();
+  }
 
-    // Vérifier que l'ID est valide avant de charger
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['idProduit'] && !changes['idProduit'].firstChange) {
+      this.chargerDonnees();
+    }
+  }
+
+  private chargerDonnees(): void {
+    this.avisList.set([]);
+    this.statistiques.set(null);
+
     if (this.idProduit && this.idProduit > 0) {
-      console.log(' Chargement des avis pour le produit ID:', this.idProduit);
       this.chargerAvis();
       this.chargerStatistiques();
-    } else {
-      console.error(' Aucun ID de produit valide fourni à produit-avis-public');
     }
-
   }
 
   chargerAvis(): void {
-
     if (!this.idProduit) return;
-
     this.loading.set(true);
     this.avisService.getAvisProduit(this.idProduit).subscribe({
       next: (avis) => {
-        this.avisList.set(avis);
+        this.avisList.set(avis || []);
         this.loading.set(false);
       },
       error: () => {
@@ -61,37 +65,71 @@ export class ProduitAvisPublicComponent implements OnInit {
 
   chargerStatistiques(): void {
     if (!this.idProduit) return;
-
     this.avisService.getStatistiquesProduit(this.idProduit).subscribe({
       next: (stats) => {
         this.statistiques.set(stats);
+      },
+      error: () => {
+        this.statistiques.set(null);
       }
     });
   }
 
-  getPourcentage(etoile: number): number {
-    if (!this.statistiques()) return 0;
-    const stats = this.statistiques()!;
-    switch (etoile) {
-      case 5: return stats.pourcentage5Etoiles;
-      case 4: return stats.pourcentage4Etoiles;
-      case 3: return stats.pourcentage3Etoiles;
-      case 2: return stats.pourcentage2Etoiles;
-      case 1: return stats.pourcentage1Etoile;
-      default: return 0;
+  getAuteurAffiche(avis: AvisResponseDto): string {
+    const prenom = (avis.prenomClient || '').trim();
+    const nom = (avis.nomClient || '').trim();
+    if (prenom && nom) {
+      return `${prenom} ${nom.charAt(0).toUpperCase()}.`;
     }
+    return prenom || nom || 'Client vérifié';
+  }
+
+  getInitiales(avis: AvisResponseDto): string {
+    const p = (avis.prenomClient || '').trim().charAt(0);
+    const n = (avis.nomClient || '').trim().charAt(0);
+    return (p + n).toUpperCase() || 'EH';
+  }
+
+  getPourcentage(etoile: number): number {
+    const stats = this.statistiques();
+    if (!stats) return 0;
+    let pct = 0;
+    switch (etoile) {
+      case 5:
+        pct = stats.pourcentage5Etoiles;
+        break;
+      case 4:
+        pct = stats.pourcentage4Etoiles;
+        break;
+      case 3:
+        pct = stats.pourcentage3Etoiles;
+        break;
+      case 2:
+        pct = stats.pourcentage2Etoiles;
+        break;
+      case 1:
+        pct = stats.pourcentage1Etoile;
+        break;
+    }
+    return Math.max(0, Math.min(100, pct || 0));
   }
 
   getNombre(etoile: number): number {
-    if (!this.statistiques()) return 0;
-    const stats = this.statistiques()!;
+    const stats = this.statistiques();
+    if (!stats) return 0;
     switch (etoile) {
-      case 5: return stats.nombre5Etoiles;
-      case 4: return stats.nombre4Etoiles;
-      case 3: return stats.nombre3Etoiles;
-      case 2: return stats.nombre2Etoiles;
-      case 1: return stats.nombre1Etoile;
-      default: return 0;
+      case 5:
+        return stats.nombre5Etoiles || 0;
+      case 4:
+        return stats.nombre4Etoiles || 0;
+      case 3:
+        return stats.nombre3Etoiles || 0;
+      case 2:
+        return stats.nombre2Etoiles || 0;
+      case 1:
+        return stats.nombre1Etoile || 0;
+      default:
+        return 0;
     }
   }
 }

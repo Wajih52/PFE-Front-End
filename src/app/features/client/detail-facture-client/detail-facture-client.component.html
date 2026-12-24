@@ -1,291 +1,509 @@
-<!-- src/app/features/client/mes-factures/detail/detail-facture-client.component.html -->
+<div class="detail-facture-page theme-client">
+  <div class="detail-shell">
 
-<div class="detail-facture-client-container">
+    <!-- Fil d'Ariane -->
+    <nav class="breadcrumb no-print" aria-label="Fil d'Ariane">
+      <a routerLink="/client/mes-factures" class="crumb-link">
+        <span class="material-symbols-outlined">receipt_long</span>
+        <span>Mes factures</span>
+      </a>
+      <span class="material-symbols-outlined crumb-sep">chevron_right</span>
+      @if (facture(); as f) {
+        <span class="crumb-current">{{ f.numeroFacture }}</span>
+      } @else {
+        <span class="crumb-current">Détail du document</span>
+      }
+    </nav>
 
-  <!-- Navigation -->
-  <div class="breadcrumb">
-    <a routerLink="/client/mes-factures">
-      <i class="fas fa-file-invoice"></i> Mes Factures
-    </a>
-    <span class="separator">/</span>
-    <span class="current">{{ facture?.numeroFacture || 'Détail' }}</span>
-  </div>
-
-  <!-- Messages -->
-  @if (erreur) {
-    <div class="alert alert-error">
-      <i class="fas fa-exclamation-triangle"></i>
-      {{ erreur }}
-    </div>
-  }
-
-  <!-- Loader -->
-  @if (loading && !facture) {
-    <div class="loading-container">
-      <div class="loader"></div>
-      <p>Chargement de votre facture...</p>
-    </div>
-  }
-
-  <!-- Contenu principal -->
-  @if (facture) {
-    <div class="facture-content">
-
-      <!-- En-tête -->
-      <div class="facture-header">
-        <div class="header-left">
-          <div class="facture-icon">
-            <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
-          </div>
-          <div class="header-info">
-            <h1>{{ facture.numeroFacture }}</h1>
-            <div class="facture-meta">
-              <span class="facture-type">{{ typeLabels[facture.typeFacture] }}</span>
-              <span [class]="'badge ' + badgeClasses[facture.statutFacture]">
-                <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
-                {{ statutLabels[facture.statutFacture] }}
-              </span>
-            </div>
-          </div>
+    <!-- Erreur -->
+    @if (erreur(); as errMsg) {
+      <div class="state-card error-state" role="alert">
+        <div class="state-icon">
+          <span class="material-symbols-outlined">error</span>
         </div>
-
-        <div class="header-actions">
-          <button (click)="telechargerPdf()" class="btn btn-primary">
-            <i class="fas fa-download"></i>
-            Télécharger PDF
+        <h2>Chargement impossible</h2>
+        <p>{{ errMsg }}</p>
+        <div class="state-actions">
+          <button type="button" class="btn btn-primary" (click)="reessayer()">
+            <span class="material-symbols-outlined">refresh</span>
+            <span>Réessayer</span>
+          </button>
+          <button type="button" class="btn btn-outline" (click)="retourListe()">
+            <span class="material-symbols-outlined">arrow_back</span>
+            <span>Retour à mes factures</span>
           </button>
         </div>
       </div>
+    }
 
-      <!-- Alerte paiement si nécessaire -->
-      @if (isFactureEnAttentePaiement()) {
-        <div class="alerte-paiement-important">
-          <i class="fas fa-exclamation-triangle"></i>
-          <div class="alerte-content">
-            <h3>Paiement en attente</h3>
-            <p>Cette facture est en attente de règlement. Montant restant : <strong>{{ formatMontant(getMontantRestant()) }}</strong></p>
+    <!-- Chargement -->
+    @if (loading() && !facture()) {
+      <div class="state-card loading-state">
+        <div class="spinner-gold" aria-hidden="true"></div>
+        <h2>Préparation du document…</h2>
+        <p>Récupération des montants, articles et du statut de règlement.</p>
+      </div>
+    }
+
+    <!-- Contenu principal -->
+    @if (facture(); as f) {
+      <!-- En-tête éditorial -->
+      <header class="facture-hero" [class.hero-archivee]="estArchivee()">
+        <div class="hero-left">
+          <div class="hero-icon-box" [attr.data-type]="f.typeFacture">
+            <span class="material-symbols-outlined">{{ getTypeIcon(f.typeFacture) }}</span>
           </div>
-        </div>
-      }
+          <div class="hero-meta-block">
+            <span class="hero-eyebrow">
+              <span class="material-symbols-outlined">verified</span>
+              {{ getTypeSubtitle(f.typeFacture) }}
+            </span>
 
-      <!-- Grid principal -->
-      <div class="detail-grid">
+            <div class="hero-title-row">
+              <h1>{{ f.numeroFacture }}</h1>
+              <button
+                type="button"
+                class="btn-copy no-print"
+                (click)="copier(f.numeroFacture, 'numero')"
+                [title]="copiedField() === 'numero' ? 'Copié' : 'Copier le numéro'"
+                aria-label="Copier le numéro de facture"
+              >
+                <span class="material-symbols-outlined">
+                  {{ copiedField() === 'numero' ? 'check' : 'content_copy' }}
+                </span>
+              </button>
+            </div>
 
-        <!-- Informations générales -->
-        <div class="detail-card">
-          <h2>
-            <i class="fas fa-info-circle"></i>
-            Informations de la Facture
-          </h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <label>Numéro</label>
-              <span class="value numero">{{ facture.numeroFacture }}</span>
-            </div>
-            <div class="info-item">
-              <label>Type</label>
-              <span class="value">{{ typeLabels[facture.typeFacture] }}</span>
-            </div>
-            <div class="info-item">
-              <label>Date de création</label>
-              <span class="value">{{ formatDate(facture.dateCreation) }}</span>
-            </div>
-            @if (facture.dateEcheance) {
-              <div class="info-item">
-                <label>Date d'échéance</label>
-                <span class="value echeance">{{ formatDate(facture.dateEcheance) }}</span>
-              </div>
-            }
-          </div>
-        </div>
-
-        <!-- Réservation -->
-        <div class="detail-card">
-          <h2>
-            <i class="fas fa-calendar-check"></i>
-            Réservation Associée
-          </h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <label>Référence</label>
-              <span class="value">
-                <a (click)="voirReservation()" class="link-reservation">
-                  {{ facture.referenceReservation }}
-                  <i class="fas fa-external-link-alt"></i>
-                </a>
+            <div class="hero-badges">
+              <span class="type-pill" [attr.data-type]="f.typeFacture">
+                {{ typeLabels[f.typeFacture] }}
+              </span>
+              <span class="status-pill" [ngClass]="badgeClasses[f.statutFacture]">
+                <span class="material-symbols-outlined">{{ getStatutIcon(f.statutFacture) }}</span>
+                <span>{{ statutLabels[f.statutFacture] }}</span>
+              </span>
+              <span class="date-pill">
+                <span class="material-symbols-outlined">calendar_today</span>
+                <span>Émise le {{ formatDate(f.dateCreation) }}</span>
               </span>
             </div>
-            @if (reservation) {
-              <div class="info-item">
-                <label>Période de location</label>
-                <span class="value">
-                  Du {{ reservation.dateDebut }} au {{ reservation.dateFin }}
-                </span>
-              </div>
-              <div class="info-item">
-                <label>Durée</label>
-                <span class="value">{{ reservation.joursLocation }} jour(s)</span>
-              </div>
-              <div class="info-item">
-                <label>Nombre de produits</label>
-                <span class="value">{{ reservation.nombreProduits }}</span>
-              </div>
-            }
           </div>
         </div>
 
-        <!-- Montants (toujours en haut) -->
-        <div class="detail-card montants-card">
-          <h2>
-            <i class="fas fa-euro-sign"></i>
-            Détail des Montants
-          </h2>
-          <div class="montants-grid">
-            @if (facture.montantRemise && facture.montantRemise > 0) {
-              <div class="montant-ligne">
-                <span class="label">Total TTC (sans remise)</span>
-                <span class="valeur">{{ formatMontant(facture.montantTTC + facture.montantRemise) }}</span>
-              </div>
-              <div class="montant-ligne remise">
-                <span class="label">Remise appliquée</span>
-                <span class="valeur">- {{ formatMontant(facture.montantRemise) }}</span>
-              </div>
-            }
-            <div class="montant-ligne">
-              <span class="label">Montant HT</span>
-              <span class="valeur">{{ formatMontant(facture.montantHT) }}</span>
-            </div>
-            <div class="montant-ligne">
-              <span class="label">TVA (19%)</span>
-              <span class="valeur">{{ formatMontant(facture.montantTVA) }}</span>
-            </div>
-            <div class="montant-ligne total">
-              <span class="label">Montant Total TTC</span>
-              <span class="valeur">{{ formatMontant(facture.montantTTC) }}</span>
-            </div>
+        <div class="hero-actions no-print">
+          <button type="button" class="btn btn-outline" (click)="imprimer()">
+            <span class="material-symbols-outlined">print</span>
+            <span>Imprimer</span>
+          </button>
+          <button type="button" class="btn btn-primary" (click)="telechargerPdf()">
+            <span class="material-symbols-outlined">download</span>
+            <span>Télécharger PDF</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Bandeau document archivé (remplacé / annulé) -->
+      @if (estArchivee()) {
+        <section class="callout callout-archived" role="status">
+          <span class="material-symbols-outlined callout-icon">
+            {{ f.statutFacture === StatutFacture.REMPLACEE ? 'swap_horiz' : 'cancel' }}
+          </span>
+          <div class="callout-body">
+            <h3>
+              {{ f.statutFacture === StatutFacture.REMPLACEE ? 'Document archivé — remplacé' : 'Document annulé' }}
+            </h3>
+            <p>
+              @if (f.statutFacture === StatutFacture.REMPLACEE) {
+                Cette version n’est plus active ; elle est conservée dans votre historique pour traçabilité.
+              } @else {
+                Cette facture a été annulée et n’est plus exigible.
+              }
+            </p>
           </div>
+          @if (factureActiveRemplacante(); as activeDoc) {
+            <button
+              type="button"
+              class="btn btn-gold-soft no-print"
+              (click)="ouvrirFacture(activeDoc.idFacture)"
+            >
+              <span>Voir {{ typeLabels[activeDoc.typeFacture] }} actif</span>
+              <span class="material-symbols-outlined">arrow_forward</span>
+            </button>
+          }
+        </section>
+      }
+
+      <!-- Bandeau alerte paiement à régler -->
+      @if (estEnAttentePaiement() && !estArchivee()) {
+        <section class="callout callout-danger" role="alert">
+          <span class="material-symbols-outlined callout-icon">warning</span>
+          <div class="callout-body">
+            <h3>Règlement en attente</h3>
+            <p>
+              Cette facture est en attente de règlement.
+              @if (reservation()) {
+                Montant restant dû : <strong>{{ formatMontant(montantRestant()) }}</strong>
+              }
+            </p>
+          </div>
+          @if (peutPayer()) {
+            <button
+              type="button"
+              class="btn btn-pay no-print"
+              (click)="effectuerPaiement()"
+            >
+              <span class="material-symbols-outlined">payments</span>
+              <span>Régler maintenant</span>
+            </button>
+          }
+        </section>
+      }
+
+      <!-- Grille principale 2 colonnes -->
+      <div class="detail-layout">
+
+        <!-- Colonne gauche -->
+        <div class="main-col">
+
+          <!-- Frise cycle de facturation (Devis -> Pro-forma -> Finale) -->
+          @if (facturesLiees().length > 1) {
+            <section class="surface-card cycle-card no-print">
+              <div class="card-head">
+                <h2>
+                  <span class="material-symbols-outlined">timeline</span>
+                  Documents de cette réservation
+                </h2>
+                <span class="card-count">{{ facturesLiees().length }} documents</span>
+              </div>
+              <div class="cycle-list">
+                @for (doc of facturesLiees(); track doc.idFacture) {
+                  <button
+                    type="button"
+                    class="cycle-chip"
+                    [class.active]="doc.idFacture === f.idFacture"
+                    [class.archivee]="isInactive(doc.statutFacture)"
+                    (click)="ouvrirFacture(doc.idFacture)"
+                  >
+                    <div class="chip-top">
+                      <span class="material-symbols-outlined chip-icon">
+                        {{ getTypeIcon(doc.typeFacture) }}
+                      </span>
+                      <span class="chip-type">{{ typeLabels[doc.typeFacture] }}</span>
+                      @if (doc.idFacture === f.idFacture) {
+                        <span class="chip-current-tag">Actuel</span>
+                      }
+                    </div>
+                    <strong class="chip-num">{{ doc.numeroFacture }}</strong>
+                    <div class="chip-bottom">
+                      <span class="chip-status">{{ statutLabels[doc.statutFacture] }}</span>
+                      <span class="chip-amount">{{ formatMontant(doc.montantTTC) }}</span>
+                    </div>
+                  </button>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- Informations générales & Réservation -->
+          <div class="info-cards-row">
+            <section class="surface-card">
+              <div class="card-head">
+                <h2>
+                  <span class="material-symbols-outlined">info</span>
+                  Informations du document
+                </h2>
+              </div>
+              <div class="info-grid">
+                <div class="info-item">
+                  <span class="info-label">Numéro</span>
+                  <span class="info-value accent-num">{{ f.numeroFacture }}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">Type</span>
+                  <span class="info-value">{{ typeLabels[f.typeFacture] }}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">Date d’émission</span>
+                  <span class="info-value">{{ formatDate(f.dateCreation) }}</span>
+                </div>
+                @if (f.dateEcheance) {
+                  <div class="info-item">
+                    <span class="info-label">Échéance</span>
+                    <span
+                      class="info-value"
+                      [class.value-danger]="estEnAttentePaiement()"
+                    >
+                      {{ formatDate(f.dateEcheance) }}
+                    </span>
+                  </div>
+                }
+              </div>
+            </section>
+
+            <section class="surface-card">
+              <div class="card-head">
+                <h2>
+                  <span class="material-symbols-outlined">event_available</span>
+                  Réservation associée
+                </h2>
+              </div>
+              <div class="info-grid">
+                <div class="info-item">
+                  <span class="info-label">Référence</span>
+                  <div class="ref-inline">
+                    <button
+                      type="button"
+                      class="link-reservation"
+                      (click)="voirReservation()"
+                    >
+                      <span>{{ f.referenceReservation }}</span>
+                      <span class="material-symbols-outlined">open_in_new</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-copy-mini no-print"
+                      (click)="copier(f.referenceReservation, 'reference')"
+                      title="Copier la référence"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ copiedField() === 'reference' ? 'check' : 'content_copy' }}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                @if (reservation(); as res) {
+                  <div class="info-item">
+                    <span class="info-label">Période de location</span>
+                    <span class="info-value">
+                      {{ formatDateCourte(res.dateDebut) }} → {{ formatDateCourte(res.dateFin) }}
+                    </span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Durée</span>
+                    <span class="info-value">{{ res.joursLocation }} jour(s)</span>
+                  </div>
+                  <div class="info-item">
+                    <span class="info-label">Articles</span>
+                    <span class="info-value">{{ lignesCount() }} produit(s)</span>
+                  </div>
+                }
+              </div>
+            </section>
+          </div>
+
+          <!-- Produits réservés -->
+          @if (reservation(); as res) {
+            @if (res.lignesReservation && res.lignesReservation.length > 0) {
+              <section class="surface-card">
+                <div class="card-head">
+                  <h2>
+                    <span class="material-symbols-outlined">inventory_2</span>
+                    Produits réservés
+                  </h2>
+                  <span class="card-count">{{ res.lignesReservation.length }} ligne(s)</span>
+                </div>
+
+                <div class="produits-liste">
+                  @for (ligne of res.lignesReservation; track ligne.idLigneReservation) {
+                    <article class="produit-item">
+                      <img
+                        [src]="getImageUrl(ligne)"
+                        [alt]="ligne.nomProduit"
+                        class="produit-image"
+                        (error)="onImageError($event)"
+                      />
+                      <div class="produit-info">
+                        <h3>{{ ligne.nomProduit }}</h3>
+                        <div class="produit-meta">
+                          <span>
+                            <strong>{{ ligne.quantite }}</strong> × {{ formatMontant(ligne.prixUnitaire) }}
+                          </span>
+                          <span class="meta-dot">•</span>
+                          <span class="meta-dates">
+                            <span class="material-symbols-outlined">date_range</span>
+                            {{ formatDateCourte(ligne.dateDebut) }} – {{ formatDateCourte(ligne.dateFin) }}
+                          </span>
+                        </div>
+                        @if (ligne.observations) {
+                          <p class="produit-note">{{ ligne.observations }}</p>
+                        }
+                      </div>
+                      <div class="produit-total">
+                        <span class="total-label">Sous-total</span>
+                        <strong>{{ formatMontant(ligne.sousTotal) }}</strong>
+                      </div>
+                    </article>
+                  }
+                </div>
+              </section>
+            }
+          }
+
+          <!-- Notes & conditions -->
+          @if (f.notes || f.conditionsPaiement) {
+            <section class="surface-card notes-card">
+              <div class="card-head">
+                <h2>
+                  <span class="material-symbols-outlined">notes</span>
+                  Informations complémentaires
+                </h2>
+              </div>
+              <div class="notes-grid">
+                @if (f.notes) {
+                  <div class="note-block">
+                    <h3>Notes</h3>
+                    <p>{{ f.notes }}</p>
+                  </div>
+                }
+                @if (f.conditionsPaiement) {
+                  <div class="note-block">
+                    <h3>Conditions de paiement</h3>
+                    <p>{{ f.conditionsPaiement }}</p>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
         </div>
 
-        <!-- Paiement (pour factures finales uniquement) -->
-        @if ((facture.typeFacture === TypeFacture.FINALE || facture.typeFacture === TypeFacture.PRO_FORMA) && reservation) {
-          <div class="detail-card paiement-card">
-            <h2>
-              <i class="fas fa-credit-card"></i>
-              Situation de Paiement
-            </h2>
-            <div class="paiement-info">
-              <div class="paiement-ligne">
-                <span class="label">Montant déjà payé</span>
-                <span class="valeur paye">
-                  {{ formatMontant(reservation.montantPaye || 0) }}
-                </span>
+        <!-- Colonne droite (Sticky) -->
+        <aside class="side-col">
+
+          <!-- Détail des montants -->
+          <section class="surface-card montants-card">
+            <div class="card-head">
+              <h2>
+                <span class="material-symbols-outlined">payments</span>
+                Détail des montants
+              </h2>
+            </div>
+
+            <div class="montants-list">
+              @if (f.montantRemise && f.montantRemise > 0) {
+                <div class="montant-row">
+                  <span>Total TTC initial</span>
+                  <span class="num muted-strike">{{ formatMontant(totalSansRemise()) }}</span>
+                </div>
+                <div class="montant-row remise">
+                  <span>
+                    <span class="material-symbols-outlined">sell</span>
+                    Remise appliquée
+                    @if (reservation()?.remisePourcentage && (reservation()?.remisePourcentage || 0) > 0) {
+                      <small>(-{{ reservation()?.remisePourcentage }}%)</small>
+                    }
+                  </span>
+                  <span class="num">- {{ formatMontant(f.montantRemise) }}</span>
+                </div>
+              }
+
+              <div class="montant-row">
+                <span>Montant HT</span>
+                <span class="num">{{ formatMontant(f.montantHT) }}</span>
               </div>
-              <div class="paiement-ligne">
-                <span class="label">Reste à payer</span>
-                <span class="valeur restant" [class.complet]="isPaiementComplet()">
-                  {{ formatMontant(getMontantRestant()) }}
+
+              <div class="montant-row">
+                <span>TVA (19%)</span>
+                <span class="num">{{ formatMontant(f.montantTVA) }}</span>
+              </div>
+
+              <div class="montant-total-box">
+                <span class="total-title">Total Net TTC</span>
+                <strong class="total-value">{{ formatMontant(f.montantTTC) }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Situation de paiement (PRO_FORMA & FINALE) -->
+          @if (afficherSituationPaiement()) {
+            <section class="surface-card paiement-card">
+              <div class="card-head">
+                <h2>
+                  <span class="material-symbols-outlined">account_balance_wallet</span>
+                  Situation de paiement
+                </h2>
+                <span class="pct-pill" [class.pct-done]="paiementComplet()">
+                  {{ pourcentagePaye() }}%
                 </span>
               </div>
 
-              @if (isPaiementComplet()) {
-                <div class="paiement-status paye-complet">
-                  <i class="fas fa-check-circle"></i>
+              <div class="progress-track" aria-label="Progression du paiement">
+                <div
+                  class="progress-fill"
+                  [class.done]="paiementComplet()"
+                  [style.width.%]="pourcentagePaye()"
+                ></div>
+              </div>
+
+              <div class="paiement-rows">
+                <div class="paiement-row">
+                  <span>Montant déjà payé</span>
+                  <strong class="num val-paid">{{ formatMontant(montantPaye()) }}</strong>
+                </div>
+                <div class="paiement-row">
+                  <span>Reste à payer</span>
+                  <strong
+                    class="num"
+                    [class.val-paid]="paiementComplet()"
+                    [class.val-due]="!paiementComplet()"
+                  >
+                    {{ formatMontant(montantRestant()) }}
+                  </strong>
+                </div>
+              </div>
+
+              @if (paiementComplet()) {
+                <div class="paiement-banner done">
+                  <span class="material-symbols-outlined">check_circle</span>
                   <div>
                     <strong>Paiement complet</strong>
-                    <p>Votre facture est entièrement réglée</p>
+                    <p>Votre facture est intégralement réglée.</p>
                   </div>
                 </div>
               } @else {
-                <div class="paiement-status paye-partiel">
-                  <i class="fas fa-exclamation-circle"></i>
+                <div class="paiement-banner pending">
+                  <span class="material-symbols-outlined">schedule</span>
                   <div>
-                    <strong>Paiement en attente</strong>
-                    <p>Il reste {{ formatMontant(getMontantRestant()) }} à régler</p>
+                    <strong>Solde restant à régler</strong>
+                    <p>{{ formatMontant(montantRestant()) }} en attente de règlement.</p>
                   </div>
                 </div>
               }
-            </div>
-          </div>
-        }
 
-        <!-- Notes et conditions -->
-        @if (facture.notes || facture.conditionsPaiement) {
-          <div class="detail-card notes-card">
-            <h2>
-              <i class="fas fa-sticky-note"></i>
-              Informations Complémentaires
-            </h2>
-            @if (facture.notes) {
-              <div class="note-section">
-                <h3>Notes</h3>
-                <p>{{ facture.notes }}</p>
-              </div>
-            }
-            @if (facture.conditionsPaiement) {
-              <div class="note-section">
-                <h3>Conditions de paiement</h3>
-                <p>{{ facture.conditionsPaiement }}</p>
-              </div>
-            }
-          </div>
-        }
-
-        <!-- Produits de la réservation (si disponible) -->
-        @if (reservation && reservation.lignesReservation && reservation.lignesReservation.length > 0) {
-          <div class="detail-card produits-card">
-            <h2>
-              <i class="fas fa-box"></i>
-              Produits Réservés
-            </h2>
-            <div class="produits-liste">
-              @for (ligne of reservation.lignesReservation; track ligne.idLigneReservation) {
-                <div class="produit-item">
-                  @if (ligne.imageProduit) {
-                    <img [src]="getImageUrl(ligne)" [alt]="ligne.nomProduit" class="produit-image">
-                  } @else {
-                    <div class="produit-placeholder">
-                      <i class="fas fa-image"></i>
-                    </div>
-                  }
-                  <div class="produit-info">
-                    <h4>{{ ligne.nomProduit }}</h4>
-                    <p class="produit-details">
-                      Quantité : {{ ligne.quantite }} × {{ formatMontant(ligne.prixUnitaire) }}
-                    </p>
-                    <p class="produit-details">
-                      Période : {{ ligne.dateDebut }} - {{ ligne.dateFin }}
-                    </p>
-                  </div>
-
-                  <div class="produit-total">
-                    {{ formatMontant(ligne.sousTotal) }}
-                  </div>
-                </div>
+              @if (peutPayer()) {
+                <button
+                  type="button"
+                  class="btn btn-pay full-width no-print"
+                  (click)="effectuerPaiement()"
+                >
+                  <span class="material-symbols-outlined">credit_card</span>
+                  <span>Effectuer un paiement</span>
+                </button>
               }
-            </div>
-          </div>
-        }
+            </section>
+          }
+
+          <!-- Actions rapides -->
+          <section class="surface-card actions-card no-print">
+            <button type="button" class="btn btn-primary full-width" (click)="telechargerPdf()">
+              <span class="material-symbols-outlined">download</span>
+              <span>Télécharger le PDF</span>
+            </button>
+            <button type="button" class="btn btn-gold-soft full-width" (click)="voirReservation()">
+              <span class="material-symbols-outlined">event_note</span>
+              <span>Voir la réservation</span>
+            </button>
+            <button type="button" class="btn btn-outline full-width" (click)="retourListe()">
+              <span class="material-symbols-outlined">arrow_back</span>
+              <span>Retour à mes factures</span>
+            </button>
+          </section>
+
+        </aside>
 
       </div>
+    }
 
-      <!-- Actions en bas -->
-      <div class="bottom-actions">
-        <button (click)="retourListe()" class="btn btn-outline">
-          <i class="fas fa-arrow-left"></i>
-          Retour à mes factures
-        </button>
-        <button (click)="telechargerPdf()" class="btn btn-primary">
-          <i class="fas fa-download"></i>
-          Télécharger le PDF
-        </button>
-        @if (isFactureEnAttentePaiement()) {
-          <button (click)="voirReservation()" class="btn btn-success">
-            <i class="fas fa-credit-card"></i>
-            Effectuer un paiement
-          </button>
-        }
-      </div>
-
-    </div>
-  }
+  </div>
 </div>

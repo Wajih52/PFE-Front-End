@@ -1,32 +1,276 @@
-<div class="menu-page-container">
-  <div class="page-header">
-    <h1>Menu Principal</h1>
-    <p>Sélectionnez une option pour continuer</p>
-  </div>
-
-  @for (section of menuSections; track section.title) {
-    <div class="sections-container">
-      @if (section.title) {
-        <h2 class="section-title">
-          @if (section.icon) {
-            <span class="material-symbols-outlined">{{ section.icon }}</span>
+<div class="menu-page-wrapper" [ngClass]="themeClass()">
+  <div class="menu-page-container">
+    <!-- ========================================== -->
+    <!-- EN-TÊTE HERO ADAPTATIF SELON LE PROFIL     -->
+    <!-- ========================================== -->
+    <header class="menu-hero">
+      <div class="hero-content">
+        <div class="avatar-ring">
+          @if (avatarUrl()) {
+            <img
+              [src]="avatarUrl()"
+              [alt]="userFullName()"
+              class="hero-avatar-img"
+              (error)="onImageError()" />
+          } @else {
+            <span class="hero-avatar-initials">{{ userInitials() }}</span>
           }
-          {{ section.title }}
-        </h2>
-      }
+          <span class="status-dot" title="Session active"></span>
+        </div>
 
-      <div class="cards-grid">
-        @for (item of section.items; track item.label) {
-          @if (item.label !== '---') {
-            <div class="menu-card" (click)="naviguer(item.route)">
-              <div class="icon-wrapper">
-                <span class="material-symbols-outlined">{{ item.icon }}</span>
-              </div>
-              <span class="card-label">{{ item.label }}</span>
+        <div class="hero-text">
+          <div class="hero-badges">
+            <span class="space-pill">
+              <span class="material-symbols-outlined">{{ spaceIcon() }}</span>
+              <span>{{ spaceLabel() }}</span>
+            </span>
+
+            @if (user()?.codeUtilisateur) {
+              <span class="meta-pill">{{ user()?.codeUtilisateur }}</span>
+            }
+
+            @if ((isEmploye() || isManager() || isAdmin()) && user()?.poste) {
+              <span class="meta-pill">{{ user()?.poste }}</span>
+            }
+          </div>
+
+          <h1>Bonjour, {{ userFirstName() }}</h1>
+          <p class="hero-subtitle">{{ heroSubtitle() }}</p>
+
+          @if (todayLabel) {
+            <p class="hero-date">
+              <span class="material-symbols-outlined">calendar_today</span>
+              <span>{{ todayLabel }}</span>
+            </p>
+          }
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        @for (action of quickActions(); track action.route) {
+          <a
+            [routerLink]="action.route"
+            class="hero-btn"
+            [class.hero-btn-primary]="action.primary"
+            [class.hero-btn-secondary]="!action.primary">
+            <span class="material-symbols-outlined">{{ action.icon }}</span>
+            <span>{{ action.label }}</span>
+          </a>
+        }
+
+        <button
+          type="button"
+          class="hero-btn hero-btn-logout"
+          (click)="logout()"
+          [disabled]="isLoggingOut()"
+          title="Déconnexion"
+          aria-label="Se déconnecter">
+          <span class="material-symbols-outlined">logout</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- BARRE DE RECHERCHE, FILTRES & AFFICHAGE    -->
+    <!-- ========================================== -->
+    @if (!isLoading() && cleanedSections().length > 0) {
+      <section class="toolbar-card" aria-label="Filtrer les modules du menu">
+        <div class="toolbar-top">
+          <div class="search-box">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input
+              type="text"
+              placeholder="Rechercher un module (ex. réservations, factures, pointage...)"
+              [ngModel]="searchQuery()"
+              (ngModelChange)="searchQuery.set($event)"
+              aria-label="Rechercher un module" />
+            @if (searchQuery()) {
+              <button
+                type="button"
+                class="btn-clear-search"
+                (click)="clearSearch()"
+                title="Effacer la recherche (Échap)"
+                aria-label="Effacer la recherche">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            }
+          </div>
+
+          <div class="toolbar-right">
+            <span class="results-counter">
+              <strong>{{ filteredModulesCount() }}</strong>
+              <span>sur {{ totalModules() }}</span>
+            </span>
+
+            <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+              <button
+                type="button"
+                class="toggle-btn"
+                [class.active]="viewMode() === 'grid'"
+                (click)="setViewMode('grid')"
+                title="Vue cartes">
+                <span class="material-symbols-outlined">grid_view</span>
+              </button>
+              <button
+                type="button"
+                class="toggle-btn"
+                [class.active]="viewMode() === 'compact'"
+                (click)="setViewMode('compact')"
+                title="Vue liste compacte">
+                <span class="material-symbols-outlined">view_agenda</span>
+              </button>
             </div>
-          }
+          </div>
+        </div>
+
+        @if (totalSections() > 1) {
+          <nav class="section-chips" aria-label="Filtrer par rubrique">
+            <button
+              type="button"
+              class="chip-btn"
+              [class.active]="activeSection() === 'ALL'"
+              (click)="selectSection('ALL')">
+              <span class="material-symbols-outlined">apps</span>
+              <span>Tout</span>
+              <span class="chip-count">{{ totalModules() }}</span>
+            </button>
+
+            @for (section of cleanedSections(); track section.title || $index) {
+              @if (section.title) {
+                <button
+                  type="button"
+                  class="chip-btn"
+                  [class.active]="activeSection() === getSectionKey(section)"
+                  (click)="selectSection(getSectionKey(section))">
+                  <span class="material-symbols-outlined">{{ getSectionIcon(section) }}</span>
+                  <span>{{ section.title }}</span>
+                  <span class="chip-count">{{ section.items.length }}</span>
+                </button>
+              }
+            }
+          </nav>
+        }
+      </section>
+    }
+
+    <!-- ========================================== -->
+    <!-- CHARGEMENT (SKELETON)                      -->
+    <!-- ========================================== -->
+    @if (isLoading()) {
+      <section class="skeleton-grid" aria-busy="true" aria-label="Chargement du menu">
+        @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+          <div class="skeleton-card">
+            <div class="sk-icon"></div>
+            <div class="sk-line sk-title"></div>
+            <div class="sk-line sk-desc"></div>
+          </div>
+        }
+      </section>
+    } @else if (cleanedSections().length === 0) {
+      <!-- Aucun module disponible -->
+      <section class="empty-state">
+        <div class="empty-icon-wrap">
+          <span class="material-symbols-outlined">folder_off</span>
+        </div>
+        <h2>Aucun module disponible</h2>
+        <p>Votre compte ne dispose d’aucun raccourci configuré pour le moment.</p>
+        <a routerLink="/home" class="btn-empty-action">
+          <span class="material-symbols-outlined">home</span>
+          <span>Retour à l’accueil</span>
+        </a>
+      </section>
+    } @else if (filteredSections().length === 0) {
+      <!-- Aucun résultat pour la recherche -->
+      <section class="empty-state">
+        <div class="empty-icon-wrap">
+          <span class="material-symbols-outlined">search_off</span>
+        </div>
+        <h2>Aucun module trouvé</h2>
+        <p>
+          Aucun élément ne correspond à « <strong>{{ searchQuery() }}</strong> » dans la rubrique sélectionnée.
+        </p>
+        <button type="button" class="btn-empty-action" (click)="resetFilters()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser les filtres</span>
+        </button>
+      </section>
+    } @else {
+      <!-- ========================================== -->
+        <!-- SECTIONS & CARTES DE NAVIGATION            -->
+        <!-- ========================================== -->
+      <div class="sections-stack">
+        @for (section of filteredSections(); track section.title || $index; let sIdx = $index) {
+          <section class="menu-section" [style.animation-delay]="(sIdx * 60) + 'ms'">
+            @if (section.title) {
+              <div class="section-header">
+                <div class="section-title-group">
+                  <span class="section-icon-box">
+                    <span class="material-symbols-outlined">{{ getSectionIcon(section) }}</span>
+                  </span>
+                  <h2>{{ section.title }}</h2>
+                  <span class="section-count-pill">
+                    {{ section.items.length }}
+                  </span>
+                </div>
+                <span class="section-line" aria-hidden="true"></span>
+              </div>
+            }
+
+            <div class="cards-grid" [class.compact-view]="viewMode() === 'compact'">
+              @for (item of section.items; track (item.route || item.id) + '-' + $index) {
+                <a
+                  class="menu-card"
+                  [class.disabled]="item.disabled"
+                  [class.compact]="viewMode() === 'compact'"
+                  [routerLink]="item.action || item.disabled ? null : normalizeRoute(item.route)"
+                  [attr.aria-disabled]="item.disabled ? 'true' : null"
+                  [attr.tabindex]="item.disabled ? -1 : 0"
+                  (click)="onItemClick($event, item)">
+                  <div class="card-accent-bar" aria-hidden="true"></div>
+
+                  <div class="card-icon-wrapper">
+                    <span class="material-symbols-outlined">{{ getIconName(item.icon) }}</span>
+                  </div>
+
+                  <div class="card-body">
+                    <div class="card-title-row">
+                      <span class="card-label">{{ item.label }}</span>
+                      @if (item.badge) {
+                        <span class="item-badge" [ngClass]="'badge-' + item.badge.type">
+                          {{ item.badge.value }}
+                        </span>
+                      }
+                    </div>
+                    <p class="card-description">{{ getItemDescription(item) }}</p>
+                  </div>
+
+                  <div class="card-arrow" aria-hidden="true">
+                    <span class="material-symbols-outlined">arrow_forward</span>
+                  </div>
+                </a>
+              }
+            </div>
+          </section>
         }
       </div>
-    </div>
-  }
+    }
+
+    <!-- ========================================== -->
+    <!-- PIED DE PAGE UTILITAIRE                    -->
+    <!-- ========================================== -->
+    <footer class="menu-footer-bar">
+      <div class="footer-info">
+        <span class="material-symbols-outlined">verified_user</span>
+        <span>
+          @if (isAdmin() || isManager()) {
+            Interface sécurisée Elegant Hive .
+          } @else if (isEmploye()) {
+            Besoin d’un ajustement de planning ou d’un accès ? Contactez votre manager.
+          } @else {
+            Une question sur une location ou un devis ? Notre équipe reste à votre écoute.
+          }
+        </span>
+      </div>
+    </footer>
+  </div>
 </div>

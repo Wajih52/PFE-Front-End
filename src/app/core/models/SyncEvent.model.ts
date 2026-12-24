@@ -7,7 +7,12 @@ export type SyncModule =
   | 'RECLAMATION'
   | 'AVIS'
   | 'NOTIFICATION'
-  | 'FACTURE';
+  | 'UTILISATEUR'
+  |'USER'
+  | 'FACTURE'
+  |'PRODUIT'
+  |'STOCK'
+  |'INSTANCE';
 
 export interface SyncEvent {
   module: SyncModule;

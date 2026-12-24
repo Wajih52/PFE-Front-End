@@ -1,466 +1,709 @@
-<!-- src/app/features/client/mes-factures/mes-factures.component.html -->
+<div class="mes-factures-page theme-client">
+  <div class="mes-factures-container">
 
-<div class="mes-factures-container">
+    <!-- En-tête lumineux Espace Client -->
+    <header class="page-header">
+      <div class="header-main">
+        <span class="header-eyebrow">
+          <span class="material-symbols-outlined">auto_awesome</span>
+          Mon espace · Documents & facturation
+        </span>
 
-  <!-- En-tête avec bouton d'aide -->
-  <div class="page-header">
-    <div class="header-content">
-      <div class="titre-avec-aide">
-        <h1>
-          <span class="material-symbols-outlined md-48 cl-beige">receipt_long</span>
-          Mes Factures
-        </h1>
+        <div class="titre-avec-aide">
+          <h1>
+            <span class="header-icon-box">
+              <span class="material-symbols-outlined">receipt_long</span>
+            </span>
+            <span>Mes Factures</span>
+          </h1>
+          <button
+            type="button"
+            class="btn-guide-aide"
+            [class.pulse-aide]="afficherPulseGuide()"
+            (click)="relancerGuide()"
+            title="Guide d'utilisation des factures"
+            aria-label="Ouvrir le guide d'utilisation des factures"
+          >
+            <span class="material-symbols-outlined">help</span>
+          </button>
+        </div>
+
+        <p class="subtitle">
+          Retrouvez vos devis, pro-formas et factures finales classés par réservation et téléchargez vos PDF à tout moment.
+        </p>
+      </div>
+
+      <div class="header-actions">
         <button
           type="button"
-          class="btn-guide-aide"
-          [class.pulse-aide]="afficherPulseGuide"
-          (click)="relancerGuide()"
-          title="Guide d'utilisation des factures"
-          aria-label="Ouvrir le guide d'utilisation des factures"
+          class="btn-header-ghost"
+          (click)="chargerFactures(false)"
+          [disabled]="loading() || isRefreshing()"
+          title="Actualiser mes factures"
         >
-          <i class="fas fa-question"></i>
+          <span class="material-symbols-outlined" [class.spin-icon]="isRefreshing()">refresh</span>
+          <span>Actualiser</span>
+        </button>
+
+        <a routerLink="/client/mes-commandes" class="btn-header-ghost">
+          <span class="material-symbols-outlined">inventory_2</span>
+          <span>Mes commandes</span>
+        </a>
+
+        <a routerLink="/client/catalogue" class="btn-header-gold">
+          <span class="material-symbols-outlined">storefront</span>
+          <span>Catalogue</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Statistiques KPI (classe .stats-container conservée pour Driver.js) -->
+    <section class="stats-container" aria-label="Résumé de vos factures">
+      <button
+        type="button"
+        class="stat-card"
+        [class.active]="filtreStatut() === 'ACTIVES'"
+        (click)="filtrerParKpi('ACTIVES')"
+      >
+        <span class="stat-icon icon-gold">
+          <span class="material-symbols-outlined">description</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value">{{ stats().totalActives }}</span>
+          <span class="stat-label">Factures actives</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="stat-card"
+        [class.active]="filtreStatut() === 'EN_ATTENTE_ACTION'"
+        (click)="filtrerParKpi('EN_ATTENTE_ACTION')"
+      >
+        <span class="stat-icon icon-warning">
+          <span class="material-symbols-outlined">pending_actions</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value">{{ stats().enAttente }}</span>
+          <span class="stat-label">À valider / régler</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        class="stat-card"
+        [class.active]="filtreStatut() === StatutFacture.PAYEE"
+        (click)="filtrerParKpi(StatutFacture.PAYEE)"
+      >
+        <span class="stat-icon icon-success">
+          <span class="material-symbols-outlined">check_circle</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value">{{ stats().payees }}</span>
+          <span class="stat-label">Payées</span>
+        </span>
+      </button>
+
+      <div class="stat-card stat-card-summary" aria-label="Montant total des factures actives">
+        <span class="stat-icon icon-slate">
+          <span class="material-symbols-outlined">payments</span>
+        </span>
+        <span class="stat-content">
+          <span class="stat-value stat-value-amount">{{ formatMontant(stats().montantTotalActif) }}</span>
+          <span class="stat-label">Total engagé</span>
+        </span>
+      </div>
+    </section>
+
+    <!-- Bannière de filtre par réservation (queryParam) -->
+    @if (filtreReservation()) {
+      <div class="context-banner">
+        <span class="material-symbols-outlined">filter_alt</span>
+        <p>
+          Affichage filtré sur la réservation
+          <strong>{{ referenceReservationFiltree() }}</strong>.
+        </p>
+        <button type="button" class="btn-banner-link" (click)="afficherToutesLesFactures()">
+          <span class="material-symbols-outlined">close</span>
+          <span>Voir toutes mes factures</span>
         </button>
       </div>
-      <p class="subtitle">Consultez et téléchargez toutes vos factures classées par réservation</p>
-    </div>
-  </div>
+    }
 
-  <!-- Statistiques rapides -->
-  @if (!loading && factures.length > 0) {
-    <div class="stats-container">
-      <div class="stat-card">
-        <div class="stat-icon">
-          <i class="fas fa-file-invoice"></i>
+    <!-- Message d'erreur -->
+    @if (erreur()) {
+      <div class="alert-banner alert-error" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <p>{{ erreur() }}</p>
+        <button type="button" class="btn-dismiss" (click)="effacerErreur()" aria-label="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+    }
+
+    <!-- Filtres, Tri et Affichage (ID conservé pour Driver.js) -->
+    <section id="tour-factures-filtres" class="filtres-section">
+      <div class="filtres-controls">
+        <div class="filtre-group filtre-search">
+          <label for="rechercheFacture">
+            <span class="material-symbols-outlined">search</span>
+            Rechercher
+          </label>
+          <div class="input-with-clear">
+            <input
+              id="rechercheFacture"
+              type="text"
+              [ngModel]="filtreRecherche()"
+              (ngModelChange)="filtreRecherche.set($event)"
+              placeholder="N° facture, réservation, type..."
+              class="form-input"
+            />
+            @if (filtreRecherche()) {
+              <button
+                type="button"
+                class="btn-clear-input"
+                (click)="effacerRecherche()"
+                aria-label="Effacer la recherche"
+              >
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            }
+          </div>
         </div>
-        <div class="stat-content">
-          <span class="stat-value">{{ totalFactures }}</span>
-          <span class="stat-label">Factures actives</span>
-        </div>
-      </div>
 
-      <div class="stat-card">
-        <div class="stat-icon montant">
-          <span class="material-symbols-outlined md-36 cl-white">payments</span>
-        </div>
-        <div class="stat-content">
-          <span class="stat-value">{{ formatMontant(montantTotal) }}</span>
-          <span class="stat-label">Total engagé</span>
-        </div>
-      </div>
-
-      <div class="stat-card">
-        <div class="stat-icon attente">
-          <i class="fas fa-exclamation-circle"></i>
-        </div>
-        <div class="stat-content">
-          <span class="stat-value">{{ facturesEnAttente }}</span>
-          <span class="stat-label">En attente</span>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- Filtres, Tri et Affichage -->
-  <div id="tour-factures-filtres" class="filtres-container">
-    <div class="filtres-section">
-      <div class="filtre-group">
-        <label for="filtreType">
-          <i class="fas fa-filter"></i>
-          Type
-        </label>
-        <select
-          id="filtreType"
-          [(ngModel)]="filtreType"
-          (ngModelChange)="appliquerFiltres()"
-          class="form-select"
-        >
-          <option value="TOUS">Tous les types</option>
-          <option [value]="TypeFacture.DEVIS">{{ typeLabels[TypeFacture.DEVIS] }}</option>
-          <option [value]="TypeFacture.PRO_FORMA">{{ typeLabels[TypeFacture.PRO_FORMA] }}</option>
-          <option [value]="TypeFacture.FINALE">{{ typeLabels[TypeFacture.FINALE] }}</option>
-        </select>
-      </div>
-
-      <div class="filtre-group">
-        <label for="filtreStatut">
-          <i class="fas fa-flag"></i>
-          Statut
-        </label>
-        <select
-          id="filtreStatut"
-          [(ngModel)]="filtreStatut"
-          (ngModelChange)="appliquerFiltres()"
-          class="form-select"
-        >
-          <option value="TOUS">Tous les statuts</option>
-          <option [value]="StatutFacture.EN_ATTENTE_VALIDATION_CLIENT">
-            {{ statutLabels[StatutFacture.EN_ATTENTE_VALIDATION_CLIENT] }}
-          </option>
-          <option [value]="StatutFacture.EN_ATTENTE_LIVRAISON">
-            {{ statutLabels[StatutFacture.EN_ATTENTE_LIVRAISON] }}
-          </option>
-          <option [value]="StatutFacture.LIVREE">
-            {{ statutLabels[StatutFacture.LIVREE] }}
-          </option>
-          <option [value]="StatutFacture.A_REGLER">
-            {{ statutLabels[StatutFacture.A_REGLER] }}
-          </option>
-          <option [value]="StatutFacture.PAYEE">
-            {{ statutLabels[StatutFacture.PAYEE] }}
-          </option>
-          <option [value]="StatutFacture.REMPLACEE">
-            {{ statutLabels[StatutFacture.REMPLACEE] }}
-          </option>
-          <option [value]="StatutFacture.ANNULEE">
-            {{ statutLabels[StatutFacture.ANNULEE] }}
-          </option>
-        </select>
-      </div>
-
-      <div class="filtre-group flex-grow">
-        <label for="rechercheFacture">
-          <i class="fas fa-search"></i>
-          Rechercher
-        </label>
-        <input
-          id="rechercheFacture"
-          type="text"
-          [(ngModel)]="filtreRecherche"
-          (ngModelChange)="appliquerFiltres()"
-          placeholder="N° facture, réservation..."
-          class="form-input"
-        />
-      </div>
-
-      <div class="filtre-group">
-        <label for="triFactures">
-          <i class="fas fa-sort"></i>
-          Trier par
-        </label>
-        <select
-          id="triFactures"
-          [(ngModel)]="triSelectionne"
-          (ngModelChange)="appliquerTri()"
-          class="form-select"
-        >
-          <option value="reservation-desc">Réservation (Plus récentes)</option>
-          <option value="reservation-asc">Réservation (A → Z)</option>
-          <option value="date-desc">Date (Plus récentes)</option>
-          <option value="date-asc">Date (Plus anciennes)</option>
-          <option value="montant-asc">Montant croissant ↑</option>
-          <option value="montant-desc">Montant décroissant ↓</option>
-          <option value="type-asc">Cycle (Devis → Finale)</option>
-          <option value="numero-asc">N° Facture (A → Z)</option>
-        </select>
-      </div>
-
-      <div class="filtre-group view-toggle-group">
-        <label>Affichage</label>
-        <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des factures">
-          <button
-            type="button"
-            class="btn-view-mode"
-            [class.active]="modeAffichage === 'cartes'"
-            (click)="changerModeAffichage('cartes')"
-            title="Affichage en cartes"
+        <div class="filtre-group">
+          <label for="filtreType">
+            <span class="material-symbols-outlined">filter_list</span>
+            Type
+          </label>
+          <select
+            id="filtreType"
+            [ngModel]="filtreType()"
+            (ngModelChange)="filtreType.set($event)"
+            class="form-select"
           >
-            <i class="fas fa-th-large"></i>
-            <span>Cartes</span>
-          </button>
-          <button
-            type="button"
-            class="btn-view-mode"
-            [class.active]="modeAffichage === 'tableau'"
-            (click)="changerModeAffichage('tableau')"
-            title="Affichage en tableau"
+            <option value="TOUS">Tous les types</option>
+            <option [value]="TypeFacture.DEVIS">{{ typeLabels[TypeFacture.DEVIS] }}</option>
+            <option [value]="TypeFacture.PRO_FORMA">{{ typeLabels[TypeFacture.PRO_FORMA] }}</option>
+            <option [value]="TypeFacture.FINALE">{{ typeLabels[TypeFacture.FINALE] }}</option>
+          </select>
+        </div>
+
+        <div class="filtre-group">
+          <label for="filtreStatut">
+            <span class="material-symbols-outlined">flag</span>
+            Statut
+          </label>
+          <select
+            id="filtreStatut"
+            [ngModel]="filtreStatut()"
+            (ngModelChange)="filtreStatut.set($event)"
+            class="form-select"
           >
-            <i class="fas fa-list"></i>
-            <span>Tableau</span>
-          </button>
+            <option value="TOUS">Tous les statuts</option>
+            <option value="ACTIVES">Actives uniquement</option>
+            <option value="EN_ATTENTE_ACTION">À valider / régler</option>
+            <option [value]="StatutFacture.EN_ATTENTE_VALIDATION_CLIENT">
+              {{ statutLabels[StatutFacture.EN_ATTENTE_VALIDATION_CLIENT] }}
+            </option>
+            <option [value]="StatutFacture.EN_ATTENTE_LIVRAISON">
+              {{ statutLabels[StatutFacture.EN_ATTENTE_LIVRAISON] }}
+            </option>
+            <option [value]="StatutFacture.LIVREE">
+              {{ statutLabels[StatutFacture.LIVREE] }}
+            </option>
+            <option [value]="StatutFacture.A_REGLER">
+              {{ statutLabels[StatutFacture.A_REGLER] }}
+            </option>
+            <option [value]="StatutFacture.PAYEE">
+              {{ statutLabels[StatutFacture.PAYEE] }}
+            </option>
+            <option [value]="StatutFacture.REMPLACEE">
+              {{ statutLabels[StatutFacture.REMPLACEE] }}
+            </option>
+            <option [value]="StatutFacture.ANNULEE">
+              {{ statutLabels[StatutFacture.ANNULEE] }}
+            </option>
+          </select>
+        </div>
+
+        <div class="filtre-group">
+          <label for="triFactures">
+            <span class="material-symbols-outlined">sort</span>
+            Trier par
+          </label>
+          <select
+            id="triFactures"
+            [ngModel]="triSelectionne()"
+            (ngModelChange)="triSelectionne.set($event)"
+            class="form-select"
+          >
+            <option value="reservation-desc">Réservation (Plus récentes)</option>
+            <option value="reservation-asc">Réservation (A → Z)</option>
+            <option value="date-desc">Date (Plus récentes)</option>
+            <option value="date-asc">Date (Plus anciennes)</option>
+            <option value="montant-desc">Montant décroissant ↓</option>
+            <option value="montant-asc">Montant croissant ↑</option>
+            <option value="type-asc">Cycle (Devis → Finale)</option>
+            <option value="numero-asc">N° Facture (A → Z)</option>
+          </select>
+        </div>
+
+        <div class="filtre-group view-toggle-group">
+          <label>Affichage</label>
+          <div class="view-toggle-buttons" role="group" aria-label="Mode d'affichage des factures">
+            <button
+              type="button"
+              class="btn-view-mode"
+              [class.active]="modeAffichage() === 'cartes'"
+              (click)="changerModeAffichage('cartes')"
+              title="Affichage en cartes"
+            >
+              <span class="material-symbols-outlined">grid_view</span>
+              <span>Cartes</span>
+            </button>
+            <button
+              type="button"
+              class="btn-view-mode"
+              [class.active]="modeAffichage() === 'tableau'"
+              (click)="changerModeAffichage('tableau')"
+              title="Affichage en tableau"
+            >
+              <span class="material-symbols-outlined">table_rows</span>
+              <span>Tableau</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Messages -->
-  @if (erreur) {
-    <div class="alert alert-error">
-      <i class="fas fa-exclamation-triangle"></i>
-      {{ erreur }}
-    </div>
-  }
+      @if (!loading() && factures().length > 0) {
+        <div class="filtres-meta">
+          <span class="results-count">
+            <strong>{{ facturesFiltrees().length }}</strong>
+            {{ facturesFiltrees().length > 1 ? 'documents affichés' : 'document affiché' }}
+            @if (facturesFiltrees().length !== factures().length) {
+              <span class="results-total">sur {{ factures().length }}</span>
+            }
+            @if (estTriParReservation()) {
+              <span class="results-total">
+                · {{ facturesGroupeesParReservation().length }}
+                {{ facturesGroupeesParReservation().length > 1 ? 'réservations' : 'réservation' }}
+              </span>
+            }
+          </span>
 
-  <!-- Loader -->
-  @if (loading) {
-    <div class="loading-container">
-      <div class="loader"></div>
-      <p>Chargement de vos factures...</p>
-    </div>
-  }
+          @if (filtresActifs()) {
+            <button type="button" class="btn-reset-filters" (click)="reinitialiserFiltres()">
+              <span class="material-symbols-outlined">restart_alt</span>
+              <span>Réinitialiser les filtres</span>
+            </button>
+          }
+        </div>
+      }
+    </section>
 
-  <!-- Liste des factures -->
-  @if (!loading && facturesFiltrees.length > 0) {
+    <!-- Chargement -->
+    @if (loading()) {
+      <div class="loading-container">
+        <div class="loader"></div>
+        <p>Chargement de vos factures...</p>
+      </div>
+    }
 
-    <!-- MODE GROUPÉ PAR RÉSERVATION -->
-    @if (estTriParReservation) {
-      <div class="reservations-groupes-list">
-        @for (groupe of facturesGroupeesParReservation; track groupe.idReservation) {
-          <section class="reservation-group-section">
-            <div class="reservation-group-header">
-              <div class="group-title-left">
-                <span class="group-icon">
-                  <i class="fas fa-calendar-check"></i>
-                </span>
-                <div>
-                  <a
-                    [routerLink]="['/client/reservation-details', groupe.idReservation]"
-                    class="group-ref-link"
-                    title="Ouvrir les détails de cette réservation"
-                  >
-                    Réservation {{ groupe.referenceReservation }}
-                    <i class="fas fa-external-link-alt"></i>
-                  </a>
-                  <span class="group-doc-count">
-                    {{ groupe.factures.length }} document(s) · Devis / Pro-forma / Finale
+    <!-- Liste des factures -->
+    @if (!loading() && facturesFiltrees().length > 0) {
+      @if (estTriParReservation()) {
+        <!-- ============ MODE GROUPÉ PAR RÉSERVATION ============ -->
+        <div class="reservations-groupes-list">
+          @for (groupe of facturesGroupeesParReservation(); track groupe.idReservation) {
+            <section class="reservation-group-section">
+              <div class="reservation-group-header">
+                <div class="group-title-left">
+                  <span class="group-icon">
+                    <span class="material-symbols-outlined">event_note</span>
                   </span>
+                  <div class="group-title-text">
+                    <div class="group-ref-row">
+                      <a
+                        [routerLink]="['/client/reservation-details', groupe.idReservation]"
+                        class="group-ref-link"
+                        title="Ouvrir les détails de cette réservation"
+                      >
+                        <span>Réservation {{ groupe.referenceReservation }}</span>
+                        <span class="material-symbols-outlined">open_in_new</span>
+                      </a>
+
+                      @if (groupe.aFactureEnRetard) {
+                        <span class="group-alert-pill alert-danger">
+                          <span class="material-symbols-outlined">warning</span>
+                          Échéance dépassée
+                        </span>
+                      } @else if (groupe.aFactureARegler) {
+                        <span class="group-alert-pill alert-warning">
+                          <span class="material-symbols-outlined">pending_actions</span>
+                          À régler
+                        </span>
+                      }
+                    </div>
+
+                    <div class="group-meta-row">
+                      <span class="group-doc-count">
+                        {{ groupe.factures.length }}
+                        {{ groupe.factures.length > 1 ? 'documents' : 'document' }}
+                        @if (groupe.nombreArchives > 0) {
+                          <span> · dont {{ groupe.nombreArchives }} {{ groupe.nombreArchives > 1 ? 'archivés' : 'archivé' }}</span>
+                        }
+                      </span>
+
+                      <div class="cycle-pills" aria-label="Cycle des documents de la réservation">
+                        @for (etape of groupe.cycleEtapes; track etape.type; let last = $last) {
+                          <span
+                            class="cycle-pill"
+                            [class.is-active]="etape.active"
+                            [class.is-archived]="etape.archivedOnly"
+                            [class.is-missing]="!etape.present"
+                          >
+                            @if (etape.active) {
+                              <span class="material-symbols-outlined">check_circle</span>
+                            } @else if (etape.archivedOnly) {
+                              <span class="material-symbols-outlined">history</span>
+                            }
+                            <span>{{ etape.label }}</span>
+                          </span>
+                          @if (!last) {
+                            <span class="cycle-sep">→</span>
+                          }
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="group-summary-right">
+                  <span class="group-total-label">Montant actif</span>
+                  <strong class="group-total-value">{{ formatMontant(groupe.montantActif) }}</strong>
                 </div>
               </div>
 
-              <div class="group-summary-right">
-                <span class="group-total-label">Montant actif :</span>
-                <span class="group-total-value">{{ formatMontant(groupe.montantActif) }}</span>
-              </div>
-            </div>
-
-            @if (modeAffichage === 'cartes') {
-              <div class="factures-grid">
-                @for (facture of groupe.factures; track facture.idFacture) {
-                  <ng-container
-                    *ngTemplateOutlet="carteFactureTpl; context: { $implicit: facture }"
-                  ></ng-container>
-                }
-              </div>
-            } @else {
-              <ng-container
-                *ngTemplateOutlet="tableauFacturesTpl; context: { $implicit: groupe.factures }"
-              ></ng-container>
-            }
-          </section>
-        }
-      </div>
-    } @else {
-      <!-- MODE LISTE SIMPLE (TRI PAR DATE, MONTANT, TYPE OU NUMÉRO) -->
-      @if (modeAffichage === 'cartes') {
-        <div class="factures-grid">
-          @for (facture of facturesFiltrees; track facture.idFacture) {
-            <ng-container
-              *ngTemplateOutlet="carteFactureTpl; context: { $implicit: facture }"
-            ></ng-container>
+              @if (modeAffichage() === 'cartes') {
+                <div class="factures-grid">
+                  @for (facture of groupe.factures; track facture.idFacture) {
+                    <ng-container
+                      *ngTemplateOutlet="carteFactureTpl; context: { $implicit: facture }"
+                    ></ng-container>
+                  }
+                </div>
+              } @else {
+                <ng-container
+                  *ngTemplateOutlet="tableauFacturesTpl; context: { $implicit: groupe.factures }"
+                ></ng-container>
+              }
+            </section>
           }
         </div>
       } @else {
-        <ng-container
-          *ngTemplateOutlet="tableauFacturesTpl; context: { $implicit: facturesFiltrees }"
-        ></ng-container>
+        <!-- ============ MODE LISTE SIMPLE ============ -->
+        @if (modeAffichage() === 'cartes') {
+          <div class="factures-grid">
+            @for (facture of facturesFiltrees(); track facture.idFacture) {
+              <ng-container
+                *ngTemplateOutlet="carteFactureTpl; context: { $implicit: facture }"
+              ></ng-container>
+            }
+          </div>
+        } @else {
+          <ng-container
+            *ngTemplateOutlet="tableauFacturesTpl; context: { $implicit: facturesFiltrees() }"
+          ></ng-container>
+        }
       }
     }
-  }
 
-  <!-- TEMPLATE RÉUTILISABLE : CARTE FACTURE -->
-  <ng-template #carteFactureTpl let-facture>
-    <div class="facture-card" [class.facture-archivee]="isInactive(facture.statutFacture)">
-      <div class="card-header">
-        <div class="header-left">
-          <div class="facture-icon" [class]="'type-' + facture.typeFacture.toLowerCase()">
-            <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
-          </div>
-          <div class="facture-info">
-            <h3>{{ facture.numeroFacture }}</h3>
-            <span class="facture-type">{{ getTypeLabel(facture.typeFacture) }}</span>
-          </div>
-        </div>
-        <span [class]="'badge ' + getBadgeClass(facture.statutFacture)">
-          <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
-          {{ getStatutLabel(facture.statutFacture) }}
-        </span>
-      </div>
-
-      <div class="card-body">
-        <div class="info-row">
-          <span class="label">
-            <i class="fas fa-calendar"></i>
-            Date
-          </span>
-          <span class="value">{{ formatDate(facture.dateCreation) }}</span>
-        </div>
-
-        @if (facture.dateEcheance) {
-          <div class="info-row">
-            <span class="label">
-              <i class="fas fa-clock"></i>
-              Échéance
+    <!-- TEMPLATE RÉUTILISABLE : CARTE FACTURE (.facture-card conservé pour Driver.js) -->
+    <ng-template #carteFactureTpl let-facture>
+      <article
+        class="facture-card"
+        [ngClass]="getTypeCssClass(facture.typeFacture)"
+        [class.facture-archivee]="isInactive(facture.statutFacture)"
+      >
+        <div class="card-header">
+          <div class="header-left">
+            <span class="facture-icon" [ngClass]="getTypeCssClass(facture.typeFacture)">
+              <span class="material-symbols-outlined">{{ getTypeIcon(facture.typeFacture) }}</span>
             </span>
-            <span class="value">{{ formatDate(facture.dateEcheance) }}</span>
+            <div class="facture-info">
+              <h3>{{ facture.numeroFacture }}</h3>
+              <span class="facture-type">{{ getTypeLabel(facture.typeFacture) }}</span>
+            </div>
           </div>
-        }
 
-        <div class="info-row">
-          <span class="label">
-            <i class="fas fa-calendar-check"></i>
-            Réservation
-          </span>
-          <span class="value">
-            <a [routerLink]="['/client/reservation-details', facture.idReservation]" class="link">
-              {{ facture.referenceReservation }}
-            </a>
+          <span class="badge" [ngClass]="getBadgeClass(facture.statutFacture)">
+            <span class="material-symbols-outlined">{{ getStatutIcon(facture.statutFacture) }}</span>
+            <span>{{ getStatutLabel(facture.statutFacture) }}</span>
           </span>
         </div>
 
-        <div class="info-row montant-row">
-          <span class="label">
-            <span class="material-symbols-outlined cl-secondary">payments</span>
-            Montant TTC
-          </span>
-          <span class="value montant">{{ formatMontant(facture.montantTTC) }}</span>
-        </div>
-
-        @if (isFactureEnAttentePaiement(facture)) {
-          <div class="alerte-paiement">
-            <i class="fas fa-exclamation-triangle"></i>
-            En attente de paiement
-          </div>
-        }
-      </div>
-
-      <div class="card-actions">
-        <button
-          type="button"
-          (click)="telechargerPdf(facture)"
-          class="btn btn-primary"
-        >
-          <i class="fas fa-download"></i>
-          PDF
-        </button>
-        <button
-          type="button"
-          [routerLink]="['/client/mes-factures', facture.idFacture]"
-          class="btn btn-secondary"
-        >
-          <i class="fas fa-eye"></i>
-          Détails
-        </button>
-      </div>
-    </div>
-  </ng-template>
-
-  <!-- TEMPLATE RÉUTILISABLE : TABLEAU FACTURES -->
-  <ng-template #tableauFacturesTpl let-listeFactures>
-    <div class="factures-table-wrapper">
-      <table class="factures-table">
-        <thead>
-        <tr>
-          <th>N° Facture</th>
-          <th>Type</th>
-          <th>Réservation</th>
-          <th>Date</th>
-          <th>Échéance</th>
-          <th>Montant TTC</th>
-          <th>Statut</th>
-          <th class="text-center">Actions</th>
-        </tr>
-        </thead>
-        <tbody>
-          @for (facture of listeFactures; track facture.idFacture) {
-            <tr [class.facture-archivee]="isInactive(facture.statutFacture)">
-              <td class="num-cell">
-                <div class="num-with-icon">
-                  <span class="mini-type-icon" [class]="'type-' + facture.typeFacture.toLowerCase()">
-                    <i [class]="'fas ' + getTypeIcon(facture.typeFacture)"></i>
-                  </span>
-                  <strong>{{ facture.numeroFacture }}</strong>
-                </div>
-              </td>
-              <td>
-                <span class="type-pill">{{ getTypeLabel(facture.typeFacture) }}</span>
-              </td>
-              <td class="ref-cell">
-                <a [routerLink]="['/client/reservation-details', facture.idReservation]" class="link">
-                  {{ facture.referenceReservation }}
-                </a>
-              </td>
-              <td class="date-cell">
-                {{ formatDate(facture.dateCreation) }}
-              </td>
-              <td class="date-cell">
-                {{ facture.dateEcheance ? formatDate(facture.dateEcheance) : '—' }}
-              </td>
-              <td class="montant-cell">
-                {{ formatMontant(facture.montantTTC) }}
-              </td>
-              <td>
-                <span [class]="'badge ' + getBadgeClass(facture.statutFacture)">
-                  <i [class]="'fas ' + getStatutIcon(facture.statutFacture)"></i>
-                  {{ getStatutLabel(facture.statutFacture) }}
-                </span>
-              </td>
-              <td class="actions-cell">
-                <div class="table-actions-group">
-                  <button
-                    type="button"
-                    (click)="telechargerPdf(facture)"
-                    class="btn-table-action btn-pdf"
-                    title="Télécharger la facture en PDF"
-                  >
-                    <i class="fas fa-download"></i>
-                    <span>PDF</span>
-                  </button>
-                  <button
-                    type="button"
-                    [routerLink]="['/client/mes-factures', facture.idFacture]"
-                    class="btn-table-action btn-details"
-                    title="Voir les détails de la facture"
-                  >
-                    <i class="fas fa-eye"></i>
-                    <span>Détails</span>
-                  </button>
-                </div>
-              </td>
-            </tr>
+        <div class="card-body">
+          @if (isInactive(facture.statutFacture)) {
+            <div class="archive-strip">
+              <span class="material-symbols-outlined">inventory</span>
+              <span>
+                @if (facture.statutFacture === StatutFacture.REMPLACEE) {
+                  Version archivée — remplacée par un document plus récent
+                } @else {
+                  Document annulé — conservé pour traçabilité
+                }
+              </span>
+            </div>
           }
-        </tbody>
-      </table>
-    </div>
-  </ng-template>
 
-  <!-- Aucune facture -->
-  @if (!loading && facturesFiltrees.length === 0 && factures.length === 0) {
-    <div class="empty-state">
-      <div class="empty-icon">
-        <i class="fas fa-file-invoice fa-4x"></i>
+          <div class="info-list">
+            <div class="info-row">
+              <span class="label">
+                <span class="material-symbols-outlined">calendar_today</span>
+                Date d'émission
+              </span>
+              <span class="value">{{ formatDate(facture.dateCreation) }}</span>
+            </div>
+
+            @if (facture.dateEcheance) {
+              <div class="info-row" [class.overdue-row]="estEnRetard(facture)">
+                <span class="label">
+                  <span class="material-symbols-outlined">schedule</span>
+                  Échéance
+                </span>
+                <span class="value">
+                  {{ formatDate(facture.dateEcheance) }}
+                  @if (estEnRetard(facture)) {
+                    <span class="overdue-tag">En retard</span>
+                  }
+                </span>
+              </div>
+            }
+
+            <div class="info-row">
+              <span class="label">
+                <span class="material-symbols-outlined">event_note</span>
+                Réservation
+              </span>
+              <a
+                [routerLink]="['/client/reservation-details', facture.idReservation]"
+                class="ref-link"
+              >
+                {{ facture.referenceReservation }}
+              </a>
+            </div>
+          </div>
+
+          <div class="finance-box" [class.has-remise]="aUneRemise(facture)">
+            @if (aUneRemise(facture)) {
+              <div class="finance-row remise-row">
+                <span>
+                  <span class="material-symbols-outlined">sell</span>
+                  Remise appliquée
+                </span>
+                <span class="remise-pill">- {{ formatMontant(facture.montantRemise) }}</span>
+              </div>
+            }
+
+            <div class="finance-row muted">
+              <span>HT : {{ formatMontant(facture.montantHT) }}</span>
+              <span>TVA : {{ formatMontant(facture.montantTVA) }}</span>
+            </div>
+
+            <div class="finance-row total-row">
+              <span class="total-label">Montant TTC</span>
+              <strong class="total-amount">{{ formatMontant(facture.montantTTC) }}</strong>
+            </div>
+          </div>
+
+          @if (isFactureEnAttentePaiement(facture)) {
+            <div class="card-callout" [class.is-danger]="estEnRetard(facture)">
+              <span class="material-symbols-outlined">
+                {{ estEnRetard(facture) ? 'warning' : 'pending_actions' }}
+              </span>
+              <span class="callout-text">
+                {{ estEnRetard(facture) ? 'Échéance dépassée — règlement attendu' : 'En attente de paiement' }}
+              </span>
+              <a
+                [routerLink]="['/client/reservation-details', facture.idReservation]"
+                class="callout-link"
+              >
+                Régler
+              </a>
+            </div>
+          } @else if (isFactureEnValidation(facture)) {
+            <div class="card-callout is-info">
+              <span class="material-symbols-outlined">hourglass_top</span>
+              <span class="callout-text">Devis en attente de votre réponse</span>
+              <a routerLink="/client/mes-devis" class="callout-link">Voir devis</a>
+            </div>
+          }
+        </div>
+
+        <div class="card-actions">
+          <a
+            [routerLink]="['/client/mes-factures', facture.idFacture]"
+            class="btn btn-details"
+          >
+            <span class="material-symbols-outlined">visibility</span>
+            <span>Détails</span>
+          </a>
+
+          <button
+            type="button"
+            class="btn btn-pdf"
+            (click)="telechargerPdf(facture)"
+            [disabled]="downloadingPdfId() === facture.idFacture"
+          >
+            @if (downloadingPdfId() === facture.idFacture) {
+              <span class="mini-spinner"></span>
+              <span>PDF...</span>
+            } @else {
+              <span class="material-symbols-outlined">picture_as_pdf</span>
+              <span>Télécharger PDF</span>
+            }
+          </button>
+        </div>
+      </article>
+    </ng-template>
+
+    <!-- TEMPLATE RÉUTILISABLE : TABLEAU FACTURES (.factures-table conservé pour Driver.js) -->
+    <ng-template #tableauFacturesTpl let-listeFactures>
+      <div class="factures-table-wrapper">
+        <table class="factures-table">
+          <thead>
+          <tr>
+            <th>N° Facture</th>
+            <th>Type</th>
+            <th>Réservation</th>
+            <th>Date</th>
+            <th>Échéance</th>
+            <th>Montant TTC</th>
+            <th>Statut</th>
+            <th class="text-center">Actions</th>
+          </tr>
+          </thead>
+          <tbody>
+            @for (facture of listeFactures; track facture.idFacture) {
+              <tr [class.facture-archivee]="isInactive(facture.statutFacture)">
+                <td class="num-cell">
+                  <div class="num-with-icon">
+                    <span class="mini-type-icon" [ngClass]="getTypeCssClass(facture.typeFacture)">
+                      <span class="material-symbols-outlined">{{ getTypeIcon(facture.typeFacture) }}</span>
+                    </span>
+                    <strong class="ref-code">{{ facture.numeroFacture }}</strong>
+                  </div>
+                </td>
+                <td>
+                  <span class="type-pill" [ngClass]="getTypeCssClass(facture.typeFacture)">
+                    {{ getTypeLabel(facture.typeFacture) }}
+                  </span>
+                </td>
+                <td class="ref-cell">
+                  <a
+                    [routerLink]="['/client/reservation-details', facture.idReservation]"
+                    class="ref-link"
+                  >
+                    {{ facture.referenceReservation }}
+                  </a>
+                </td>
+                <td class="date-cell">
+                  {{ formatDate(facture.dateCreation) }}
+                </td>
+                <td class="date-cell" [class.overdue-text]="estEnRetard(facture)">
+                  <span>{{ facture.dateEcheance ? formatDate(facture.dateEcheance) : '—' }}</span>
+                  @if (estEnRetard(facture)) {
+                    <small class="overdue-inline">Retard</small>
+                  }
+                </td>
+                <td class="montant-cell">
+                  <div class="cell-stack">
+                    <strong>{{ formatMontant(facture.montantTTC) }}</strong>
+                    @if (aUneRemise(facture)) {
+                      <small class="remise-inline">
+                        <span class="material-symbols-outlined">sell</span>
+                        - {{ formatMontant(facture.montantRemise) }}
+                      </small>
+                    }
+                  </div>
+                </td>
+                <td>
+                  <span class="badge" [ngClass]="getBadgeClass(facture.statutFacture)">
+                    <span class="material-symbols-outlined">{{ getStatutIcon(facture.statutFacture) }}</span>
+                    <span>{{ getStatutLabel(facture.statutFacture) }}</span>
+                  </span>
+                </td>
+                <td class="actions-cell">
+                  <div class="table-actions-group">
+                    <a
+                      [routerLink]="['/client/mes-factures', facture.idFacture]"
+                      class="btn-table-icon"
+                      title="Voir les détails de la facture"
+                      aria-label="Voir les détails de la facture"
+                    >
+                      <span class="material-symbols-outlined">visibility</span>
+                    </a>
+
+                    <button
+                      type="button"
+                      class="btn-table-pill btn-table-pdf"
+                      (click)="telechargerPdf(facture)"
+                      [disabled]="downloadingPdfId() === facture.idFacture"
+                      title="Télécharger la facture en PDF"
+                    >
+                      @if (downloadingPdfId() === facture.idFacture) {
+                        <span class="mini-spinner"></span>
+                      } @else {
+                        <span class="material-symbols-outlined">picture_as_pdf</span>
+                      }
+                      <span>PDF</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
-      <h2>Aucune facture disponible</h2>
-      <p>Vous n'avez pas encore de facture.</p>
-      <p>Vos factures apparaîtront ici une fois vos réservations confirmées.</p>
-      <a routerLink="/client/catalogue" class="btn btn-primary">
-        <i class="fas fa-shopping-cart"></i>
-        Parcourir le catalogue
-      </a>
-    </div>
-  }
+    </ng-template>
 
-  <!-- Aucun résultat de filtre -->
-  @if (!loading && facturesFiltrees.length === 0 && factures.length > 0) {
-    <div class="empty-state">
-      <div class="empty-icon">
-        <i class="fas fa-filter fa-4x"></i>
+    <!-- État vide : aucune facture (.empty-state conservé pour Driver.js) -->
+    @if (!loading() && !erreur() && factures().length === 0) {
+      <div class="empty-state">
+        <span class="empty-icon-wrap">
+          <span class="material-symbols-outlined">receipt_long</span>
+        </span>
+        <h3>Aucune facture disponible</h3>
+        <p>
+          Vous n'avez pas encore de document de facturation. Vos devis, pro-formas et factures finales apparaîtront automatiquement ici dès vos premières demandes.
+        </p>
+        <div class="empty-actions">
+          <a routerLink="/client/mes-devis" class="btn-header-ghost">
+            <span class="material-symbols-outlined">request_quote</span>
+            <span>Voir mes devis</span>
+          </a>
+          <a routerLink="/client/catalogue" class="btn-header-gold">
+            <span class="material-symbols-outlined">storefront</span>
+            <span>Explorer le catalogue</span>
+          </a>
+        </div>
       </div>
-      <h2>Aucune facture trouvée</h2>
-      <p>Aucune facture ne correspond aux filtres sélectionnés.</p>
-      <button type="button" (click)="reinitialiserFiltres()" class="btn btn-secondary">
-        <i class="fas fa-redo"></i>
-        Réinitialiser les filtres
-      </button>
-    </div>
-  }
+    }
 
+    <!-- État vide : filtres sans résultat -->
+    @if (!loading() && !erreur() && factures().length > 0 && facturesFiltrees().length === 0) {
+      <div class="empty-state">
+        <span class="empty-icon-wrap">
+          <span class="material-symbols-outlined">search_off</span>
+        </span>
+        <h3>Aucune facture trouvée</h3>
+        <p>Aucun document ne correspond à votre recherche ou aux filtres sélectionnés.</p>
+        <button type="button" class="btn-header-gold" (click)="reinitialiserFiltres()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser les filtres</span>
+        </button>
+      </div>
+    }
+  </div>
 </div>

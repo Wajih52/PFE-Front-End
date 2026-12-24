@@ -75,9 +75,11 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
         } else {
           // Autres erreurs 403
           console.error('Erreur 403 : Permissions insuffisantes');
-          // Affiche une alerte (adaptez la méthode 'error' selon votre NotificationService)
+          // Affiche une alerte
           notificationService.error('Accès refusé', 3);
-          router.navigate(['/access-denied']);
+          router.navigate(['/access-denied'], {
+            queryParams: { from: router.url, reason: 'forbidden' }
+          });
         }
       }
 

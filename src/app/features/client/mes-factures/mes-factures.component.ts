@@ -1,12 +1,22 @@
-// src/app/features/client/mes-factures/mes-factures.component.ts
-
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  PLATFORM_ID,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterModule, ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ToastrService } from 'ngx-toastr';
+
 import { FactureService } from '../../../services/facture.service';
 import { StorageService } from '../../../core/services/storage.service';
 import { OnboardingTourService } from '../../../services/onboarding-tour.service';
+import { RealtimeSyncService } from '../../../core/services/realtime-sync.service';
 import {
   FactureResponse,
   TypeFacture,
@@ -19,12 +29,42 @@ import {
   isFactureInactive
 } from '../../../core/models/facture.model';
 
+export type ModeAffichageFacture = 'cartes' | 'tableau';
+export type FiltreStatutFacture =
+  | StatutFacture
+  | 'TOUS'
+  | 'ACTIVES'
+  | 'EN_ATTENTE_ACTION';
+export type TriFactureClient =
+  | 'reservation-desc'
+  | 'reservation-asc'
+  | 'date-desc'
+  | 'date-asc'
+  | 'montant-desc'
+  | 'montant-asc'
+  | 'type-asc'
+  | 'numero-asc';
+
+export interface EtapeCycleFacture {
+  type: TypeFacture;
+  label: string;
+  present: boolean;
+  active: boolean;
+  archivedOnly: boolean;
+}
+
 export interface GroupeFacturesReservation {
   idReservation: number;
   referenceReservation: string;
   factures: FactureResponse[];
   montantActif: number;
+  nombreArchives: number;
+  aFactureARegler: boolean;
+  aFactureEnRetard: boolean;
+  cycleEtapes: EtapeCycleFacture[];
 }
+
+const VIEW_MODE_STORAGE_KEY = 'eh_client_factures_view';
 
 @Component({
   selector: 'app-mes-factures',
@@ -34,30 +74,38 @@ export interface GroupeFacturesReservation {
   styleUrls: ['./mes-factures.component.scss']
 })
 export class MesFacturesComponent implements OnInit {
+  private factureService = inject(FactureService);
+  private storage = inject(StorageService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private onboardingTour = inject(OnboardingTourService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private toastr = inject(ToastrService);
+  private destroyRef = inject(DestroyRef);
+  private platformId = inject(PLATFORM_ID);
 
-  factures: FactureResponse[] = [];
-  facturesFiltrees: FactureResponse[] = [];
+  // Données principales
+  factures = signal<FactureResponse[]>([]);
+  loading = signal<boolean>(true);
+  isRefreshing = signal<boolean>(false);
+  erreur = signal<string | null>(null);
+  downloadingPdfId = signal<number | null>(null);
 
-  // Filtres
-  filtreType: TypeFacture | 'TOUS' = 'TOUS';
-  filtreStatut: StatutFacture | 'TOUS' = 'TOUS';
-  filtreRecherche: string = '';
-
-  // Tri (par défaut par réservation récente) et mode d'affichage
-  triSelectionne: string = 'reservation-desc';
-  modeAffichage: 'cartes' | 'tableau' = 'cartes';
+  // Filtres, tri et mode d'affichage
+  filtreType = signal<TypeFacture | 'TOUS'>('TOUS');
+  filtreStatut = signal<FiltreStatutFacture>('TOUS');
+  filtreRecherche = signal<string>('');
+  triSelectionne = signal<TriFactureClient>('reservation-desc');
+  modeAffichage = signal<ModeAffichageFacture>('cartes');
+  filtreReservation = signal<number | null>(null);
 
   // Guide interactif
-  afficherPulseGuide: boolean = false;
-  private guideDejaTente: boolean = false;
+  afficherPulseGuide = signal<boolean>(false);
+  private guideDejaTente = false;
+  private guideTimer: ReturnType<typeof setTimeout> | null = null;
+  private downloadTimer: ReturnType<typeof setTimeout> | null = null;
 
-  loading: boolean = false;
-  erreur: string | null = null;
-
-  // ID de la réservation à filtrer (optionnel via queryParam)
-  filtreReservation: number | null = null;
-
-  // Enums et labels
+  // Enums et labels exposés au template
   readonly TypeFacture = TypeFacture;
   readonly StatutFacture = StatutFacture;
   readonly typeLabels = TypeFactureLabels;
@@ -65,143 +113,100 @@ export class MesFacturesComponent implements OnInit {
   readonly badgeClasses = StatutFactureBadgeClasses;
   readonly isInactive = isFactureInactive;
 
-  // Ordre logique du cycle de vie des documents d'une réservation
   private readonly ordreCycleType: Record<TypeFacture, number> = {
     [TypeFacture.DEVIS]: 1,
     [TypeFacture.PRO_FORMA]: 2,
     [TypeFacture.FINALE]: 3
   };
 
-  get estTriParReservation(): boolean {
-    return this.triSelectionne === 'reservation-desc' || this.triSelectionne === 'reservation-asc';
-  }
+  private readonly etapesCycleOrdonnees: Array<{ type: TypeFacture; label: string }> = [
+    { type: TypeFacture.DEVIS, label: 'Devis' },
+    { type: TypeFacture.PRO_FORMA, label: 'Pro-forma' },
+    { type: TypeFacture.FINALE, label: 'Finale' }
+  ];
 
-  get facturesGroupeesParReservation(): GroupeFacturesReservation[] {
-    const groupesMap = new Map<number, GroupeFacturesReservation>();
+  // Indicateurs KPI calculés sur les factures chargées
+  readonly stats = computed(() => {
+    const all = this.factures();
+    let totalActives = 0;
+    let enAttente = 0;
+    let payees = 0;
+    let montantTotalActif = 0;
 
-    for (const facture of this.facturesFiltrees) {
-      let groupe = groupesMap.get(facture.idReservation);
-      if (!groupe) {
-        groupe = {
-          idReservation: facture.idReservation,
-          referenceReservation: facture.referenceReservation,
-          factures: [],
-          montantActif: 0
-        };
-        groupesMap.set(facture.idReservation, groupe);
+    for (const f of all) {
+      if (!isFactureInactive(f.statutFacture)) {
+        totalActives++;
+        montantTotalActif += f.montantTTC || 0;
       }
-
-      groupe.factures.push(facture);
-      if (!isFactureInactive(facture.statutFacture)) {
-        groupe.montantActif += facture.montantTTC;
+      if (
+        f.statutFacture === StatutFacture.EN_ATTENTE_VALIDATION_CLIENT ||
+        f.statutFacture === StatutFacture.A_REGLER
+      ) {
+        enAttente++;
+      }
+      if (f.statutFacture === StatutFacture.PAYEE) {
+        payees++;
       }
     }
 
-    return Array.from(groupesMap.values());
-  }
+    return {
+      totalActives,
+      enAttente,
+      payees,
+      montantTotalActif
+    };
+  });
 
-  // Statistiques rapides
-  get totalFactures(): number {
-    return this.facturesActives.length;
-  }
+  readonly estTriParReservation = computed(() => {
+    const tri = this.triSelectionne();
+    return tri === 'reservation-desc' || tri === 'reservation-asc';
+  });
 
-  get facturesActives(): FactureResponse[] {
-    return this.factures.filter(f => !isFactureInactive(f.statutFacture));
-  }
+  readonly filtresActifs = computed(() => {
+    return (
+      this.filtreType() !== 'TOUS' ||
+      this.filtreStatut() !== 'TOUS' ||
+      this.filtreRecherche().trim().length > 0 ||
+      this.triSelectionne() !== 'reservation-desc'
+    );
+  });
 
-  get montantTotal(): number {
-    return this.facturesActives.reduce((sum, f) => sum + f.montantTTC, 0);
-  }
+  readonly referenceReservationFiltree = computed(() => {
+    const id = this.filtreReservation();
+    if (!id) return null;
+    const match = this.factures().find(f => f.idReservation === id);
+    return match ? match.referenceReservation : `#${id}`;
+  });
 
-  get facturesEnAttente(): number {
-    return this.factures.filter(f =>
-      f.statutFacture === StatutFacture.EN_ATTENTE_VALIDATION_CLIENT ||
-      f.statutFacture === StatutFacture.A_REGLER
-    ).length;
-  }
+  readonly facturesFiltrees = computed<FactureResponse[]>(() => {
+    const type = this.filtreType();
+    const statut = this.filtreStatut();
+    const recherche = this.filtreRecherche().toLowerCase().trim();
+    const tri = this.triSelectionne();
 
-  constructor(
-    private factureService: FactureService,
-    private storage: StorageService,
-    private route: ActivatedRoute,
-    private onboardingTour: OnboardingTourService
-  ) {}
-
-  ngOnInit(): void {
-    this.afficherPulseGuide = !this.onboardingTour.aDejaVuGuideFactures();
-
-    this.route.queryParams.subscribe(params => {
-      if (params['reservation']) {
-        this.filtreReservation = +params['reservation'];
-      }
-      this.chargerFactures();
-    });
-  }
-
-  chargerFactures(): void {
-    this.loading = true;
-    this.erreur = null;
-
-    const user = this.storage.getUser();
-    if (!user || !user.idUtilisateur) {
-      this.erreur = 'Utilisateur non connecté';
-      this.loading = false;
-      return;
-    }
-
-    this.factureService.getFacturesByClient(user.idUtilisateur).subscribe({
-      next: (data) => {
-        this.factures = data;
-
-        if (this.filtreReservation) {
-          this.factures = this.factures.filter(f =>
-            f.idReservation === this.filtreReservation
-          );
-        }
-
-        this.appliquerFiltres();
-        this.loading = false;
-        this.declencherGuideSiPremierUsage(this.factures.length > 0);
-      },
-      error: (error) => {
-        console.error('Erreur chargement factures:', error);
-        this.erreur = 'Impossible de charger vos factures';
-        this.loading = false;
-      }
-    });
-  }
-
-  private declencherGuideSiPremierUsage(aDesFactures: boolean): void {
-    if (!this.guideDejaTente && aDesFactures) {
-      this.guideDejaTente = true;
-      setTimeout(() => {
-        this.onboardingTour.lancerGuideFactures(false);
-        this.afficherPulseGuide = false;
-      }, 450);
-    }
-  }
-
-  relancerGuide(): void {
-    this.afficherPulseGuide = false;
-    this.onboardingTour.lancerGuideFactures(true);
-  }
-
-  appliquerFiltres(): void {
-    const recherche = this.filtreRecherche.toLowerCase().trim();
-
-    this.facturesFiltrees = this.factures.filter(facture => {
-      if (this.filtreType !== 'TOUS' && facture.typeFacture !== this.filtreType) {
+    const filtered = this.factures().filter(facture => {
+      if (type !== 'TOUS' && facture.typeFacture !== type) {
         return false;
       }
 
-      if (this.filtreStatut !== 'TOUS' && facture.statutFacture !== this.filtreStatut) {
+      if (statut === 'ACTIVES') {
+        if (isFactureInactive(facture.statutFacture)) return false;
+      } else if (statut === 'EN_ATTENTE_ACTION') {
+        if (
+          facture.statutFacture !== StatutFacture.EN_ATTENTE_VALIDATION_CLIENT &&
+          facture.statutFacture !== StatutFacture.A_REGLER
+        ) {
+          return false;
+        }
+      } else if (statut !== 'TOUS' && facture.statutFacture !== statut) {
         return false;
       }
 
       if (recherche) {
-        const matchNumero = facture.numeroFacture.toLowerCase().includes(recherche);
-        const matchReservation = facture.referenceReservation.toLowerCase().includes(recherche);
-        if (!matchNumero && !matchReservation) {
+        const matchNumero = (facture.numeroFacture || '').toLowerCase().includes(recherche);
+        const matchReservation = (facture.referenceReservation || '').toLowerCase().includes(recherche);
+        const matchType = this.getTypeLabel(facture.typeFacture).toLowerCase().includes(recherche);
+        if (!matchNumero && !matchReservation && !matchType) {
           return false;
         }
       }
@@ -209,39 +214,240 @@ export class MesFacturesComponent implements OnInit {
       return true;
     });
 
-    this.appliquerTri();
-  }
-
-  appliquerTri(): void {
-    this.facturesFiltrees.sort((a, b) => {
-      switch (this.triSelectionne) {
+    return filtered.sort((a, b) => {
+      switch (tri) {
         case 'reservation-desc': {
-          const cmpRes = b.referenceReservation.localeCompare(a.referenceReservation);
+          const cmpRes = (b.referenceReservation || '').localeCompare(
+            a.referenceReservation || '',
+            undefined,
+            { numeric: true }
+          );
           if (cmpRes !== 0) return cmpRes;
           return this.comparerCycleDocument(a, b);
         }
         case 'reservation-asc': {
-          const cmpRes = a.referenceReservation.localeCompare(b.referenceReservation);
+          const cmpRes = (a.referenceReservation || '').localeCompare(
+            b.referenceReservation || '',
+            undefined,
+            { numeric: true }
+          );
           if (cmpRes !== 0) return cmpRes;
           return this.comparerCycleDocument(a, b);
         }
         case 'date-desc':
-          return new Date(b.dateCreation).getTime() - new Date(a.dateCreation).getTime();
+          return this.parseDate(b.dateCreation).getTime() - this.parseDate(a.dateCreation).getTime();
         case 'date-asc':
-          return new Date(a.dateCreation).getTime() - new Date(b.dateCreation).getTime();
+          return this.parseDate(a.dateCreation).getTime() - this.parseDate(b.dateCreation).getTime();
         case 'montant-asc':
-          return a.montantTTC - b.montantTTC;
+          return (a.montantTTC || 0) - (b.montantTTC || 0);
         case 'montant-desc':
-          return b.montantTTC - a.montantTTC;
+          return (b.montantTTC || 0) - (a.montantTTC || 0);
         case 'type-asc':
           return this.comparerCycleDocument(a, b);
         case 'numero-asc':
-          return a.numeroFacture.localeCompare(b.numeroFacture);
+          return (a.numeroFacture || '').localeCompare(b.numeroFacture || '', undefined, {
+            numeric: true
+          });
         default:
           return 0;
       }
     });
+  });
+
+  readonly facturesGroupeesParReservation = computed<GroupeFacturesReservation[]>(() => {
+    const groupesMap = new Map<number, GroupeFacturesReservation>();
+
+    for (const facture of this.facturesFiltrees()) {
+      let groupe = groupesMap.get(facture.idReservation);
+      if (!groupe) {
+        groupe = {
+          idReservation: facture.idReservation,
+          referenceReservation: facture.referenceReservation,
+          factures: [],
+          montantActif: 0,
+          nombreArchives: 0,
+          aFactureARegler: false,
+          aFactureEnRetard: false,
+          cycleEtapes: []
+        };
+        groupesMap.set(facture.idReservation, groupe);
+      }
+
+      groupe.factures.push(facture);
+      if (isFactureInactive(facture.statutFacture)) {
+        groupe.nombreArchives++;
+      } else {
+        groupe.montantActif += facture.montantTTC || 0;
+      }
+      if (facture.statutFacture === StatutFacture.A_REGLER) {
+        groupe.aFactureARegler = true;
+        if (this.estEnRetard(facture)) {
+          groupe.aFactureEnRetard = true;
+        }
+      }
+    }
+
+    for (const groupe of groupesMap.values()) {
+      groupe.cycleEtapes = this.etapesCycleOrdonnees.map(etape => {
+        const docs = groupe.factures.filter(f => f.typeFacture === etape.type);
+        const present = docs.length > 0;
+        const active = docs.some(f => !isFactureInactive(f.statutFacture));
+        return {
+          type: etape.type,
+          label: etape.label,
+          present,
+          active,
+          archivedOnly: present && !active
+        };
+      });
+    }
+
+    return Array.from(groupesMap.values());
+  });
+
+  ngOnInit(): void {
+    this.restaurerModeAffichage();
+    this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuideFactures());
+
+    this.route.queryParams
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const resId = params['reservation'] ? +params['reservation'] : null;
+        this.filtreReservation.set(resId && !isNaN(resId) ? resId : null);
+        this.chargerFactures(false);
+      });
+
+    this.realtimeSync
+      .onModuleUpdate(['FACTURE', 'PAIEMENT', 'RESERVATION'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        this.chargerFactures(true);
+      });
+
+    this.destroyRef.onDestroy(() => {
+      if (this.guideTimer) {
+        clearTimeout(this.guideTimer);
+        this.guideTimer = null;
+      }
+      if (this.downloadTimer) {
+        clearTimeout(this.downloadTimer);
+        this.downloadTimer = null;
+      }
+    });
   }
+
+  chargerFactures(silent: boolean = false): void {
+    if (silent) {
+      this.isRefreshing.set(true);
+    } else {
+      this.loading.set(true);
+      this.erreur.set(null);
+    }
+
+    const user = this.storage.getUser();
+    if (!user || !user.idUtilisateur) {
+      this.erreur.set('Utilisateur non connecté. Veuillez vous reconnecter.');
+      this.loading.set(false);
+      this.isRefreshing.set(false);
+      return;
+    }
+
+    this.factureService.getFacturesByClient(user.idUtilisateur).subscribe({
+      next: data => {
+        const all = data || [];
+        const resFiltre = this.filtreReservation();
+        const liste = resFiltre ? all.filter(f => f.idReservation === resFiltre) : all;
+
+        this.factures.set(liste);
+        this.loading.set(false);
+        this.isRefreshing.set(false);
+
+        if (!silent) {
+          this.declencherGuideSiPremierUsage(liste.length > 0);
+        }
+      },
+      error: error => {
+        console.error('Erreur chargement factures:', error);
+        if (!silent) {
+          this.erreur.set('Impossible de charger vos factures. Veuillez réessayer.');
+        }
+        this.loading.set(false);
+        this.isRefreshing.set(false);
+      }
+    });
+  }
+
+  // ==================== FILTRES, TRI & AFFICHAGE ====================
+
+  filtrerParKpi(filtre: FiltreStatutFacture): void {
+    if (this.filtreStatut() === filtre) {
+      this.filtreStatut.set('TOUS');
+    } else {
+      this.filtreStatut.set(filtre);
+    }
+  }
+
+  effacerRecherche(): void {
+    this.filtreRecherche.set('');
+  }
+
+  reinitialiserFiltres(): void {
+    this.filtreType.set('TOUS');
+    this.filtreStatut.set('TOUS');
+    this.filtreRecherche.set('');
+    this.triSelectionne.set('reservation-desc');
+  }
+
+  afficherToutesLesFactures(): void {
+    void this.router.navigate(['/client/mes-factures']);
+  }
+
+  changerModeAffichage(mode: ModeAffichageFacture): void {
+    this.modeAffichage.set(mode);
+    if (isPlatformBrowser(this.platformId)) {
+      try {
+        window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+      } catch {
+        // Ignorer si le stockage local est bloqué
+      }
+    }
+  }
+
+  private restaurerModeAffichage(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    try {
+      const saved = window.localStorage.getItem(VIEW_MODE_STORAGE_KEY);
+      if (saved === 'cartes' || saved === 'tableau') {
+        this.modeAffichage.set(saved);
+      }
+    } catch {
+      // Par défaut : cartes
+    }
+  }
+
+  // ==================== ACTIONS ====================
+
+  telechargerPdf(facture: FactureResponse): void {
+    if (this.downloadingPdfId() === facture.idFacture) return;
+    this.downloadingPdfId.set(facture.idFacture);
+
+    this.factureService.downloadFacturePdf(facture.idFacture, facture.numeroFacture);
+    this.toastr.info(`Téléchargement de ${facture.numeroFacture} lancé.`, 'PDF en cours');
+
+    if (this.downloadTimer) {
+      clearTimeout(this.downloadTimer);
+    }
+    this.downloadTimer = setTimeout(() => {
+      this.downloadingPdfId.set(null);
+      this.downloadTimer = null;
+    }, 800);
+  }
+
+  effacerErreur(): void {
+    this.erreur.set(null);
+  }
+
+  // ==================== HELPERS MÉTIER & AFFICHAGE ====================
 
   private comparerCycleDocument(a: FactureResponse, b: FactureResponse): number {
     const ordreA = this.ordreCycleType[a.typeFacture] ?? 99;
@@ -249,64 +455,89 @@ export class MesFacturesComponent implements OnInit {
     if (ordreA !== ordreB) {
       return ordreA - ordreB;
     }
-    return new Date(a.dateCreation).getTime() - new Date(b.dateCreation).getTime();
+    return this.parseDate(a.dateCreation).getTime() - this.parseDate(b.dateCreation).getTime();
   }
 
-  changerModeAffichage(mode: 'cartes' | 'tableau'): void {
-    this.modeAffichage = mode;
+  private parseDate(dateString: string): Date {
+    if (!dateString) return new Date(0);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
+      return new Date(`${dateString}T00:00:00`);
+    }
+    return new Date(dateString);
   }
 
-  reinitialiserFiltres(): void {
-    this.filtreType = 'TOUS';
-    this.filtreStatut = 'TOUS';
-    this.filtreRecherche = '';
-    this.triSelectionne = 'reservation-desc';
-    this.appliquerFiltres();
+  formatMontant(montant: number | undefined): string {
+    return formatMontantTND(montant ?? 0);
   }
 
-  telechargerPdf(facture: FactureResponse): void {
-    this.factureService.downloadFacturePdf(facture.idFacture, facture.numeroFacture);
-  }
-
-  formatMontant(montant: number): string {
-    return formatMontantTND(montant);
-  }
-
-  formatDate(dateStr: string): string {
+  formatDate(dateStr: string | undefined): string {
+    if (!dateStr) return '—';
     return formatDateFacture(dateStr);
+  }
+
+  aUneRemise(facture: FactureResponse): boolean {
+    return (facture.montantRemise ?? 0) > 0;
+  }
+
+  isFactureEnAttentePaiement(facture: FactureResponse): boolean {
+    return facture.statutFacture === StatutFacture.A_REGLER;
+  }
+
+  isFactureEnValidation(facture: FactureResponse): boolean {
+    return facture.statutFacture === StatutFacture.EN_ATTENTE_VALIDATION_CLIENT;
+  }
+
+  estEnRetard(facture: FactureResponse): boolean {
+    if (facture.statutFacture !== StatutFacture.A_REGLER || !facture.dateEcheance) {
+      return false;
+    }
+    const echeance = this.parseDate(facture.dateEcheance);
+    if (isNaN(echeance.getTime())) return false;
+    const echeanceJour = new Date(echeance.getFullYear(), echeance.getMonth(), echeance.getDate());
+    const maintenant = new Date();
+    const aujourdhui = new Date(
+      maintenant.getFullYear(),
+      maintenant.getMonth(),
+      maintenant.getDate()
+    );
+    return echeanceJour.getTime() < aujourdhui.getTime();
+  }
+
+  getTypeCssClass(type: TypeFacture): string {
+    return `type-${type.toLowerCase()}`;
   }
 
   getTypeIcon(type: TypeFacture): string {
     switch (type) {
       case TypeFacture.DEVIS:
-        return 'fa-file-invoice';
+        return 'request_quote';
       case TypeFacture.PRO_FORMA:
-        return 'fa-file-invoice-dollar';
+        return 'receipt_long';
       case TypeFacture.FINALE:
-        return 'fa-file-contract';
+        return 'verified';
       default:
-        return 'fa-file';
+        return 'description';
     }
   }
 
   getStatutIcon(statut: StatutFacture): string {
     switch (statut) {
       case StatutFacture.EN_ATTENTE_VALIDATION_CLIENT:
-        return 'fa-clock';
+        return 'hourglass_top';
       case StatutFacture.EN_ATTENTE_LIVRAISON:
-        return 'fa-truck';
+        return 'local_shipping';
       case StatutFacture.LIVREE:
-        return 'fa-box-open';
+        return 'inventory_2';
       case StatutFacture.A_REGLER:
-        return 'fa-exclamation-circle';
+        return 'pending_actions';
       case StatutFacture.PAYEE:
-        return 'fa-check-circle';
+        return 'check_circle';
       case StatutFacture.REMPLACEE:
-        return 'fa-exchange-alt';
+        return 'swap_horiz';
       case StatutFacture.ANNULEE:
-        return 'fa-times-circle';
+        return 'cancel';
       default:
-        return 'fa-question-circle';
+        return 'help';
     }
   }
 
@@ -322,7 +553,20 @@ export class MesFacturesComponent implements OnInit {
     return this.badgeClasses[statut] || 'badge-secondary';
   }
 
-  isFactureEnAttentePaiement(facture: FactureResponse): boolean {
-    return facture.statutFacture === StatutFacture.A_REGLER;
+  // ==================== GUIDE INTERACTIF ====================
+
+  private declencherGuideSiPremierUsage(aDesFactures: boolean): void {
+    if (!this.guideDejaTente && aDesFactures) {
+      this.guideDejaTente = true;
+      this.guideTimer = setTimeout(() => {
+        this.onboardingTour.lancerGuideFactures(false);
+        this.afficherPulseGuide.set(false);
+      }, 450);
+    }
+  }
+
+  relancerGuide(): void {
+    this.afficherPulseGuide.set(false);
+    this.onboardingTour.lancerGuideFactures(true);
   }
 }

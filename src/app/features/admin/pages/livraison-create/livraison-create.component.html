@@ -1,375 +1,500 @@
-<!-- livraison-create.component.html -->
-<div class="create-container">
-  <!-- En-tête -->
-  <div class="page-header">
-    <button class="back-button" type="button" (click)="annuler()">
-      <i class="bi bi-arrow-left"></i>
-    </button>
-    <div class="header-content">
-      <h2>
-        <span class="material-symbols-outlined md-48 cl-dark">local_shipping</span>
-        Créer une Nouvelle Livraison
-      </h2>
-      <p>Sélectionnez une réservation confirmée, renseignez les informations et cochez les produits à livrer</p>
-    </div>
-  </div>
+<div class="livraison-create-container">
+  <!-- EN-TÊTE ARDOISE & OR -->
+  <header class="admin-header">
+    <div class="header-left">
+      <button
+        type="button"
+        class="btn-back-header"
+        (click)="annuler()"
+        title="Retour à la liste des livraisons"
+      >
+        <span class="material-symbols-outlined">arrow_back</span>
+      </button>
 
-  <!-- Messages de feedback -->
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">local_shipping</span>
+      </div>
+
+      <div>
+        <div class="title-row">
+          <h1>Nouvelle Livraison</h1>
+          <span class="step-badge">Planification</span>
+        </div>
+        <p class="subtitle">
+          Sélectionnez une réservation confirmée, définissez le créneau et cochez le matériel à expédier
+        </p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <div class="selection-counter-pill">
+        <span class="material-symbols-outlined">inventory_2</span>
+        <span>
+          <strong>{{ getNombreLignesSelectionnees() }}</strong> ligne(s) ·
+          <strong>{{ totalArticlesSelectionnes() }}</strong> article(s)
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bannières d'état -->
   @if (successMessage()) {
-    <div class="alert alert-success">
-      <i class="bi bi-check-circle"></i>
-      {{ successMessage() }}
+    <div class="alert-banner success">
+      <span class="material-symbols-outlined">check_circle</span>
+      <span>{{ successMessage() }}</span>
     </div>
   }
 
   @if (errorMessage()) {
-    <div class="alert alert-danger">
-      <i class="bi bi-exclamation-triangle"></i>
-      {{ errorMessage() }}
-      <button type="button" class="close-button" (click)="errorMessage.set('')">×</button>
+    <div class="alert-banner error">
+      <div class="alert-content">
+        <span class="material-symbols-outlined">error</span>
+        <span>{{ errorMessage() }}</span>
+      </div>
+      <button type="button" class="btn-close-alert" (click)="errorMessage.set('')">
+        <span class="material-symbols-outlined">close</span>
+      </button>
     </div>
   }
 
-  <!-- Formulaire -->
-  <form [formGroup]="livraisonForm" (ngSubmit)="onSubmit()">
-
-    <!-- Étape 1 : Sélection de la réservation -->
-    <div class="form-section">
-      <div class="section-card">
+  <!-- GRILLE PRINCIPALE -->
+  <form [formGroup]="livraisonForm" (ngSubmit)="onSubmit()" class="create-layout-grid">
+    <!-- COLONNE GAUCHE : ÉTAPES DU FORMULAIRE -->
+    <div class="main-column">
+      <!-- ÉTAPE 1 : RÉSERVATION À LIVRER -->
+      <section class="form-card">
         <div class="card-header">
-          <h5>
-            <i class="bi bi-calendar-check"></i>
-            1. Réservation à Livrer
-          </h5>
+          <div class="step-number">1</div>
+          <div class="card-title-group">
+            <h2>Réservation à livrer</h2>
+            <p>Seules les réservations confirmées ayant du matériel en attente sont affichées</p>
+          </div>
         </div>
 
         <div class="card-body">
           @if (isLoading()) {
-            <div class="loading-state">
-              <div class="spinner"></div>
-              <p style="margin-top: 1rem; color: #999;">Chargement des réservations confirmées...</p>
+            <div class="loading-box">
+              <div class="spinner-gold"></div>
+              <p>Chargement des réservations confirmées...</p>
             </div>
           } @else if (reservationsEligibles().length === 0) {
-            <div class="alert alert-danger" style="margin-bottom: 0;">
-              <i class="bi bi-info-circle"></i>
-              Aucune réservation confirmée ne possède de produits en attente de livraison.
+            <div class="empty-inline-box">
+              <span class="material-symbols-outlined">event_busy</span>
+              <div>
+                <strong>Aucune réservation éligible</strong>
+                <p>Toutes les réservations confirmées ont déjà été entièrement planifiées en livraison.</p>
+              </div>
             </div>
           } @else {
-            <div class="form-group" style="margin-bottom: 0;">
+            <div class="form-field">
               <label for="selectReservation">
-                Choisir une réservation confirmée <span class="required">*</span>
+                Réservation confirmée <span class="required">*</span>
               </label>
               <select
                 id="selectReservation"
+                class="form-select-modern"
                 [ngModel]="selectedReservationId()"
                 (ngModelChange)="onReservationChange($event)"
-                [ngModelOptions]="{standalone: true}"
+                [ngModelOptions]="{ standalone: true }"
                 [class.invalid]="submitted() && !selectedReservationId()"
-                style="width: 100%; padding: 0.75rem 1rem; border-radius: 8px; border: 1px solid #ddd; font-size: 0.95rem; background: #fff;"
               >
-                <option [ngValue]="null">Sélectionner une réservation </option>
+                <option [ngValue]="null">-- Sélectionner une réservation confirmée --</option>
                 @for (res of reservationsEligibles(); track res.idReservation) {
                   <option [ngValue]="res.idReservation">
                     {{ res.referenceReservation }} — {{ res.prenomClient }} {{ res.nomClient }}
-                    ({{ getNombreLignesRestantes(res) }} ligne{{ getNombreLignesRestantes(res) > 1 ? 's' : '' }} à livrer)
-                    — Date Début : {{res.dateDebut}}
+                    ({{ formatDateFr(res.dateDebut) }} au {{ formatDateFr(res.dateFin) }} ·
+                    {{ getNombreLignesRestantes(res) }} ligne(s) à livrer)
                   </option>
                 }
               </select>
-
               @if (submitted() && !selectedReservationId()) {
-                <span class="error-text">
-                  Veuillez sélectionner une réservation avant de choisir les produits
-                </span>
+                <span class="error-text">Veuillez sélectionner une réservation.</span>
               }
             </div>
 
+            <!-- Fiche synthèse de la réservation sélectionnée -->
             @if (reservationSelectionnee(); as res) {
-              <div
-                style="margin-top: 1rem; padding: 0.85rem 1rem; background: #faf7f2; border-left: 4px solid #C8A882; border-radius: 6px; display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: 0.9rem;"
-              >
-                <div><strong>Client :</strong> {{ res.prenomClient }} {{ res.nomClient }}</div>
-                <div><strong>Référence :</strong> {{ res.referenceReservation }}</div>
-                <div><strong>Période :</strong> du {{ res.dateDebut }} au {{ res.dateFin }}</div>
-                <div><strong>À livrer :</strong> {{ getNombreLignesDisponibles() }} ligne(s) disponible(s)</div>
+              <div class="reservation-preview-box">
+                <div class="preview-header">
+                  <span class="ref-chip">
+                    <span class="material-symbols-outlined">event_note</span>
+                    {{ res.referenceReservation }}
+                  </span>
+                  <span class="remaining-chip">
+                    {{ getNombreLignesDisponibles() }} ligne(s) disponible(s)
+                  </span>
+                </div>
+
+                <div class="preview-grid">
+                  <div class="preview-item">
+                    <span class="material-symbols-outlined">person</span>
+                    <div>
+                      <small>Client</small>
+                      <strong>{{ res.prenomClient }} {{ res.nomClient }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="preview-item">
+                    <span class="material-symbols-outlined">call</span>
+                    <div>
+                      <small>Téléphone</small>
+                      <strong>{{ res.telephoneClient || 'Non renseigné' }}</strong>
+                    </div>
+                  </div>
+
+                  <div class="preview-item">
+                    <span class="material-symbols-outlined">date_range</span>
+                    <div>
+                      <small>Période location</small>
+                      <strong>Du {{ formatDateFr(res.dateDebut) }} au {{ formatDateFr(res.dateFin) }}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                @if (res.observationsClient) {
+                  <div class="client-note-box">
+                    <span class="material-symbols-outlined">chat</span>
+                    <span><strong>Note client :</strong> {{ res.observationsClient }}</span>
+                  </div>
+                }
               </div>
             }
           }
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- Étape 2 : Informations de base -->
-    <div class="form-section">
-      <div class="section-card">
+      <!-- ÉTAPE 2 : INFORMATIONS DE LIVRAISON -->
+      <section class="form-card">
         <div class="card-header">
-          <h5>
-            <i class="bi bi-info-circle"></i>
-            2. Informations de Livraison
-          </h5>
+          <div class="step-number">2</div>
+          <div class="card-title-group">
+            <h2>Informations de livraison</h2>
+            <p>Intitulé de la tournée, créneau horaire et adresse de destination</p>
+          </div>
         </div>
+
         <div class="card-body">
           <div class="form-grid">
-            <!-- Titre -->
-            <div class="form-group">
+            <div class="form-field full-width">
               <label for="titreLivraison">
                 Titre de la livraison <span class="required">*</span>
               </label>
               <input
                 type="text"
                 id="titreLivraison"
+                class="form-control-modern"
                 formControlName="titreLivraison"
                 placeholder="Ex: Livraison RES-2026-014 - Sarra Ben Ali"
                 [class.invalid]="submitted() && f['titreLivraison'].invalid"
               />
               @if (submitted() && f['titreLivraison'].errors) {
-                <span class="error-text">
-                  Le titre est requis (min. 3 caractères)
-                </span>
+                <span class="error-text">Le titre est requis (minimum 3 caractères).</span>
               }
             </div>
 
-            <!-- Adresse -->
-            <div class="form-group">
-              <label for="adresseLivraison">
-                Adresse de livraison <span class="required">*</span>
-              </label>
-              <input
-                type="text"
-                id="adresseLivraison"
-                formControlName="adresseLivraison"
-                placeholder="123 Avenue de la République, Tunis"
-                [class.invalid]="submitted() && f['adresseLivraison'].errors"
-              />
-              @if (submitted() && f['adresseLivraison'].errors) {
-                <span class="error-text">
-                  L'adresse est requise (min. 5 caractères)
-                </span>
-              }
-            </div>
-
-            <!-- Date -->
-            <div class="form-group">
+            <div class="form-field">
               <label for="dateLivraison">
                 Date de livraison <span class="required">*</span>
               </label>
               <input
                 type="date"
                 id="dateLivraison"
+                class="form-control-modern"
                 formControlName="dateLivraison"
                 [class.invalid]="submitted() && f['dateLivraison'].invalid"
               />
               @if (submitted() && f['dateLivraison'].errors) {
-                <span class="error-text">
-                  La date est requise
-                </span>
+                <span class="error-text">La date de livraison est requise.</span>
               }
             </div>
 
-            <!-- Heure -->
-            <div class="form-group">
+            <div class="form-field">
               <label for="heureLivraison">
-                Heure de livraison <span class="required">*</span>
+                Heure prévue <span class="required">*</span>
               </label>
               <input
                 type="time"
                 id="heureLivraison"
+                class="form-control-modern"
                 formControlName="heureLivraison"
                 [class.invalid]="submitted() && f['heureLivraison'].invalid"
               />
               @if (submitted() && f['heureLivraison'].errors) {
-                <span class="error-text">
-                  L'heure est requise
-                </span>
+                <span class="error-text">L'heure de livraison est requise.</span>
               }
             </div>
 
-            <!-- Observations -->
-            <div class="form-group full-width">
-              <label for="observations">
-                Observations (facultatif)
+            <div class="form-field full-width">
+              <label for="adresseLivraison">
+                Adresse complète de livraison <span class="required">*</span>
               </label>
+              <input
+                type="text"
+                id="adresseLivraison"
+                class="form-control-modern"
+                formControlName="adresseLivraison"
+                placeholder="Ex: Salle des fêtes El Hana, Route de Tunis, Mahdia"
+                [class.invalid]="submitted() && f['adresseLivraison'].invalid"
+              />
+              @if (submitted() && f['adresseLivraison'].errors) {
+                <span class="error-text">L'adresse est requise (minimum 5 caractères).</span>
+              }
+            </div>
+
+            <div class="form-field full-width">
+              <label for="observations">Observations &amp; instructions (facultatif)</label>
               <textarea
                 id="observations"
+                class="form-control-modern"
                 formControlName="observations"
-                placeholder="Instructions spécifiques, notes, etc."
                 rows="3"
+                placeholder="Accès véhicule, contact sur place, consignes de montage..."
               ></textarea>
-              <span class="help-text">
-                Ajoutez des instructions ou notes particulières pour cette livraison
-              </span>
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <!-- Étape 3 : Sélection des produits de la réservation -->
-    <div class="form-section">
-      <div class="section-card">
+      <!-- ÉTAPE 3 : SÉLECTION DU MATÉRIEL À LIVRER -->
+      <section class="form-card">
         <div class="card-header">
-          <h5>
-            <i class="bi bi-box-seam"></i>
-            3. Sélection des Produits à Livrer
-          </h5>
+          <div class="step-number">3</div>
+          <div class="card-title-group">
+            <h2>Articles à inclure dans la livraison</h2>
+            <p>Cochez les lignes de réservation à expédier lors de cette tournée</p>
+          </div>
         </div>
 
-        @if (!selectedReservationId()) {
-          <div class="card-body">
-            <div class="empty-state" style="padding: 2rem 1rem; text-align: center; color: #777;">
-              <i class="bi bi-arrow-up-circle" style="font-size: 2rem; color: #C8A882;"></i>
-              <p style="margin-top: 0.75rem; margin-bottom: 0;">
-                Veuillez d'abord sélectionner une réservation à l'étape 1 pour afficher ses produits disponibles.
-              </p>
+        <div class="card-body">
+          @if (!reservationSelectionnee()) {
+            <div class="empty-inline-box neutral">
+              <span class="material-symbols-outlined">touch_app</span>
+              <div>
+                <strong>En attente d'une réservation</strong>
+                <p>Veuillez d'abord choisir une réservation à l'étape 1 pour afficher ses articles disponibles.</p>
+              </div>
             </div>
-          </div>
-        } @else {
-          <!-- Filtres et actions de sélection -->
-          <div class="card-body">
-            <div class="filters-section">
-              <h6>
-                <span class="material-symbols-outlined cl-dark">search</span>
-                Produits de la réservation {{ reservationSelectionnee()?.referenceReservation }}
-              </h6>
-              <div class="filters-grid">
-                <div class="filter-group">
-                  <label for="filtreProduit">Filtrer par produit :</label>
-                  <div class="input-group">
-                    <div class="input-icon">
-                      <i class="bi bi-box"></i>
+          } @else if (lignesDisponibles().length === 0) {
+            <div class="empty-inline-box">
+              <span class="material-symbols-outlined">check_circle</span>
+              <div>
+                <strong>Tous les articles sont déjà planifiés</strong>
+                <p>Aucune ligne restante à livrer pour cette réservation.</p>
+              </div>
+            </div>
+          } @else {
+            <!-- Barre d'outils sélection & filtre -->
+            <div class="lignes-toolbar">
+              <div class="search-mini-wrapper">
+                <span class="material-symbols-outlined">search</span>
+                <input
+                  type="text"
+                  class="search-mini-input"
+                  placeholder="Filtrer par produit ou code..."
+                  [ngModel]="filtreProduit()"
+                  (ngModelChange)="onFiltreProduitChange($event)"
+                  [ngModelOptions]="{ standalone: true }"
+                />
+                @if (filtreProduit()) {
+                  <button
+                    type="button"
+                    class="btn-clear-mini"
+                    (click)="onFiltreProduitChange('')"
+                  >
+                    <span class="material-symbols-outlined">close</span>
+                  </button>
+                }
+              </div>
+
+              <div class="bulk-actions">
+                <button
+                  type="button"
+                  class="btn-bulk"
+                  (click)="selectionnerToutesLignes()"
+                  [disabled]="lignesFiltrees().length === 0"
+                >
+                  <span class="material-symbols-outlined">select_all</span>
+                  <span>Tout sélectionner</span>
+                </button>
+                <button
+                  type="button"
+                  class="btn-bulk secondary"
+                  (click)="deselectionnerToutesLignes()"
+                  [disabled]="getNombreLignesSelectionnees() === 0"
+                >
+                  <span class="material-symbols-outlined">deselect</span>
+                  <span>Tout désélectionner</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Liste des lignes sélectionnables -->
+            @if (lignesFiltrees().length === 0) {
+              <div class="empty-filter-msg">
+                Aucun article ne correspond à « {{ filtreProduit() }} ».
+              </div>
+            } @else {
+              <div class="lignes-list">
+                @for (ligne of lignesFiltrees(); track ligne.idLigneReservation) {
+                  <div
+                    class="ligne-selectable-card"
+                    [class.selected]="isLigneSelectionnee(ligne.idLigneReservation)"
+                    (click)="toggleLigneSelection(ligne.idLigneReservation)"
+                  >
+                    <div class="checkbox-zone">
+                      <input
+                        type="checkbox"
+                        [checked]="isLigneSelectionnee(ligne.idLigneReservation)"
+                        (click)="$event.stopPropagation()"
+                        (change)="toggleLigneSelection(ligne.idLigneReservation)"
+                      />
                     </div>
-                    <input
-                      type="text"
-                      id="filtreProduit"
-                      [(ngModel)]="filtreProduit"
-                      [ngModelOptions]="{standalone: true}"
-                      placeholder="Nom du produit..."
-                    />
+
+                    <div class="ligne-info">
+                      <div class="ligne-top">
+                        <strong>{{ ligne.nomProduit }}</strong>
+                        @if (ligne.codeProduit) {
+                          <span class="code-chip">{{ ligne.codeProduit }}</span>
+                        }
+                        <span
+                          class="type-chip"
+                          [class.serial]="ligne.typeProduit === 'AVEC_REFERENCE'"
+                        >
+                          {{ ligne.typeProduit === 'AVEC_REFERENCE' ? 'Avec référence' : 'En quantité' }}
+                        </span>
+                      </div>
+
+                      <div class="ligne-meta">
+                        <span>
+                          <span class="material-symbols-outlined">layers</span>
+                          Quantité : <strong>{{ ligne.quantite }}</strong>
+                        </span>
+                        <span>
+                          <span class="material-symbols-outlined">calendar_today</span>
+                          Du {{ formatDateFr(ligne.dateDebut) }} au {{ formatDateFr(ligne.dateFin) }}
+                        </span>
+                      </div>
+
+                      @if (ligne.numerosSeries && ligne.numerosSeries.length > 0) {
+                        <div class="serials-row">
+                          <span class="serial-label">N° série affectés :</span>
+                          @for (sn of ligne.numerosSeries; track sn) {
+                            <span class="serial-chip">{{ sn }}</span>
+                          }
+                        </div>
+                      }
+                    </div>
                   </div>
-                </div>
-
-                <div class="filter-actions">
-                  <button type="button" class="btn-select-all" (click)="selectionnerToutesLignes()">
-                    <i class="bi bi-check-all"></i>
-                    Tout sélectionner
-                  </button>
-                  <button type="button" class="btn-clear" (click)="deselectionnerToutesLignes()">
-                    <i class="bi bi-x-lg"></i>
-                    Tout désélectionner
-                  </button>
-                </div>
-              </div>
-
-              <div class="selection-counter">
-                <strong>{{ getNombreLignesSelectionnees() }}</strong> ligne(s) sélectionnée(s) sur
-                <strong>{{ getLignesFiltrees().length }}</strong> affichée(s)
-              </div>
-            </div>
-          </div>
-
-          <!-- Table des lignes de la réservation choisie -->
-          <div class="card-body">
-            <div class="table-container">
-              <table class="custom-table">
-                <thead>
-                <tr>
-                  <th class="text-center" style="width: 50px;">
-                    <input
-                      type="checkbox"
-                      [checked]="getNombreLignesSelectionnees() === getLignesFiltrees().length && getLignesFiltrees().length > 0"
-                      (change)="getNombreLignesSelectionnees() === getLignesFiltrees().length ? deselectionnerToutesLignes() : selectionnerToutesLignes()"
-                      style="width: 20px; height: 20px; cursor: pointer; accent-color: #C8A882;"
-                    />
-                  </th>
-                 <!-- <th>Réservation</th>-->
-                  <th>Produit</th>
-                  <th>Quantité</th>
-                  <th>Date début</th>
-                  <th>Date fin</th>
-                </tr>
-                </thead>
-                <tbody>
-                  @for (ligne of getLignesFiltrees(); track ligne.idLigneReservation) {
-                    <tr
-                      (click)="toggleLigneSelection(ligne.idLigneReservation)"
-                      [class.selected-row]="isLigneSelectionnee(ligne.idLigneReservation)"
-                      style="cursor: pointer;"
-                    >
-                      <td class="text-center">
-                        <div class="checkbox-cell">
-                          <input
-                            type="checkbox"
-                            [checked]="isLigneSelectionnee(ligne.idLigneReservation)"
-                            (click)="$event.stopPropagation()"
-                            (change)="toggleLigneSelection(ligne.idLigneReservation)"
-                          />
-                        </div>
-                      </td>
-                     <!-- <td>
-                        <span class="reservation-ref">{{ ligne.referenceReservation }}</span>
-                      </td>-->
-                      <td>
-                        <div class="product-info">
-                          <div class="product-name">{{ ligne.nomProduit }}</div>
-                          <div class="product-type">{{ ligne.typeProduit }}</div>
-                        </div>
-                      </td>
-                      <td>
-                        <span class="quantity-badge">{{ ligne.quantite }}</span>
-                      </td>
-                      <td>
-                        <div class="date-range">
-                          <div class="date-item">
-                            <i class="bi bi-calendar3"></i>
-                            {{ ligne.dateDebut }}
-                          </div>
-                        </div>
-                      </td>
-                      <td>
-                        <div class="date-range">
-                          <div class="date-item">
-                            <i class="bi bi-calendar3"></i>
-                            {{ ligne.dateFin }}
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr>
-                      <td colspan="6" class="empty-state">
-                        <i class="bi bi-inbox"></i>
-                        <p>Aucune ligne ne correspond au filtre produit</p>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-
-            @if (getNombreLignesSelectionnees() > 0) {
-              <div class="alert alert-success" style="margin-top: 1rem; margin-bottom: 0;">
-                <i class="bi bi-check-circle"></i>
-                <strong>{{ getNombreLignesSelectionnees() }}</strong> ligne(s) sélectionnée(s) pour cette livraison
+                }
               </div>
             }
-          </div>
-        }
-      </div>
+
+            @if (submitted() && getNombreLignesSelectionnees() === 0) {
+              <span class="error-text mt-2">
+                Veuillez cocher au moins un article à livrer.
+              </span>
+            }
+          }
+        </div>
+      </section>
     </div>
 
-    <!-- Boutons d'action -->
-    <div class="form-actions">
-      <button type="button" class="btn-cancel" (click)="annuler()">
-        <i class="bi bi-x-circle"></i>
-        Annuler
-      </button>
-      <button type="submit" class="btn-submit" [disabled]="isSaving()">
-        @if (isSaving()) {
-          <span class="spinner"></span>
-        }
-        <i class="bi bi-check-circle"></i>
-        Créer la livraison
-      </button>
-    </div>
+    <!-- COLONNE DROITE : RÉCAPITULATIF & VALIDATION -->
+    <aside class="summary-sidebar">
+      <div class="summary-card">
+        <div class="summary-header">
+          <span class="material-symbols-outlined">fact_check</span>
+          <h3>Récapitulatif de la tournée</h3>
+        </div>
+
+        <div class="summary-body">
+          <div class="summary-row">
+            <span class="label">Réservation</span>
+            <span class="value">
+              {{ reservationSelectionnee()?.referenceReservation || 'Non sélectionnée' }}
+            </span>
+          </div>
+
+          <div class="summary-row">
+            <span class="label">Client</span>
+            <span class="value">
+              @if (reservationSelectionnee(); as res) {
+                {{ res.prenomClient }} {{ res.nomClient }}
+              } @else {
+                —
+              }
+            </span>
+          </div>
+
+          <div class="summary-row">
+            <span class="label">Date &amp; Heure</span>
+            <span class="value">
+              {{ formatDateFr(livraisonForm.get('dateLivraison')?.value) }}
+              à {{ livraisonForm.get('heureLivraison')?.value || '--:--' }}
+            </span>
+          </div>
+
+          <div class="summary-row column">
+            <span class="label">Adresse de livraison</span>
+            <span class="value address">
+              {{ livraisonForm.get('adresseLivraison')?.value || 'Non renseignée' }}
+            </span>
+          </div>
+
+          <div class="summary-divider"></div>
+
+          <div class="summary-metrics">
+            <div class="metric-box">
+              <span class="metric-val">{{ getNombreLignesSelectionnees() }}</span>
+              <span class="metric-lbl">Ligne(s)</span>
+            </div>
+            <div class="metric-box gold">
+              <span class="metric-val">{{ totalArticlesSelectionnes() }}</span>
+              <span class="metric-lbl">Article(s)</span>
+            </div>
+          </div>
+
+          @if (lignesSelectionneesDetails().length > 0) {
+            <div class="selected-items-mini">
+              <small>Matériel sélectionné :</small>
+              <ul>
+                @for (item of lignesSelectionneesDetails(); track item.idLigneReservation) {
+                  <li>
+                    <span class="item-name">{{ item.nomProduit }}</span>
+                    <span class="item-qty">× {{ item.quantite }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </div>
+
+        <div class="summary-actions">
+          <button
+            type="submit"
+            class="btn-submit-gold"
+            [disabled]="isSaving() || isLoading()"
+          >
+            @if (isSaving()) {
+              <span class="spinner-btn"></span>
+              <span>Création en cours...</span>
+            } @else {
+              <span class="material-symbols-outlined">check_circle</span>
+              <span>Créer la livraison</span>
+            }
+          </button>
+
+          <button
+            type="button"
+            class="btn-cancel-slate"
+            (click)="annuler()"
+            [disabled]="isSaving()"
+          >
+            <span class="material-symbols-outlined">close</span>
+            <span>Annuler</span>
+          </button>
+        </div>
+      </div>
+    </aside>
   </form>
 </div>

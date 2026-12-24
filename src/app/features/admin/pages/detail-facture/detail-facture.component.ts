@@ -1,9 +1,8 @@
-// src/app/features/pages/factures/detail-facture/detail-facture.component.ts
-
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FactureService } from '../../../../services/facture.service';
 import { ReservationService } from '../../../../services/reservation.service';
 import {
@@ -14,11 +13,17 @@ import {
   StatutFactureLabels,
   StatutFactureBadgeClasses,
   formatMontantTND,
-  formatDateFacture
+  formatDateFacture,
+  isFactureInactive,
+  trierFacturesActivesEnPremier
 } from '../../../../core/models/facture.model';
-import { ReservationResponseDto } from '../../../../core/models/reservation.model';
-import {ConfirmationService} from '../../../../core/services/confirmation.service';
-import {NotificationService} from '../../../../services/notification.service';
+import {
+  ReservationResponseDto,
+  StatutReservationLabels
+} from '../../../../core/models/reservation.model';
+import { ConfirmationService } from '../../../../core/services/confirmation.service';
+import { NotificationService } from '../../../../services/notification.service';
+import { RealtimeSyncService } from '../../../../core/services/realtime-sync.service';
 
 @Component({
   selector: 'app-detail-facture',
@@ -28,39 +33,48 @@ import {NotificationService} from '../../../../services/notification.service';
   styleUrls: ['./detail-facture.component.scss']
 })
 export class DetailFactureComponent implements OnInit {
+  private factureService = inject(FactureService);
+  private reservationService = inject(ReservationService);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private confirmationService = inject(ConfirmationService);
+  private notificationService = inject(NotificationService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private destroyRef = inject(DestroyRef);
 
   facture: FactureResponse | null = null;
   reservation: ReservationResponseDto | null = null;
+  facturesLiees: FactureResponse[] = [];
 
-  loading: boolean = false;
+  loading = false;
+  regenerating = false;
   erreur: string | null = null;
-  succes: string | null = null;
 
-  // Édition du statut
-  editingStatut: boolean = false;
-  nouveauStatut: StatutFacture | null = null;
-
-  // Enums et labels
   readonly StatutFacture = StatutFacture;
   readonly TypeFacture = TypeFacture;
   readonly typeLabels = TypeFactureLabels;
   readonly statutLabels = StatutFactureLabels;
   readonly badgeClasses = StatutFactureBadgeClasses;
-
-  constructor(
-    private factureService: FactureService,
-    private reservationService: ReservationService,
-    private route: ActivatedRoute,
-    private router: Router,
-    private confirmationService: ConfirmationService,
-    private notificationService: NotificationService
-  ) {}
+  readonly statutReservationLabels = StatutReservationLabels;
 
   ngOnInit(): void {
-    const idFacture = this.route.snapshot.params['id'];
-    if (idFacture) {
-      this.chargerFacture(+idFacture);
-    }
+    this.route.paramMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        const idParam = params.get('id');
+        if (idParam) {
+          this.chargerFacture(+idParam);
+        }
+      });
+
+    this.realtimeSync
+      .onModuleUpdate(['FACTURE', 'RESERVATION', 'PAIEMENT'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.facture && !this.loading && !this.regenerating) {
+          this.rafraichirSilencieusement(this.facture.idFacture);
+        }
+      });
   }
 
   chargerFacture(idFacture: number): void {
@@ -71,12 +85,23 @@ export class DetailFactureComponent implements OnInit {
       next: (data) => {
         this.facture = data;
         this.chargerReservation(data.idReservation);
+        this.chargerFacturesLiees(data.idReservation);
         this.loading = false;
       },
       error: (error) => {
         console.error('Erreur chargement facture:', error);
-        this.erreur = 'Impossible de charger la facture';
+        this.erreur = 'Impossible de charger les détails de cette facture.';
         this.loading = false;
+      }
+    });
+  }
+
+  private rafraichirSilencieusement(idFacture: number): void {
+    this.factureService.getFactureById(idFacture).subscribe({
+      next: (data) => {
+        this.facture = data;
+        this.chargerReservation(data.idReservation);
+        this.chargerFacturesLiees(data.idReservation);
       }
     });
   }
@@ -92,19 +117,38 @@ export class DetailFactureComponent implements OnInit {
     });
   }
 
+  chargerFacturesLiees(idReservation: number): void {
+    this.factureService.getFacturesByReservation(idReservation).subscribe({
+      next: (list) => {
+        const ordreCycle: Record<TypeFacture, number> = {
+          [TypeFacture.DEVIS]: 1,
+          [TypeFacture.PRO_FORMA]: 2,
+          [TypeFacture.FINALE]: 3
+        };
+        const triees = trierFacturesActivesEnPremier(list).sort((a, b) => {
+          const inactA = isFactureInactive(a.statutFacture) ? 1 : 0;
+          const inactB = isFactureInactive(b.statutFacture) ? 1 : 0;
+          if (inactA !== inactB) return inactA - inactB;
+          return (ordreCycle[a.typeFacture] || 9) - (ordreCycle[b.typeFacture] || 9);
+        });
+        this.facturesLiees = triees;
+      },
+      error: () => {
+        this.facturesLiees = [];
+      }
+    });
+  }
+
   telechargerPdf(): void {
     if (!this.facture) return;
-
     this.factureService.downloadFacturePdf(
       this.facture.idFacture,
       this.facture.numeroFacture
     );
   }
 
-
-
   async regenererPdf(): Promise<void> {
-    if (!this.facture) return;
+    if (!this.facture || this.regenerating) return;
 
     const confirmed = await this.confirmationService.confirm({
       title: 'Régénérer le PDF',
@@ -116,19 +160,18 @@ export class DetailFactureComponent implements OnInit {
 
     if (!confirmed) return;
 
-    this.loading = true;
-    this.erreur = null;
+    this.regenerating = true;
     this.factureService.regenererPdfFacture(this.facture.idFacture).subscribe({
       next: (data) => {
         this.facture = data;
         this.notificationService.success('PDF régénéré avec succès.');
-        this.loading = false;
+        this.regenerating = false;
       },
       error: (error) => {
         this.notificationService.error(
-          error?.error?.message || 'Erreur lors de la régénération du PDF'
+          error?.error?.message || 'Erreur lors de la régénération du PDF.'
         );
-        this.loading = false;
+        this.regenerating = false;
       }
     });
   }
@@ -138,16 +181,28 @@ export class DetailFactureComponent implements OnInit {
     this.router.navigate(['/admin/reservation-details', this.facture.idReservation]);
   }
 
+  ouvrirAutreFacture(idFacture: number): void {
+    if (this.facture?.idFacture === idFacture) return;
+    this.router.navigate(['/admin/factures', idFacture]);
+  }
+
   retourListe(): void {
     this.router.navigate(['/admin/factures']);
   }
 
   formatMontant(montant: number): string {
-    return formatMontantTND(montant);
+    return formatMontantTND(montant || 0);
   }
 
   formatDate(dateStr: string): string {
     return formatDateFacture(dateStr);
+  }
+
+  getInitialesClient(): string {
+    if (!this.facture) return 'CL';
+    const p = (this.facture.prenomClient || '').trim().charAt(0);
+    const n = (this.facture.nomClient || '').trim().charAt(0);
+    return (p + n).toUpperCase() || 'CL';
   }
 
   getTypeIcon(type: TypeFacture): string {
@@ -160,6 +215,19 @@ export class DetailFactureComponent implements OnInit {
         return 'fa-file-contract';
       default:
         return 'fa-file';
+    }
+  }
+
+  getTypeBadgeClass(type: TypeFacture): string {
+    switch (type) {
+      case TypeFacture.DEVIS:
+        return 'type-devis';
+      case TypeFacture.PRO_FORMA:
+        return 'type-proforma';
+      case TypeFacture.FINALE:
+        return 'type-finale';
+      default:
+        return '';
     }
   }
 
@@ -184,12 +252,25 @@ export class DetailFactureComponent implements OnInit {
     }
   }
 
-  get peutModifierFacture(): boolean {
-    if (!this.facture) return false;
-    return this.facture.statutFacture !== StatutFacture.PAYEE
-      && this.facture.statutFacture !== StatutFacture.ANNULEE
-      && this.facture.statutFacture !== StatutFacture.REMPLACEE
-      && this.facture.statutFacture !== StatutFacture.LIVREE;
+  isInactive(statut: StatutFacture): boolean {
+    return isFactureInactive(statut);
   }
 
+  get peutModifierFacture(): boolean {
+    if (!this.facture) return false;
+    return (
+      this.facture.statutFacture !== StatutFacture.PAYEE &&
+      this.facture.statutFacture !== StatutFacture.ANNULEE &&
+      this.facture.statutFacture !== StatutFacture.REMPLACEE &&
+      this.facture.statutFacture !== StatutFacture.LIVREE
+    );
+  }
+
+  get pourcentagePaiement(): number {
+    if (!this.reservation || !this.reservation.montantTotal || this.reservation.montantTotal <= 0) {
+      return 0;
+    }
+    const paye = this.reservation.montantPaye || 0;
+    return Math.min(100, Math.max(0, Math.round((paye / this.reservation.montantTotal) * 100)));
+  }
 }

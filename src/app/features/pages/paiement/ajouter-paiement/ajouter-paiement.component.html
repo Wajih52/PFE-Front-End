@@ -1,194 +1,549 @@
-<div class="ajouter-paiement-container">
-  <!-- HEADER -->
-  <div class="page-header">
-    <div class="header-content">
-      <div class="titre-avec-aide">
-        <h1>
-          <i class="fas fa-credit-card"></i>
-          Ajouter un Paiement
-        </h1>
-        @if (isClient) {
-          <button
-            type="button"
-            class="btn-guide-aide"
-            [class.pulse-aide]="afficherPulseGuide"
-            (click)="relancerGuide()"
-            title="Guide de paiement"
-            aria-label="Ouvrir le guide de paiement"
-          >
-            <i class="fas fa-question"></i>
-          </button>
+<div
+  class="ajouter-paiement-container"
+  [class.mode-admin]="isStaff"
+  [class.mode-client]="!isStaff"
+>
+  <!-- =========================
+       EN-TÊTE ADAPTATIF
+       ========================= -->
+  @if (isStaff) {
+    <header class="admin-header">
+      <div class="header-left">
+        <div class="header-icon-box">
+          <span class="material-symbols-outlined">add_card</span>
+        </div>
+        <div>
+          <div class="title-row">
+            <h1>Enregistrer un Paiement</h1>
+            <span class="role-badge-header">
+              <span class="material-symbols-outlined">shield_person</span>
+              {{ roleBadgeLabel }}
+            </span>
+          </div>
+          <p class="subtitle">
+            @if (reservation) {
+              Dossier <strong>{{ reservation.referenceReservation }}</strong> · Client :
+              {{ reservation.prenomClient }} {{ reservation.nomClient }}
+            } @else {
+              Saisie d'un acompte ou d'un règlement pour une réservation client
+            }
+          </p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a [routerLink]="['/admin/paiements']" class="btn-header btn-header-gold">
+          <span class="material-symbols-outlined">payments</span>
+          <span>Gestion des paiements</span>
+        </a>
+        <a
+          [routerLink]="[getRouteRetour(reservation?.idReservation)]"
+          class="btn-header btn-header-ghost"
+        >
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour</span>
+        </a>
+      </div>
+    </header>
+  } @else {
+    <header class="client-header">
+      <div class="header-content">
+        <div class="header-brand">
+          <div class="client-icon-badge">
+            <i class="fas fa-credit-card"></i>
+          </div>
+          <div>
+            <div class="titre-avec-aide">
+              <h1>Ajouter un Paiement</h1>
+              @if (isClientOnly) {
+                <button
+                  type="button"
+                  class="btn-guide-aide"
+                  [class.pulse-aide]="afficherPulseGuide"
+                  (click)="relancerGuide()"
+                  title="Guide de paiement"
+                  aria-label="Ouvrir le guide de paiement"
+                >
+                  <i class="fas fa-question"></i>
+                </button>
+              }
+            </div>
+            <p class="client-subtitle">
+              Réglez votre acompte ou le solde de votre réservation en toute sécurité
+            </p>
+          </div>
+        </div>
+
+        <a [routerLink]="[getRouteRetour(reservation?.idReservation)]" class="btn-retour">
+          <i class="fas fa-arrow-left"></i>
+          Retour
+        </a>
+      </div>
+    </header>
+  }
+
+  <!-- =========================
+       CHARGEMENT INITIAL
+       =========================-->
+  @if (loading && !reservation) {
+    <div class="state-card loading-container">
+      <div class="spinner"></div>
+      <p>Chargement des informations de la réservation...</p>
+    </div>
+  }
+
+  <!-- ================
+       ÉTAT BLOQUANT
+       ================ -->
+  @if (erreurBloquante && !loading && !succes) {
+    <div
+      class="state-card blocking-card"
+      [class.is-complete]="erreurType === 'complete'"
+      [class.is-warning]="erreurType === 'statut'"
+      [class.is-error]="erreurType === 'introuvable'"
+    >
+      <div class="state-icon">
+        @if (erreurType === 'complete') {
+          <i class="fas fa-check-circle"></i>
+        } @else if (erreurType === 'statut') {
+          <i class="fas fa-exclamation-triangle"></i>
+        } @else {
+          <i class="fas fa-times-circle"></i>
         }
       </div>
-      <a [routerLink]="[getRouteRetour(reservation?.idReservation)]" class="btn-retour">
-        <i class="fas fa-arrow-left"></i>
-        Retour
-      </a>
-    </div>
-  </div>
-
-  <!-- LOADING -->
-  <div *ngIf="loading && !reservation" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement des informations...</p>
-  </div>
-
-  <!-- ERREUR -->
-  <div *ngIf="erreur" class="alert alert-danger">
-    <i class="fas fa-exclamation-circle"></i>
-    {{ erreur }}
-  </div>
-
-  <!-- SUCCÈS -->
-  <div *ngIf="succes" class="alert alert-success">
-    <i class="fas fa-check-circle"></i>
-    <h3>Paiement enregistré avec succès !</h3>
-    <p>Votre paiement est en attente de validation par un administrateur.</p>
-    <button class="btn btn-primary" [routerLink]="[getRouteRetour(reservation?.idReservation)]">
-      <i class="fas fa-arrow-left"></i>
-      Retour aux réservations
-    </button>
-  </div>
-
-  <!-- FORMULAIRE -->
-  <div *ngIf="reservation && !succes" class="content-grid">
-    <!-- COLONNE GAUCHE : Infos réservation -->
-    <div class="info-section">
       <h2>
-        <i class="fas fa-info-circle"></i>
-        Informations de la réservation
+        @if (erreurType === 'complete') {
+          Réservation intégralement payée
+        } @else if (erreurType === 'statut') {
+          Paiement indisponible pour ce statut
+        } @else {
+          Réservation inaccessible
+        }
       </h2>
+      <p>{{ erreurBloquante }}</p>
 
-      <div class="info-card">
-        <div class="info-item">
-          <span class="info-label">Référence</span>
-          <span class="info-value">{{ reservation.referenceReservation }}</span>
-        </div>
-
-        <div class="info-item">
-          <span class="info-label">Période</span>
-          <span class="info-value">
-            Du {{ reservation.dateDebut | date:'dd/MM/yyyy' }} au {{ reservation.dateFin | date:'dd/MM/yyyy' }}
-          </span>
-        </div>
-
-        <div class="info-item">
-          <span class="info-label">Montant total</span>
-          <span class="info-value montant-total">{{ formatMontant(reservation.montantTotal) }}</span>
-        </div>
-
-        <div class="info-item">
-          <span class="info-label">Déjà payé</span>
-          <span class="info-value success">{{ formatMontant(reservation.montantPaye || 0) }}</span>
-        </div>
-
-        <div class="info-item highlight">
-          <span class="info-label">Restant à payer</span>
-          <span class="info-value danger">{{ formatMontant(reservation.montantRestant) }}</span>
-        </div>
-
-        <div class="progress-section">
-          <span class="progress-label">Avancement du paiement</span>
-          <div class="progress-bar-container">
-            <div
-              class="progress-bar-fill"
-              [style.width.%]="((reservation.montantPaye || 0) / reservation.montantTotal) * 100">
-              {{ ((reservation.montantPaye || 0) / reservation.montantTotal * 100).toFixed(0) }}%
-            </div>
-          </div>
-        </div>
+      <div class="state-actions">
+        @if (reservation) {
+          <a
+            [routerLink]="[getRouteRetour(reservation.idReservation)]"
+            class="btn btn-primary"
+          >
+            <i class="fas fa-eye"></i>
+            Voir la réservation
+          </a>
+        }
+        <a [routerLink]="[getRoutePaiements()]" class="btn btn-secondary">
+          <i class="fas fa-receipt"></i>
+          {{ isStaff ? 'Gestion des paiements' : 'Mes paiements' }}
+        </a>
+        <a [routerLink]="[getRouteAnnuler()]" class="btn btn-secondary">
+          <i class="fas fa-arrow-left"></i>
+          Retour aux réservations
+        </a>
       </div>
     </div>
+  }
 
-    <!-- COLONNE DROITE : Formulaire -->
-    <div class="formulaire-section">
-      <h2>
-        <i class="fas fa-edit"></i>
-        Détails du paiement
-      </h2>
+  <!-- ==========================
+       SUCCÈS APRÈS ENREGISTREMENT
+       ==========================-->
+  @if (succes && paiementCree) {
+    <div class="state-card success-card">
+      <div class="success-icon-ring">
+        <i class="fas fa-check"></i>
+      </div>
+      <h2>Paiement enregistré avec succès !</h2>
+      <p class="success-lead">
+        @if (isStaff) {
+          Le règlement a bien été ajouté au dossier et le client en a été informé par email.
+            Il attend désormais sa validation depuis la gestion des paiements.
+        } @else {
+          Votre paiement est bien enregistré et se trouve actuellement en attente de validation par un
+            administrateur. Vous recevrez un email de confirmation dès qu’il sera traité.
+        }
+      </p>
 
-      <form [formGroup]="paiementForm" (ngSubmit)="onSubmit()">
-        <div class="form-grid">
-          <!-- Montant -->
-          <div class="form-group full-width">
-            <label>
-              <i class="fas fa-money-bill-wave"></i>
-              Montant à payer
-              <span class="required">*</span>
-            </label>
-            <input
-              type="number"
-              formControlName="montantPaiement"
-              class="form-control"
-              [class.error]="paiementForm.get('montantPaiement')?.invalid && paiementForm.get('montantPaiement')?.touched"
-              placeholder="0.00"
-              step="0.01"
-              min="1"
-              [max]="reservation.montantRestant"
-            />
-            <span class="form-hint">Maximum : {{ formatMontant(reservation.montantRestant) }}</span>
+      <div class="success-recap">
+        <div class="recap-item">
+          <span>Code paiement</span>
+          <strong class="code-pill">{{ paiementCree.codePaiement }}</strong>
+        </div>
+        <div class="recap-item">
+          <span>Réservation</span>
+          <strong>{{ paiementCree.referenceReservation }}</strong>
+        </div>
+        <div class="recap-item">
+          <span>Montant déclaré</span>
+          <strong class="montant-gold">{{ formatMontant(paiementCree.montantPaiement) }}</strong>
+        </div>
+        <div class="recap-item">
+          <span>Mode</span>
+          <strong>{{ getModePaiementLabel(paiementCree.modePaiement) }}</strong>
+        </div>
+        @if (paiementCree.referenceExterne) {
+          <div class="recap-item">
+            <span>Référence externe</span>
+            <strong>{{ paiementCree.referenceExterne }}</strong>
+          </div>
+        }
+        <div class="recap-item">
+          <span>Statut actuel</span>
+          <span class="status-pending-chip">
+            <i class="fas fa-clock"></i> En attente de validation
+          </span>
+        </div>
+      </div>
 
-            <div *ngIf="paiementForm.get('montantPaiement')?.invalid && paiementForm.get('montantPaiement')?.touched" class="error-message">
-              <span *ngIf="montantPaiementControl?.errors?.['required']">Le montant est obligatoire</span>
-              <span *ngIf="montantPaiementControl?.errors?.['min']">Le montant doit être supérieur à 0</span>
+      <div class="state-actions">
+        <a [routerLink]="[getRoutePaiements()]" class="btn btn-primary">
+          <i class="fas fa-list-check"></i>
+          {{ isStaff ? 'Valider dans Gestion des paiements' : 'Suivre mes paiements' }}
+        </a>
+        <a
+          [routerLink]="[getRouteRetour(paiementCree.idReservation)]"
+          class="btn btn-secondary"
+        >
+          <i class="fas fa-arrow-left"></i>
+          Retour à la réservation
+        </a>
+      </div>
+    </div>
+  }
+
+  <!-- =================================
+       CONTENU PRINCIPAL : 2 COLONNES
+       ================================= -->
+  @if (reservation && !succes && !erreurBloquante) {
+    <div class="content-grid">
+      <!-- COLONNE GAUCHE : Récapitulatif sticky (sélecteur .info-section conservé pour le guide) -->
+      <aside class="info-section">
+        <div class="section-heading">
+          <h2>
+            <i class="fas fa-file-invoice-dollar"></i>
+            Récapitulatif de la réservation
+          </h2>
+        </div>
+
+        <div class="info-card">
+          <!-- En-tête dossier -->
+          <div class="dossier-top">
+            <div>
+              <span class="eyebrow">Référence dossier</span>
+              <div class="ref-value">{{ reservation.referenceReservation }}</div>
             </div>
+            <span
+              class="res-statut-badge"
+              [ngClass]="getStatutReservationClass(reservation.statutReservation)"
+            >
+              {{ getStatutReservationLabel(reservation.statutReservation) }}
+            </span>
+          </div>
 
-            <!-- Boutons rapides -->
-            <div class="quick-actions">
-              <button type="button" class="btn-quick" (click)="payerAcompte30()">
-                30% ({{ formatMontant(reservation.montantRestant * 0.3) }})
-              </button>
-              <button type="button" class="btn-quick" (click)="payerAcompte50()">
-                50% ({{ formatMontant(reservation.montantRestant * 0.5) }})
-              </button>
-              <button type="button" class="btn-quick" (click)="payerMontantRestant()">
-                Solde complet
-              </button>
+          <!-- Fiche Client (visible uniquement côté Staff) -->
+          @if (isStaff) {
+            <div class="client-summary-box">
+              <div class="client-avatar">{{ getInitialesClient() }}</div>
+              <div class="client-details">
+                <span class="client-label">Client</span>
+                <strong>{{ reservation.prenomClient }} {{ reservation.nomClient }}</strong>
+                <div class="client-meta">
+                  @if (reservation.emailClient) {
+                    <span><i class="fas fa-envelope"></i> {{ reservation.emailClient }}</span>
+                  }
+                  @if (reservation.telephoneClient) {
+                    <span><i class="fas fa-phone"></i> {{ reservation.telephoneClient }}</span>
+                  }
+                </div>
+              </div>
             </div>
+          }
 
-            <!-- Montant restant après paiement -->
-            <div *ngIf="paiementForm.get('montantPaiement')?.value" class="helper-text">
-              <i class="fas fa-info-circle"></i>
-              <p>
-                <strong>Après ce paiement :</strong><br>
-                Montant restant : {{ formatMontant(calculerMontantRestantApres()) }}
-              </p>
+          <!-- Période & métadonnées -->
+          <div class="meta-rows">
+            <div class="meta-row">
+              <span class="meta-label">
+                <i class="fas fa-calendar-alt"></i> Période
+              </span>
+              <span class="meta-value">
+                {{ reservation.dateDebut | date:'dd/MM/yyyy' }} →
+                {{ reservation.dateFin | date:'dd/MM/yyyy' }}
+              </span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">
+                <i class="fas fa-boxes"></i> Location
+              </span>
+              <span class="meta-value">
+                {{ reservation.nombreProduits }} article(s) · {{ reservation.joursLocation }} jour(s)
+              </span>
             </div>
           </div>
 
-          <!-- Mode de paiement -->
-          <div class="form-group full-width">
-            <label>
+          <div class="divider"></div>
+
+          <!-- Détail financier -->
+          <div class="financial-list">
+            @if (aUneRemise) {
+              <div class="fin-row muted">
+                <span>Montant initial</span>
+                <span class="strikethrough">{{ formatMontant(reservation.montantOriginal) }}</span>
+              </div>
+              <div class="fin-row remise">
+                <span>
+                  <i class="fas fa-tag"></i> Remise appliquée
+                  @if (reservation.remisePourcentage) {
+                    ({{ reservation.remisePourcentage }}%)
+                  }
+                </span>
+                <strong>
+                  - {{ formatMontant(reservation.remiseMontant || (reservation.montantOriginal - reservation.montantTotal)) }}
+                </strong>
+              </div>
+            }
+
+            <div class="fin-row">
+              <span>Montant total</span>
+              <strong class="total-val">{{ formatMontant(reservation.montantTotal) }}</strong>
+            </div>
+
+            <div class="fin-row">
+              <span>Déjà payé (validé)</span>
+              <strong class="paid-val">{{ formatMontant(reservation.montantPaye || 0) }}</strong>
+            </div>
+          </div>
+
+          <!-- Mise en avant du reste à payer -->
+          <div class="restant-highlight">
+            <div>
+              <span class="restant-label">Restant à payer</span>
+              <strong class="restant-value">{{ formatMontant(reservation.montantRestant) }}</strong>
+            </div>
+            <button
+              type="button"
+              class="btn-copy-chip"
+              (click)="copierTexte(arrondirMontant(reservation.montantRestant).toFixed(2), 'montant')"
+              title="Copier le montant restant"
+            >
+              <i class="fas" [class.fa-check]="champCopie === 'montant'" [class.fa-copy]="champCopie !== 'montant'"></i>
+              <span>{{ champCopie === 'montant' ? 'Copié' : 'Copier' }}</span>
+            </button>
+          </div>
+
+          <!-- Double barre de progression (actuel + projection) -->
+          <div class="progress-section">
+            <div class="progress-header">
+              <span class="progress-label">Avancement du paiement</span>
+              <strong class="progress-pct">
+                {{ pourcentagePayeActuel | number:'1.0-0' }}%
+                @if (pourcentagePaiementAjoute > 0) {
+                  <span class="projection-text">→ {{ pourcentageTotalProjete }}%</span>
+                }
+              </strong>
+            </div>
+
+            <div class="progress-bar-container">
+              <div
+                class="progress-bar-fill"
+                [style.width.%]="pourcentagePayeActuel"
+              ></div>
+              @if (pourcentagePaiementAjoute > 0) {
+                <div
+                  class="progress-bar-preview"
+                  [style.left.%]="pourcentagePayeActuel"
+                  [style.width.%]="pourcentagePaiementAjoute"
+                ></div>
+              }
+            </div>
+
+            <div class="progress-legend">
+              <span class="legend-item">
+                <i class="legend-dot paid"></i> Validé ({{ formatMontant(reservation.montantPaye || 0) }})
+              </span>
+              @if (montantSaisiValide > 0) {
+                <span class="legend-item">
+                  <i class="legend-dot preview"></i> Saisi ({{ formatMontant(montantSaisiValide) }})
+                </span>
+              }
+            </div>
+          </div>
+
+          @if (isStaff) {
+            <div class="admin-sidebar-note">
+              <i class="fas fa-shield-alt"></i>
+              <span>
+                <strong>Règle interne :</strong> Espèces sans preuve obligatoire. D17, Flouci et
+                virement exigent la référence et la capture justificative.
+              </span>
+            </div>
+          }
+        </div>
+      </aside>
+
+      <!-- COLONNE DROITE : Formulaire -->
+      <section class="formulaire-section">
+        <div class="section-heading">
+          <h2>
+            <i class="fas fa-edit"></i>
+            Détails du paiement
+          </h2>
+          @if (isStaff) {
+            <span class="mode-pill-staff">Saisie manuelle staff</span>
+          }
+        </div>
+
+        @if (erreur) {
+          <div class="alert alert-danger" role="alert">
+            <i class="fas fa-exclamation-circle"></i>
+            <span>{{ erreur }}</span>
+            <button
+              type="button"
+              class="btn-dismiss-alert"
+              (click)="erreur = null"
+              aria-label="Fermer le message d'erreur"
+            >
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+        }
+
+        <form [formGroup]="paiementForm" (ngSubmit)="onSubmit()" novalidate>
+          <!-- ÉTAPE 1 : MONTANT -->
+          <div class="form-block">
+            <div class="block-label-row">
+              <label for="montantPaiementInput">
+                <i class="fas fa-money-bill-wave"></i>
+                Montant à payer <span class="required">*</span>
+              </label>
+              <span class="max-hint">Maximum : {{ formatMontant(reservation.montantRestant) }}</span>
+            </div>
+
+            <div class="input-suffix-wrapper">
+              <input
+                id="montantPaiementInput"
+                type="number"
+                formControlName="montantPaiement"
+                class="form-control montant-input"
+                [class.error]="montantPaiementControl?.invalid && montantPaiementControl?.touched"
+                placeholder="0.00"
+                step="0.01"
+                min="0.01"
+                [max]="arrondirMontant(reservation.montantRestant)"
+              />
+              <span class="currency-suffix">TND</span>
+            </div>
+
+            @if (montantPaiementControl?.invalid && montantPaiementControl?.touched) {
+              <div class="error-message">
+                <i class="fas fa-exclamation-circle"></i>
+                @if (montantPaiementControl?.errors?.['required']) {
+                  <span>Le montant est obligatoire.</span>
+                } @else if (montantPaiementControl?.errors?.['min']) {
+                  <span>Le montant doit être supérieur à 0.</span>
+                } @else if (montantPaiementControl?.errors?.['max']) {
+                  <span>
+                    Le montant ne peut pas dépasser {{ formatMontant(reservation.montantRestant) }}.
+                  </span>
+                }
+              </div>
+            }
+
+            <!-- Raccourcis acompte (classe .quick-actions conservée pour le guide) -->
+            <div class="quick-actions">
+              <button
+                type="button"
+                class="btn-quick"
+                [class.active]="isMontantQuickActive('30')"
+                (click)="payerAcompte30()"
+              >
+                <span class="quick-title">Acompte 30%</span>
+                <span class="quick-amount">{{ formatMontant(arrondirMontant(reservation.montantRestant * 0.3)) }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn-quick"
+                [class.active]="isMontantQuickActive('50')"
+                (click)="payerAcompte50()"
+              >
+                <span class="quick-title">Acompte 50%</span>
+                <span class="quick-amount">{{ formatMontant(arrondirMontant(reservation.montantRestant * 0.5)) }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn-quick btn-quick-full"
+                [class.active]="isMontantQuickActive('100')"
+                (click)="payerMontantRestant()"
+              >
+                <span class="quick-title">Solde complet</span>
+                <span class="quick-amount">{{ formatMontant(arrondirMontant(reservation.montantRestant)) }}</span>
+              </button>
+            </div>
+
+            <!-- Aperçu du solde après paiement -->
+            @if (montantSaisiValide > 0 && montantPaiementControl?.valid) {
+              <div
+                class="balance-preview"
+                [class.is-settled]="calculerMontantRestantApres() <= 0.01"
+              >
+                <i
+                  class="fas"
+                  [class.fa-check-circle]="calculerMontantRestantApres() <= 0.01"
+                  [class.fa-info-circle]="calculerMontantRestantApres() > 0.01"
+                ></i>
+                <div>
+                  @if (calculerMontantRestantApres() <= 0.01) {
+                    <strong>Solde complet atteint !</strong> Une fois validé, la réservation sera
+                      entièrement réglée.
+                  } @else {
+                    <strong>Après validation de ce paiement :</strong> il restera
+                    <strong>{{ formatMontant(calculerMontantRestantApres()) }}</strong> à régler.
+                  }
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- ÉTAPE 2 : MODE DE PAIEMENT (classe .modes-paiement conservée pour le guide) -->
+          <div class="form-block">
+            <label class="block-main-label">
               <i class="fas fa-wallet"></i>
-              Mode de paiement
-              <span class="required">*</span>
+              Mode de paiement <span class="required">*</span>
             </label>
 
             <div class="modes-paiement">
-              <div *ngFor="let mode of modesPaiement" class="mode-option">
-                <input
-                  type="radio"
-                  [id]="'mode-' + mode"
-                  [value]="mode"
-                  formControlName="modePaiement"
-                />
-                <label [for]="'mode-' + mode">
-                  @if (getModePaiementLogo(mode); as logoUrl) {
-                    <img
-                      [src]="logoUrl"
-                      [alt]="getModePaiementLabel(mode)"
-                      class="mode-logo"
-                    />
-                  } @else {
-                    <i [class]="getModePaiementIcon(mode)"></i>
-                  }
-                  <span>{{ getModePaiementLabel(mode) }}</span>
-                </label>
-              </div>
+              @for (mode of modesPaiement; track mode) {
+                <div class="mode-option">
+                  <input
+                    type="radio"
+                    [id]="'mode-' + mode"
+                    [value]="mode"
+                    formControlName="modePaiement"
+                  />
+                  <label [for]="'mode-' + mode">
+                    <span class="mode-check-indicator">
+                      <i class="fas fa-check"></i>
+                    </span>
+                    @if (getModePaiementLogo(mode); as logoUrl) {
+                      <img
+                        [src]="logoUrl"
+                        [alt]="getModePaiementLabel(mode)"
+                        class="mode-logo"
+                      />
+                    } @else {
+                      <i [class]="getModePaiementIcon(mode)"></i>
+                    }
+                    <span class="mode-label-text">{{ getModePaiementLabel(mode) }}</span>
+                    @if (mode === ModePaiement.ESPECES) {
+                      <small class="mode-sub-badge optional">Sans preuve</small>
+                    } @else {
+                      <small class="mode-sub-badge">Réf. + capture</small>
+                    }
+                  </label>
+                </div>
+              }
             </div>
           </div>
 
-          <!-- QR Code (D17 & Flouci) -->
+          <!-- QR CODE DYNAMIQUE (D17 & FLOUCI) -->
           @if (activeQrConfig; as qrConfig) {
             <div class="qr-code-container">
               <div class="qr-code-card">
@@ -197,74 +552,123 @@
                   <h3>{{ qrConfig.titre }}</h3>
                 </div>
 
-                <div class="qr-code-image">
-                  <img
-                    [src]="qrConfig.imagePath"
-                    [alt]="'QR Code ' + qrConfig.application"
-                    onerror="this.src='assets/images/placeholder-qr.png'"
-                  />
-                </div>
+                <div class="qr-layout">
+                  <div class="qr-code-image">
+                    <img
+                      [src]="qrConfig.imagePath"
+                      [alt]="'QR Code ' + qrConfig.application"
+                      onerror="this.src='assets/images/placeholder-qr.png'"
+                    />
+                  </div>
 
-                <div class="qr-fallback-hint">
-                  <i class="fas fa-phone-alt"></i>
-                  <span>
-                    Si le code QR ne fonctionne pas, vous pouvez envoyer le montant directement via
-                    <strong>{{ qrConfig.application }}</strong> au numéro :
-                    <strong class="numero-transfert">{{ qrConfig.numero }}</strong>
-                  </span>
-                </div>
+                  <div class="qr-side-instructions">
+                    <div class="qr-fallback-hint">
+                      <div class="fallback-title">
+                        <i class="fas fa-phone-alt"></i>
+                        Transfert direct par numéro ({{ qrConfig.application }})
+                      </div>
+                      <p>
+                        Si le scan ne fonctionne pas, envoyez le montant directement au :
+                      </p>
+                      <div class="numero-copy-row">
+                        <strong class="numero-transfert">{{ qrConfig.numero }}</strong>
+                        <button
+                          type="button"
+                          class="btn-copy-num"
+                          (click)="copierTexte(qrConfig.numero, modePaiementActuel === ModePaiement.D17 ? 'd17' : 'flouci')"
+                        >
+                          <i
+                            class="fas"
+                            [class.fa-check]="champCopie === (modePaiementActuel === ModePaiement.D17 ? 'd17' : 'flouci')"
+                            [class.fa-copy]="champCopie !== (modePaiementActuel === ModePaiement.D17 ? 'd17' : 'flouci')"
+                          ></i>
+                          {{ champCopie === (modePaiementActuel === ModePaiement.D17 ? 'd17' : 'flouci') ? 'Copié !' : 'Copier' }}
+                        </button>
+                      </div>
+                    </div>
 
-                <div class="qr-code-info">
-                  <p><i class="fas fa-info-circle"></i> Scannez ce code avec votre application {{ qrConfig.application }}</p>
-                  <p><strong>N'oubliez pas de saisir la référence de transaction ci-dessous !</strong></p>
+                    <div class="qr-code-info">
+                      <p>
+                        <i class="fas fa-info-circle"></i>
+                        Montant à transférer :
+                        <strong>{{ formatMontant(montantSaisiValide || reservation.montantRestant) }}</strong>
+                      </p>
+                      <p class="warn-line">
+                        <i class="fas fa-receipt"></i>
+                        Saisissez ensuite la référence de transaction et joignez la capture ci-dessous.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
           }
 
-          <!-- Référence externe -->
-          <div class="form-group full-width">
-            <label>
+          <!-- INFO VIREMENT BANCAIRE -->
+          @if (modePaiementActuel === ModePaiement.VIREMENT) {
+            <div class="virement-info-banner">
+              <i class="fas fa-university"></i>
+              <div>
+                <strong>Paiement par virement bancaire : (RIB : 04 502 040005677588560)</strong>
+                <p>
+                  @if (isStaff) {
+                    Renseignez le numéro d’opération figurant sur l’ordre de virement transmis par le
+                      client et joignez une photo ou capture lisible du justificatif.
+                  } @else {
+                    Effectuez le virement bancaire auprès de notre agence, puis renseignez sa
+                      référence exacte et ajoutez la capture/photo de l’ordre de virement ci-dessous.
+
+                  }
+                </p>
+              </div>
+            </div>
+          }
+
+          <!-- ÉTAPE 3 : RÉFÉRENCE EXTERNE -->
+          <div class="form-block">
+            <label for="referenceExterneInput" class="block-main-label">
               <i class="fas fa-hashtag"></i>
               Référence de transaction
               @if (necessitePreuvePaiement) {
                 <span class="required">*</span>
+              } @else {
+                <span class="optional-tag">(optionnel)</span>
               }
             </label>
             <input
+              id="referenceExterneInput"
               type="text"
               formControlName="referenceExterne"
               class="form-control"
               [class.error]="paiementForm.get('referenceExterne')?.invalid && paiementForm.get('referenceExterne')?.touched"
-              placeholder="Ex: D17-123456, FLOUCI-789, VIREMENT-456"
+              [placeholder]="referencePlaceholder"
             />
-            @if (paiementForm.get('modePaiement')?.value === ModePaiement.D17) {
-              <span class="form-hint">Saisissez le numéro de transaction D17</span>
-            }
-            @if (paiementForm.get('modePaiement')?.value === ModePaiement.FLOUCI) {
-              <span class="form-hint">Saisissez l'identifiant / référence de transaction Flouci</span>
-            }
-            @if (paiementForm.get('modePaiement')?.value === ModePaiement.VIREMENT) {
-              <span class="form-hint">Saisissez la référence du virement bancaire</span>
-            }
-            @if (paiementForm.get('modePaiement')?.value === ModePaiement.ESPECES) {
-              <span class="form-hint">Optionnel pour les paiements en espèces</span>
-            }
+            <span class="form-hint">
+              @if (modePaiementActuel === ModePaiement.D17) {
+                Indiquez le numéro de transaction affiché dans votre application D17.
+              } @else if (modePaiementActuel === ModePaiement.FLOUCI) {
+                Indiquez l’identifiant / référence de transaction Flouci.
+              } @else if (modePaiementActuel === ModePaiement.VIREMENT) {
+                Indiquez la référence du virement bancaire.
+              } @else {
+                Optionnel pour un règlement en espèces (ex. numéro de reçu caisse).
+              }
+            </span>
 
             @if (paiementForm.get('referenceExterne')?.invalid && paiementForm.get('referenceExterne')?.touched) {
               <span class="error-message">
                 <i class="fas fa-exclamation-circle"></i>
-                La référence est obligatoire pour ce mode de paiement
+                La référence de transaction est obligatoire pour ce mode de paiement.
               </span>
             }
           </div>
 
-          <!-- Capture d'écran de preuve de paiement -->
+          <!-- ÉTAPE 4 : CAPTURE D'ÉCRAN DE PREUVE -->
           @if (necessitePreuvePaiement) {
-            <div class="form-group full-width capture-section">
-              <label>
+            <div class="form-block capture-section">
+              <label class="block-main-label">
                 <i class="fas fa-receipt"></i>
-                Capture d'écran de preuve de paiement
+                Capture d’écran de preuve de paiement
                 <span class="required">*</span>
               </label>
 
@@ -279,40 +683,67 @@
               @if (!previewCapture) {
                 <div
                   class="capture-dropzone"
+                  [class.drag-over]="isDragOver"
+                  [class.is-loading]="isCompressingCapture"
                   [class.error]="paiementForm.get('pieceJointe')?.invalid && paiementForm.get('pieceJointe')?.touched"
-                  (click)="captureInput.click()"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave($event)"
+                  (drop)="onDrop($event)"
+                  (click)="!isCompressingCapture && captureInput.click()"
                 >
-                  <div class="dropzone-icon">
-                    <i class="fas fa-cloud-upload-alt"></i>
-                  </div>
-                  <p>
-                    <strong>Cliquez pour ajouter la capture d'écran</strong>
-                    @if (paiementForm.get('modePaiement')?.value === ModePaiement.D17) {
-                      <span>Reçu de transfert D17</span>
-                    } @else if (paiementForm.get('modePaiement')?.value === ModePaiement.FLOUCI) {
-                      <span>Reçu de paiement Flouci</span>
-                    } @else {
-                      <span>Ordre / reçu de virement bancaire</span>
-                    }
-                  </p>
-                  <span class="btn-upload-trigger">
-                    <i class="fas fa-image"></i> Choisir une image
-                  </span>
-                  <small>Formats acceptés : JPG, PNG, WEBP (max 5 Mo)</small>
+                  @if (isCompressingCapture) {
+                    <div class="spinner-inline"></div>
+                    <p><strong>Compression de la capture en cours...</strong></p>
+                    <small>Veuillez patienter un instant</small>
+                  } @else {
+                    <div class="dropzone-icon">
+                      <i class="fas fa-cloud-upload-alt"></i>
+                    </div>
+                    <p>
+                      <strong>Cliquez ou glissez la capture d’écran ici</strong>
+                      <span>
+                        @if (modePaiementActuel === ModePaiement.D17) {
+                          Reçu de transfert D17
+                        } @else if (modePaiementActuel === ModePaiement.FLOUCI) {
+                          Reçu de paiement Flouci
+                        } @else {
+                          Ordre ou reçu de virement bancaire
+                        }
+                      </span>
+                    </p>
+                    <span class="btn-upload-trigger">
+                      <i class="fas fa-image"></i> Choisir une image
+                    </span>
+                    <small>Formats acceptés : JPG, PNG, WEBP · Maximum 5 Mo</small>
+                  }
                 </div>
               } @else {
                 <div class="capture-preview-box">
-                  <div class="capture-preview-wrapper">
-                    <img [src]="previewCapture" alt="Preuve de paiement" class="capture-preview-img" />
-                  </div>
+                  <button
+                    type="button"
+                    class="capture-preview-wrapper"
+                    (click)="showCaptureLightbox = true"
+                    title="Cliquer pour agrandir"
+                  >
+                    <img
+                      [src]="previewCapture"
+                      alt="Preuve de paiement"
+                      class="capture-preview-img"
+                    />
+                    <span class="zoom-overlay-badge">
+                      <i class="fas fa-search-plus"></i> Agrandir
+                    </span>
+                  </button>
+
                   <div class="capture-actions">
                     <button
                       type="button"
                       class="btn-capture-change"
                       (click)="captureInput.click()"
+                      [disabled]="isCompressingCapture"
                     >
                       <i class="fas fa-sync-alt"></i>
-                      Changer l'image
+                      Changer l’image
                     </button>
                     <button
                       type="button"
@@ -333,53 +764,108 @@
               } @else if (paiementForm.get('pieceJointe')?.invalid && paiementForm.get('pieceJointe')?.touched) {
                 <span class="error-message">
                   <i class="fas fa-exclamation-circle"></i>
-                  La capture d'écran de preuve est obligatoire pour ce mode de paiement
+                  La capture d’écran justificative est obligatoire pour ce mode de paiement.
                 </span>
               }
             </div>
           }
 
-          <!-- Commentaire -->
-          <div class="form-group full-width">
-            <label>
-              <i class="fas fa-comment"></i>
-              Commentaire
-            </label>
+          <!-- ÉTAPE 5 : COMMENTAIRE -->
+          <div class="form-block">
+            <div class="block-label-row">
+              <label for="descriptionPaiementInput">
+                <i class="fas fa-comment"></i>
+                Commentaire <span class="optional-tag">(optionnel)</span>
+              </label>
+              <span class="char-counter">
+                {{ paiementForm.get('descriptionPaiement')?.value?.length || 0 }} / 500
+              </span>
+            </div>
             <textarea
+              id="descriptionPaiementInput"
               formControlName="descriptionPaiement"
               class="form-control"
               rows="3"
-              placeholder="Ajoutez un commentaire si nécessaire..."
+              maxlength="500"
+              [placeholder]="
+                isStaff
+                  ? 'Note interne (ex. payé à l’agence, remis en main propre...)'
+                  : 'Ajoutez une précision utile pour le traitement de votre paiement...'
+              "
             ></textarea>
           </div>
-        </div>
 
-        <!-- Note importante -->
-        <div class="helper-text note-importante">
-          <i class="fas fa-exclamation-triangle"></i>
-          <p>
-            <strong>Important :</strong> Votre paiement sera enregistré et sera en attente de validation par un administrateur. Vous recevrez une confirmation par email une fois validé.
-          </p>
-        </div>
+          <!-- NOTE IMPORTANTE ADAPTÉE AU RÔLE -->
+          <div class="helper-text note-importante" [class.is-staff-note]="isStaff">
+            <i
+              class="fas"
+              [class.fa-info-circle]="isStaff"
+              [class.fa-exclamation-triangle]="!isStaff"
+            ></i>
+            <p>
+              @if (isStaff) {
+                <strong>Information workflow :</strong> ce paiement sera créé avec le statut
+                <strong>En attente</strong> et le client recevra une notification automatique.
+                  Vous pourrez ensuite le valider (avec vérification de sécurité) dans
+                <strong>Gestion des paiements</strong>.
+              } @else {
+                <strong>Important :</strong> votre paiement sera enregistré en attente de validation
+                  par un administrateur. Vous recevrez une confirmation par email dès sa validation.
+              }
+            </p>
+          </div>
 
-        <!-- Actions -->
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" [routerLink]="[getRouteAnnuler()]">
-            <i class="fas fa-times"></i>
-            Annuler
-          </button>
-          <button type="submit" class="btn btn-primary" [disabled]="paiementForm.invalid || loading">
-            <span *ngIf="!loading">
-              <i class="fas fa-check"></i>
-              Enregistrer le paiement
-            </span>
-            <span *ngIf="loading">
-              <i class="fas fa-spinner fa-spin"></i>
-              Enregistrement...
-            </span>
-          </button>
-        </div>
-      </form>
+          <!-- ACTIONS (classe .form-actions conservée pour le guide) -->
+          <div class="form-actions">
+            <button
+              type="button"
+              class="btn btn-secondary"
+              [routerLink]="[getRouteAnnuler()]"
+              [disabled]="submitting"
+            >
+              <i class="fas fa-times"></i>
+              Annuler
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary"
+              [disabled]="paiementForm.invalid || submitting || isCompressingCapture"
+            >
+              @if (submitting) {
+                <i class="fas fa-spinner fa-spin"></i>
+                Enregistrement...
+              } @else {
+                <i class="fas fa-check"></i>
+                Enregistrer le paiement
+              }
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+</div>
+
+<!-- ==========================================
+     LIGHTBOX APERÇU CAPTURE EN GRAND
+     ========================================== -->
+@if (showCaptureLightbox && previewCapture) {
+  <div class="lightbox-overlay" (click)="showCaptureLightbox = false">
+    <div class="lightbox-dialog" (click)="$event.stopPropagation()">
+      <div class="lightbox-header">
+        <span><i class="fas fa-receipt"></i> Aperçu de la preuve de paiement</span>
+        <button
+          type="button"
+          class="btn-lightbox-close"
+          (click)="showCaptureLightbox = false"
+          aria-label="Fermer l'aperçu"
+        >
+          <i class="fas fa-times"></i>
+        </button>
+      </div>
+      <div class="lightbox-body">
+        <img [src]="previewCapture" alt="Preuve de paiement agrandie" />
+      </div>
     </div>
   </div>
-</div>
+}

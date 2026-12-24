@@ -1,119 +1,344 @@
-<!-- src/app/features/auth/pages/login/login.component.html -->
+<div class="auth-page">
+  <!-- ==================== PANNEAU GAUCHE : SCÈNE ARTISTIQUE & DYNAMIQUE ==================== -->
+  <aside
+    class="visual-panel"
+    [class.is-paused]="isShowcasePaused"
+    [style.--px]="parallaxX + 'px'"
+    [style.--py]="parallaxY + 'px'"
+    (mousemove)="onVisualMouseMove($event)"
+    (mouseenter)="onVisualMouseEnter()"
+    (mouseleave)="onVisualMouseLeave()"
+    aria-label="Présentation visuelle Elegant Hive">
 
-<div class="login-container">
-  <div class="login-card">
-    <!-- Logo / Titre -->
-    <div class="login-header">
-      <h1>Elegant Hive</h1>
-      <p>Connexion à votre compte</p>
-    </div>
-
-    <!-- Message de succès (activation compte) -->
-    <div class="success-message" *ngIf="successMessage">
-      {{ successMessage }}
-    </div>
-
-    <!-- Message d'erreur -->
-    <div class="error-message" *ngIf="errorMessage">
-      <span class="material-symbols-outlined  cl-dark">warning</span> {{ errorMessage }}
-
-      <!-- Bouton pour renvoyer l'email d'activation -->
-      <button
-        *ngIf="showResendButton"
-        type="button"
-        class="btn-resend"
-        (click)="resendActivationEmail()"
-        [disabled]="isResending"
-      >
-        <span *ngIf="!isResending"><span class="material-symbols-outlined  cl-dark">mail</span> Renvoyer l'email d'activation</span>
-        <span *ngIf="isResending">Envoi en cours...</span>
-      </button>
-    </div>
-
-    <!-- Formulaire -->
-    <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
-
-      <!-- Champ Identifiant -->
-      <div class="form-group">
-        <label for="identifiant">Email / Pseudo</label>
-        <input
-          type="text"
-          id="identifiant"
-          formControlName="identifiant"
-          placeholder="Entrez votre identifiant"
-          [class.error]="hasError('identifiant')"
-        />
-        <span class="error-text" *ngIf="hasError('identifiant')">
-          {{ getErrorMessage('identifiant') }}
-        </span>
-      </div>
-
-      <!-- Champ Mot de passe -->
-      <div class="form-group">
-        <label for="motDePasse">Mot de passe</label>
-        <div class="password-wrapper">
-          <input
-            [type]="showPassword ? 'text' : 'password'"
-            id="motDePasse"
-            formControlName="motDePasse"
-            placeholder="Entrez votre mot de passe"
-            [class.error]="hasError('motDePasse')"
-          />
-          <button
-            type="button"
-            class="toggle-password"
-            (click)="togglePasswordVisibility()"
-          >
-            @if(showPassword){
-              <span class="material-symbols-outlined  cl-dark">visibility_off</span>
-            } @else {
-              <span class="material-symbols-outlined  cl-dark">visibility</span>
-            }
-          </button>
+    <!-- Carrousel Ken Burns en arrière-plan -->
+    <div class="slides-stack" aria-hidden="true">
+      @for (slide of slides; track slide.image; let i = $index) {
+        <div
+          class="visual-slide"
+          [class.active]="i === currentSlideIndex">
+          @if (!slide.imageFailed) {
+            <img
+              [src]="slide.image"
+              [alt]="slide.title"
+              class="slide-image"
+              (error)="onSlideImageError(slide)" />
+          }
         </div>
-        <span class="error-text" *ngIf="hasError('motDePasse')">
-          {{ getErrorMessage('motDePasse') }}
-        </span>
+      }
+      <div class="visual-scrim"></div>
+    </div>
+
+    <!-- Couche artistique : halos lumineux, anneaux orbitaux & particules dorées -->
+    <div class="art-layer" aria-hidden="true">
+      <div class="glow-orb orb-top"></div>
+      <div class="glow-orb orb-bottom"></div>
+
+      <div class="orbital-group">
+        <div class="orbital-ring ring-outer"></div>
+        <div class="orbital-ring ring-inner"></div>
+        <div class="orbital-diamond"></div>
       </div>
 
-      <!-- Lien Mot de passe oublié -->
-      <div class="forgot-password">
-        <a routerLink="/auth/forgot-password">Mot de passe oublié ?</a>
+      <div class="particles-field">
+        @for (particle of particles; track $index) {
+          <span
+            class="gold-particle"
+            [style.left.%]="particle.left"
+            [style.bottom.%]="particle.bottom"
+            [style.width.px]="particle.size"
+            [style.height.px]="particle.size"
+            [style.animation-duration.s]="particle.duration"
+            [style.animation-delay.s]="particle.delay"
+            [style.--drift]="particle.drift + 'px'">
+          </span>
+        }
       </div>
+    </div>
 
-      <!-- Bouton de connexion -->
-      <button
-        type="submit"
-        class="btn-login"
-        [disabled]="isLoading"
-      >
-        <span *ngIf="!isLoading">Se connecter</span>
-        <span *ngIf="isLoading">Connexion en cours...</span>
-      </button>
-
-      <!-- Séparateur OU -->
-      <div class="separator">
-        <span>OU</span>
-      </div>
-
-      <!-- Bouton Google OAuth2 -->
-      <a
-        [href]="variables.apiUrl + '/oauth2/authorization/google'"
-        class="btn-google"
-      >
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z" fill="#4285F4"/>
-          <path d="M9.003 18c2.43 0 4.467-.806 5.956-2.18L12.05 13.56c-.806.54-1.836.86-3.047.86-2.344 0-4.328-1.584-5.036-3.711H.96v2.332C2.44 15.983 5.485 18 9.003 18z" fill="#34A853"/>
-          <path d="M3.964 10.712c-.18-.54-.282-1.117-.282-1.71 0-.593.102-1.17.282-1.71V4.96H.957C.347 6.175 0 7.55 0 9.002c0 1.452.348 2.827.957 4.042l3.007-2.332z" fill="#FBBC05"/>
-          <path d="M9.003 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.464.891 11.426 0 9.003 0 5.485 0 2.44 2.017.96 4.958L3.967 7.29c.708-2.127 2.692-3.71 5.036-3.71z" fill="#EA4335"/>
-        </svg>
-        Se connecter avec Google
+    <!-- Barre supérieure : Marque & retour accueil -->
+    <div class="visual-top">
+      <a routerLink="/home" class="brand-lockup">
+        <div class="brand-logo-frame">
+          @if (!logoFailed) {
+            <img
+              src="assets/images/logo-elegant-hive.jpg"
+              alt="Elegant Hive"
+              class="brand-logo-img"
+              (error)="logoFailed = true" />
+          } @else {
+            <span class="brand-monogram">EH</span>
+          }
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Elegant Hive</span>
+          <span class="brand-tagline">Événementiel &amp; Prestige</span>
+        </div>
       </a>
 
-      <!-- Lien vers inscription -->
-      <div class="register-link">
-        <p>Pas encore de compte ? <a routerLink="/auth/register">Créer un compte</a></p>
+      <a routerLink="/home" class="back-home-chip">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+    </div>
+
+    <!-- Contenu éditorial synchronisé avec le carrousel -->
+    <div class="visual-bottom">
+      <div class="editorial-card">
+        <div class="editorial-quotes">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <div
+              class="editorial-slide"
+              [class.active]="i === currentSlideIndex"
+              [attr.aria-hidden]="i !== currentSlideIndex">
+              <span class="collection-pill">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                {{ slide.badge }}
+              </span>
+              <h2 class="editorial-title">{{ slide.title }}</h2>
+              <p class="editorial-subtitle">{{ slide.subtitle }}</p>
+            </div>
+          }
+        </div>
+
+        <!-- Indicateurs de navigation avec barre de progression dorée -->
+        <div class="slide-indicators" role="tablist" aria-label="Ambiances visuelles">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <button
+              type="button"
+              class="slide-dot"
+              [class.active]="i === currentSlideIndex"
+              (click)="selectSlide(i)"
+              [attr.aria-label]="'Afficher ' + slide.badge"
+              [attr.aria-selected]="i === currentSlideIndex"
+              role="tab">
+              <span class="dot-fill"></span>
+            </button>
+          }
+        </div>
       </div>
-    </form>
-  </div>
+
+      <!-- Atouts discrets en verre dépoli -->
+      <div class="visual-highlights">
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">celebration</span>
+          500+ événements
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">local_shipping</span>
+          Livraison &amp; montage
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">verified_user</span>
+          Accès sécurisé
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== PANNEAU DROIT : FORMULAIRE DE CONNEXION ==================== -->
+  <main class="form-panel">
+    <div class="form-panel-bg" aria-hidden="true"></div>
+
+    <div class="auth-card" [class.shake]="isFormShaking">
+      <div class="card-accent-line" aria-hidden="true"></div>
+
+      <!-- En-tête mobile (rappel de navigation rapide) -->
+      <div class="mobile-top-row">
+        <a routerLink="/home" class="mobile-back-link">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour à l'accueil</span>
+        </a>
+      </div>
+
+      <header class="card-header stagger-1">
+        <span class="header-eyebrow">Espace Membre</span>
+        <h1>Bon retour parmi nous</h1>
+        <p>Connectez-vous pour piloter vos réservations, devis et événements.</p>
+      </header>
+
+      <!-- Bannière contextuelle (succès, déconnexion, expiration...) -->
+      @if (successMessage) {
+        <div
+          class="alert-box"
+          [ngClass]="'alert-' + bannerType"
+          role="status">
+          <span class="material-symbols-outlined alert-icon">
+            @switch (bannerType) {
+              @case ('warning') { warning }
+              @case ('info') { info }
+              @default { check_circle }
+            }
+          </span>
+          <span class="alert-text">{{ successMessage }}</span>
+        </div>
+      }
+
+      <!-- Bannière d'erreur & renvoi d'e-mail d'activation -->
+      @if (errorMessage) {
+        <div class="alert-box alert-error" role="alert">
+          <span class="material-symbols-outlined alert-icon">error</span>
+          <div class="alert-body">
+            <span class="alert-text">{{ errorMessage }}</span>
+            @if (showResendButton) {
+              <button
+                type="button"
+                class="btn-resend"
+                (click)="resendActivationEmail()"
+                [disabled]="isResending">
+                @if (!isResending) {
+                  <span class="material-symbols-outlined">send</span>
+                  <span>Renvoyer l'e-mail d'activation</span>
+                } @else {
+                  <span class="btn-spinner dark-spinner"></span>
+                  <span>Envoi en cours...</span>
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Formulaire réactif -->
+      <form
+        [formGroup]="loginForm"
+        (ngSubmit)="onSubmit()"
+        class="auth-form"
+        novalidate>
+
+        <!-- Champ Email / Pseudo -->
+        <div class="form-group stagger-2">
+          <label for="identifiant">Email ou Pseudo</label>
+          <div
+            class="input-wrapper"
+            [class.has-error]="hasError('identifiant')"
+            [class.is-valid]="isFieldValid('identifiant')">
+            <span class="material-symbols-outlined field-icon">mail</span>
+            <input
+              type="text"
+              id="identifiant"
+              formControlName="identifiant"
+              placeholder="ex. nom@domaine.com ou pseudo"
+              autocomplete="username"
+              [attr.aria-invalid]="hasError('identifiant')"
+              aria-describedby="identifiant-error" />
+
+            @if (loginForm.get('identifiant')?.value) {
+              <button
+                type="button"
+                class="input-action-btn"
+                (click)="clearIdentifiant()"
+                aria-label="Effacer l'identifiant"
+                tabindex="-1">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            } @else if (isFieldValid('identifiant')) {
+              <span class="material-symbols-outlined valid-icon" aria-hidden="true">check_circle</span>
+            }
+          </div>
+          @if (hasError('identifiant')) {
+            <span id="identifiant-error" class="error-text">
+              {{ getErrorMessage('identifiant') }}
+            </span>
+          }
+        </div>
+
+        <!-- Champ Mot de passe -->
+        <div class="form-group stagger-3">
+          <div class="label-row">
+            <label for="motDePasse">Mot de passe</label>
+            <a routerLink="/auth/forgot-password" class="forgot-link">
+              Mot de passe oublié ?
+            </a>
+          </div>
+
+          <div
+            class="input-wrapper"
+            [class.has-error]="hasError('motDePasse')">
+            <span class="material-symbols-outlined field-icon">lock</span>
+            <input
+              [type]="showPassword ? 'text' : 'password'"
+              id="motDePasse"
+              formControlName="motDePasse"
+              placeholder="Saisissez votre mot de passe"
+              autocomplete="current-password"
+              (keydown)="checkCapsLock($event)"
+              (keyup)="checkCapsLock($event)"
+              (blur)="capsLockActive = false"
+              [attr.aria-invalid]="hasError('motDePasse')"
+              aria-describedby="motDePasse-error" />
+
+            <button
+              type="button"
+              class="input-action-btn"
+              (click)="togglePasswordVisibility()"
+              [attr.aria-label]="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+              [attr.title]="showPassword ? 'Masquer' : 'Afficher'">
+              <span class="material-symbols-outlined">
+                @if (showPassword) { visibility_off } @else { visibility }
+              </span>
+            </button>
+          </div>
+
+          @if (capsLockActive) {
+            <span class="capslock-hint" role="status">
+              <span class="material-symbols-outlined">keyboard_capslock</span>
+              Verr. Maj activé
+            </span>
+          }
+
+          @if (hasError('motDePasse')) {
+            <span id="motDePasse-error" class="error-text">
+              {{ getErrorMessage('motDePasse') }}
+            </span>
+          }
+        </div>
+
+        <!-- Bouton principal -->
+        <button
+          type="submit"
+          class="btn-login stagger-4"
+          [disabled]="isLoading">
+          @if (!isLoading) {
+            <span>Se connecter</span>
+            <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+          } @else {
+            <span class="btn-spinner"></span>
+            <span>Connexion en cours...</span>
+          }
+        </button>
+      </form>
+
+      <!-- Séparateur -->
+      <div class="separator stagger-4">
+        <span>ou continuer avec</span>
+      </div>
+
+      <!-- Authentification Google OAuth2 -->
+      <a
+        [href]="variables.apiUrl + '/oauth2/authorization/google'"
+        class="btn-google stagger-5">
+        <svg class="google-icon" width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+          <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span>Continuer avec Google</span>
+      </a>
+
+      <!-- Redirection vers l'inscription -->
+      <p class="register-link stagger-5">
+        Nouveau chez Elegant Hive ?
+        <a routerLink="/auth/register">Créer un compte</a>
+      </p>
+
+      <!-- Mention de sécurité -->
+      <footer class="card-footer stagger-5">
+        <span class="security-badge">
+          <span class="material-symbols-outlined">shield</span>
+         Tous droits réservés
+        </span>
+        <span class="copyright">© {{ currentYear }} Elegant Hive</span>
+      </footer>
+    </div>
+  </main>
 </div>

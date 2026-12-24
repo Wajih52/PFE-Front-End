@@ -1,17 +1,30 @@
 // src/app/features/admin/pages/users-management/users-management.component.ts
 
-import {AfterViewInit, Component, inject, OnInit, ViewChild} from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
-import {FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
-import { ConfirmationService } from '../../../../core/services/confirmation.service';
-import {ImageService} from '../../../../core/services/image.service';
-import {ManageUserRolesModalComponent} from '../manage-user-roles-modal/manage-user-roles-modal.component';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   LucideAngularModule,
-  UsersRound, UserPlus, ShieldX, ShieldCheck, ShieldMinus, Eye, FileUser, Trash2, FilePenLine} from 'lucide-angular';
-import{variables} from '../../../../core/environement/variables';
-import {ActionSensibleService} from '../../../../core/services/action-sensible.service';
+  UsersRound,
+  UserPlus,
+  ShieldX,
+  ShieldCheck,
+  ShieldMinus,
+  Eye,
+  FileUser,
+  Trash2,
+  FilePenLine
+} from 'lucide-angular';
+
+import { ConfirmationService } from '../../../../core/services/confirmation.service';
+import { ImageService } from '../../../../core/services/image.service';
+import { ActionSensibleService } from '../../../../core/services/action-sensible.service';
+import { RealtimeSyncService } from '../../../../core/services/realtime-sync.service';
+import { NotificationService } from '../../../../services/notification.service';
+import { ManageUserRolesModalComponent } from '../manage-user-roles-modal/manage-user-roles-modal.component';
+import { variables } from '../../../../core/environement/variables';
 
 interface User {
   idUtilisateur: number;
@@ -44,25 +57,34 @@ interface Stats {
 @Component({
   selector: 'app-users-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, ManageUserRolesModalComponent, LucideAngularModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ReactiveFormsModule,
+    ManageUserRolesModalComponent,
+    LucideAngularModule
+  ],
   providers: [DatePipe],
   templateUrl: './users-management.component.html',
   styleUrl: './users-management.component.scss'
 })
 export class UsersManagementComponent implements OnInit {
+  @ViewChild('manageRolesModal') manageRolesModal!: ManageUserRolesModalComponent;
 
-  @ViewChild('manageRolesModal') manageRolesModal!:ManageUserRolesModalComponent ;
   private http = inject(HttpClient);
   private confirmationService = inject(ConfirmationService);
   private fb = inject(FormBuilder);
   private imageService = inject(ImageService);
   private datePipe = inject(DatePipe);
   private actionSensibleService = inject(ActionSensibleService);
+  private notificationService = inject(NotificationService);
+  private realtimeSync = inject(RealtimeSyncService);
+  private destroyRef = inject(DestroyRef);
 
-  API_URL = `${variables.apiUrl}/utilisateurs`;
-  IMAGE_BASE_URL = `${variables.apiImg}`;
+  readonly API_URL = `${variables.apiUrl}/utilisateurs`;
+  readonly IMAGE_BASE_URL = `${variables.apiImg}`;
 
-  //icone lucide
+  // Icônes Lucide
   readonly UsersRound = UsersRound;
   readonly UserPlus = UserPlus;
   readonly ShieldX = ShieldX;
@@ -72,7 +94,6 @@ export class UsersManagementComponent implements OnInit {
   readonly FileUser = FileUser;
   readonly Trash2 = Trash2;
   readonly FilePenLine = FilePenLine;
-
 
   // Données
   allUsers: User[] = [];
@@ -97,62 +118,98 @@ export class UsersManagementComponent implements OnInit {
   sortColumn = '';
   sortDirection: 'asc' | 'desc' = 'asc';
 
-  // UI
-  showDetailsModal = false;
+  // États UI
   isLoading = true;
+  isRefreshing = false;
   errorMessage = '';
   successMessage = '';
 
-  // Formulaire d'édition
+  // Modal Détails
+  showDetailsModal = false;
+
+  // Modal Édition
   showEditModal = false;
   editForm!: FormGroup;
   isSubmitting = false;
-
-  // Après les autres propriétés du modal edit
-  editPreviewImage: string = '';
-  editSelectedImageFile: File | null = null;
-
-  // Stockage des rôles de l'utilisateur en cours d'édition
+  editPreviewImage = '';
   currentUserRoles: string[] = [];
-
-  // Messages d'erreur et succès spécifiques au modal d'édition
   editErrorMessage = '';
   editSuccessMessage = '';
 
-  // Formulaire d'ajout
+  // Modal Ajout
   showAddModal = false;
   addForm!: FormGroup;
   isSubmittingAdd = false;
   addErrorMessage = '';
   addSuccessMessage = '';
+  previewImage = '';
 
-
+  // Modal Image agrandie
+  selectedImage = '';
+  showImageModal = false;
+  isZoomed = false;
 
   ngOnInit(): void {
     this.loadUsers();
     this.initAddForm();
+
+    this.realtimeSync
+      .onModuleUpdate(['UTILISATEUR', 'USER'])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (!this.showAddModal && !this.showEditModal) {
+          this.loadUsers(true);
+        }
+      });
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapePress(): void {
+    if (this.showImageModal) {
+      this.closeImageModal();
+    } else if (this.showDetailsModal) {
+      this.closeDetails();
+    } else if (this.showEditModal) {
+      this.closeEditModal();
+    } else if (this.showAddModal) {
+      this.closeAddModal();
+    }
   }
 
   /**
    * Charger tous les utilisateurs
    */
-  loadUsers(): void {
-    this.isLoading = true;
+  loadUsers(silent: boolean = false): void {
+    if (!silent) {
+      this.isLoading = true;
+    } else {
+      this.isRefreshing = true;
+    }
     this.errorMessage = '';
 
     this.http.get<User[]>(`${this.API_URL}/all`).subscribe({
       next: (data) => {
-        this.allUsers = data;
+        this.allUsers = data || [];
         this.calculateStats();
         this.applyFilters();
         this.isLoading = false;
+        this.isRefreshing = false;
       },
       error: (err) => {
         this.errorMessage = 'Erreur lors du chargement des utilisateurs';
         this.isLoading = false;
+        this.isRefreshing = false;
         console.error(err);
       }
     });
+  }
+
+  /**
+   * Filtrer rapidement en cliquant sur une carte KPI
+   */
+  filterByStatutCard(statut: string): void {
+    this.filterStatut = this.filterStatut === statut ? '' : statut;
+    this.applyFilters();
   }
 
   /**
@@ -161,9 +218,8 @@ export class UsersManagementComponent implements OnInit {
   applyFilters(): void {
     let result = [...this.allUsers];
 
-    // Recherche
-    if (this.searchTerm) {
-      const term = this.searchTerm.toLowerCase();
+    if (this.searchTerm.trim()) {
+      const term = this.searchTerm.toLowerCase().trim();
       result = result.filter(u => {
         const nom = u.nom?.toLowerCase() ?? '';
         const prenom = u.prenom?.toLowerCase() ?? '';
@@ -172,37 +228,43 @@ export class UsersManagementComponent implements OnInit {
         const code = u.codeUtilisateur?.toLowerCase() ?? '';
         const telephone = u.telephone?.toString() ?? '';
 
-        return nom.includes(term) ||
+        return (
+          nom.includes(term) ||
           prenom.includes(term) ||
+          `${prenom} ${nom}`.includes(term) ||
           pseudo.includes(term) ||
           email.includes(term) ||
           code.includes(term) ||
-          telephone.includes(term);
+          telephone.includes(term)
+        );
       });
     }
 
-    // Filtre rôle
     if (this.filterRole) {
-      result = result.filter(u => u.roles.includes(this.filterRole));
+      result = result.filter(u => u.roles?.includes(this.filterRole));
     }
 
-    // Filtre statut
     if (this.filterStatut) {
       result = result.filter(u => u.etatCompte === this.filterStatut);
     }
 
-    // Filtre poste
     if (this.filterPoste) {
       result = result.filter(u => u.poste === this.filterPoste);
     }
 
+    if (this.sortColumn) {
+      this.sortArray(result, this.sortColumn, this.sortDirection);
+    }
+
     this.filteredUsers = result;
-    this.totalPages = Math.ceil(this.filteredUsers.length / this.itemsPerPage);
-    this.currentPage = 1;
+    this.totalPages = Math.max(1, Math.ceil(this.filteredUsers.length / this.itemsPerPage));
+    if (this.currentPage > this.totalPages) {
+      this.currentPage = 1;
+    }
   }
 
   /**
-   * Calculer statistiques
+   * Calculer les statistiques KPI
    */
   calculateStats(): void {
     this.stats.total = this.allUsers.length;
@@ -211,18 +273,11 @@ export class UsersManagementComponent implements OnInit {
     this.stats.desactives = this.allUsers.filter(u => u.etatCompte === 'DESACTIVE').length;
   }
 
-  /**
-   * Obtenir utilisateurs de la page courante
-   */
   get paginatedUsers(): User[] {
     const start = (this.currentPage - 1) * this.itemsPerPage;
-    const end = start + this.itemsPerPage;
-    return this.filteredUsers.slice(start, end);
+    return this.filteredUsers.slice(start, start + this.itemsPerPage);
   }
 
-  /**
-   * Navigation pagination
-   */
   goToPage(page: number): void {
     if (page >= 1 && page <= this.totalPages) {
       this.currentPage = page;
@@ -243,29 +298,47 @@ export class UsersManagementComponent implements OnInit {
       this.sortColumn = column;
       this.sortDirection = 'asc';
     }
+    this.sortArray(this.filteredUsers, this.sortColumn, this.sortDirection);
+  }
 
-    this.filteredUsers.sort((a: any, b: any) => {
-      let valA = a[column];
-      let valB = b[column];
+  private sortArray(list: User[], column: string, direction: 'asc' | 'desc'): void {
+    list.sort((a: any, b: any) => {
+      let valA = a[column] ?? '';
+      let valB = b[column] ?? '';
 
       if (typeof valA === 'string') valA = valA.toLowerCase();
       if (typeof valB === 'string') valB = valB.toLowerCase();
 
-      if (valA < valB) return this.sortDirection === 'asc' ? -1 : 1;
-      if (valA > valB) return this.sortDirection === 'asc' ? 1 : -1;
+      if (valA < valB) return direction === 'asc' ? -1 : 1;
+      if (valA > valB) return direction === 'asc' ? 1 : -1;
       return 0;
     });
   }
 
   /**
-   * Réinitialiser filtres
+   * Réinitialiser les filtres
    */
   resetFilters(): void {
     this.searchTerm = '';
     this.filterRole = '';
     this.filterStatut = '';
     this.filterPoste = '';
+    this.sortColumn = '';
+    this.currentPage = 1;
     this.applyFilters();
+  }
+
+  get hasActiveFilters(): boolean {
+    return !!(this.searchTerm || this.filterRole || this.filterStatut || this.filterPoste);
+  }
+
+  /**
+   * Initiales utilisateur pour avatar par défaut
+   */
+  getUserInitials(user: User): string {
+    const p = user.prenom?.charAt(0) || '';
+    const n = user.nom?.charAt(0) || '';
+    return `${p}${n}`.toUpperCase() || 'U';
   }
 
   /**
@@ -281,113 +354,88 @@ export class UsersManagementComponent implements OnInit {
     this.selectedUser = null;
   }
 
-  //  Méthode pour obtenir l'URL complète de l'image
+  /**
+   * Obtenir l'URL complète de l'image
+   */
   getImageUrl(imagePath?: string): string {
-
-    if (!imagePath) return 'assets/images/default-avatar.png';
-
-    // Si l'image commence déjà par http, la retourner telle quelle
-    if (imagePath.startsWith('http')) {
+    if (!imagePath) return '';
+    if (imagePath.startsWith('http') || imagePath.startsWith('data:image')) {
       return imagePath;
     }
-
-    // Sinon, construire l'URL complète
-    return `${this.IMAGE_BASE_URL}${imagePath}`;
+    return `${this.IMAGE_BASE_URL}${imagePath.startsWith('/') ? '' : '/'}${imagePath}`;
   }
 
-  /**
-   * Gérer les erreurs de chargement d'image
-   */
   onImageError(event: Event): void {
-    (event.target as HTMLImageElement).src = 'assets/images/default-avatar.png';
+    (event.target as HTMLImageElement).style.display = 'none';
   }
 
-  // Variables pour le clique image
-  selectedImage: string = '';
-  showImageModal: boolean = false;
-
-  /**
-   * Ouvrir le modal d'image agrandie
-   */
   openImageModal(imageUrl: string): void {
     this.selectedImage = this.getImageUrl(imageUrl);
+    this.isZoomed = false;
     this.showImageModal = true;
   }
 
-  isZoomed: boolean = false;
-  /**
-   * Fermer le modal d'image agrandie
-   */
   closeImageModal(): void {
     this.showImageModal = false;
     this.selectedImage = '';
+    this.isZoomed = false;
   }
 
-  /**
-   * Télécharger l'image
-   */
   downloadImage(imageUrl: string): void {
     const link = document.createElement('a');
     link.href = imageUrl;
-    link.download = `profile-${new Date().getTime()}.jpg`;
+    link.download = `profile-${Date.now()}.jpg`;
     link.target = '_blank';
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   }
-//======================================================
-  //  Méthode pour formater les dates
-  formatDate(date?: string): string {
-    if (!date) return 'N/A';
 
-    // Si la date est une chaîne ISO ou timestamp
+  formatDate(date?: string): string {
+    if (!date) return 'Non renseigné';
     try {
-      return this.datePipe.transform(date, 'dd/MM/yyyy à HH:mm') || 'N/A';
-    } catch (error) {
-      return 'N/A';
+      return this.datePipe.transform(date, 'dd/MM/yyyy à HH:mm') || 'Non renseigné';
+    } catch {
+      return 'Non renseigné';
     }
   }
 
-  /**
-   * Obtenir la classe CSS du statut
-   */
   getStatutClass(statut: string): string {
-    const classes: { [key: string]: string } = {
-      'ACTIVE': 'statut-actif',
-      'SUSPENDU': 'statut-suspendu',
-      'DESACTIVE': 'statut-desactive',
-      'ARCHIVE': 'statut-archive'
+    const classes: Record<string, string> = {
+      ACTIVE: 'statut-actif',
+      SUSPENDU: 'statut-suspendu',
+      DESACTIVE: 'statut-desactive',
+      ARCHIVE: 'statut-archive'
     };
     return classes[statut] || '';
   }
 
-  /**
-   * Obtenir l'icône du statut
-   */
-  getStatutIcon(statut: string): string {
-    const icons: { [key: string]: string } = {
-      'ACTIVE': 'check_box',
-      'SUSPENDU': 'block',
-      'DESACTIVE': 'disabled_by_default',
-      'ARCHIVE': 'archive'
+  getStatutLabel(statut: string): string {
+    const labels: Record<string, string> = {
+      ACTIVE: 'Actif',
+      SUSPENDU: 'Suspendu',
+      DESACTIVE: 'Désactivé',
+      ARCHIVE: 'Archivé'
     };
-    return icons[statut] || '❓';
+    return labels[statut] || statut;
   }
 
-  /**
-   * Obtenir les rôles uniques pour le filtre
-   */
+  getStatutIcon(statut: string): string {
+    const icons: Record<string, string> = {
+      ACTIVE: 'check_circle',
+      SUSPENDU: 'block',
+      DESACTIVE: 'remove_circle',
+      ARCHIVE: 'archive'
+    };
+    return icons[statut] || 'help';
+  }
+
   get uniqueRoles(): string[] {
     const roles = new Set<string>();
-    this.allUsers.forEach(user => {
-      user.roles.forEach(role => roles.add(role));
-    });
+    this.allUsers.forEach(user => user.roles?.forEach(role => roles.add(role)));
     return Array.from(roles).sort();
   }
 
-  /**
-   * Obtenir les postes uniques pour le filtre
-   */
   get uniquePostes(): string[] {
     const postes = new Set<string>();
     this.allUsers.forEach(user => {
@@ -396,288 +444,169 @@ export class UsersManagementComponent implements OnInit {
     return Array.from(postes).sort();
   }
 
-  /**
-   * Suspendre compte
-   */
+  // ==========================================
+  // ACTIONS SENSIBLES SUR COMPTE
+  // ==========================================
+
   async suspendAccount(user: User): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
-      title: '⛔ Suspendre le compte',
-      message: `Voulez-vous suspendre le compte de ${user.prenom} ${user.nom} ?`,
+      title: 'Suspendre le compte',
+      message: `Voulez-vous suspendre le compte de <strong>${user.prenom} ${user.nom}</strong> ?`,
       confirmText: 'Suspendre',
+      cancelText: 'Annuler',
       type: 'warning'
     });
 
     if (!confirmed) return;
 
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour suspendre le compte de ${user.prenom} ${user.nom} :`,
-      (headers) => this.http.patch(`${this.API_URL}/${user.idUtilisateur}/suspendre`, {}, { headers })
-    ).subscribe({
-      next: () => {
-        this.successMessage = `Compte de ${user.prenom} ${user.nom} suspendu`;
-        this.loadUsers();
-        setTimeout(() => this.successMessage = '', 3000);
-      },
-      error: (err) => {
-        this.errorMessage = err.error?.message || 'Erreur lors de la suspension';
-        setTimeout(() => this.errorMessage = '', 3000);
-      }
-    });
+    this.actionSensibleService
+      .executer(
+        'Vérification de sécurité',
+        `Saisissez votre mot de passe pour suspendre le compte de ${user.prenom} ${user.nom} :`,
+        (headers) => this.http.patch(`${this.API_URL}/${user.idUtilisateur}/suspendre`, {}, { headers })
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.success(`Compte de ${user.prenom} ${user.nom} suspendu`);
+          this.loadUsers(true);
+        },
+        error: (err) => {
+          this.notificationService.error(err.error?.message || 'Erreur lors de la suspension');
+        }
+      });
   }
 
-  /**
-   * Désactiver compte
-   */
   async deactivateAccount(user: User): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
-      title: ' Désactiver le compte',
-      message: `Voulez-vous désactiver le compte de ${user.prenom} ${user.nom} ?`,
+      title: 'Désactiver le compte',
+      message: `Voulez-vous désactiver le compte de <strong>${user.prenom} ${user.nom}</strong> ?`,
       confirmText: 'Désactiver',
+      cancelText: 'Annuler',
       type: 'warning'
     });
 
     if (!confirmed) return;
 
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour désactiver le compte de ${user.prenom} ${user.nom} :`,
-      (headers) => this.http.post(`${this.API_URL}/${user.idUtilisateur}/desactiver`, {}, { headers })
-    ).subscribe({
-      next: () => {
-        this.successMessage = `Compte de ${user.prenom} ${user.nom} désactivé`;
-        this.loadUsers();
-        setTimeout(() => this.successMessage = '', 3000);
-      },
-      error: (err) => {
-        this.errorMessage = err.error?.message || 'Erreur lors de la désactivation';
-        setTimeout(() => this.errorMessage = '', 3000);
-      }
-    });
+    this.actionSensibleService
+      .executer(
+        'Vérification de sécurité',
+        `Saisissez votre mot de passe pour désactiver le compte de ${user.prenom} ${user.nom} :`,
+        (headers) => this.http.post(`${this.API_URL}/${user.idUtilisateur}/desactiver`, {}, { headers })
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.success(`Compte de ${user.prenom} ${user.nom} désactivé`);
+          this.loadUsers(true);
+        },
+        error: (err) => {
+          this.notificationService.error(err.error?.message || 'Erreur lors de la désactivation');
+        }
+      });
   }
 
-  /**
-   * Activer compte
-   */
   async activateAccount(user: User): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
-      title: ' Activer le compte',
-      message: `Voulez-vous activer le compte de ${user.prenom} ${user.nom} ?`,
+      title: 'Activer le compte',
+      message: `Voulez-vous activer le compte de <strong>${user.prenom} ${user.nom}</strong> ?`,
       confirmText: 'Activer',
+      cancelText: 'Annuler',
       type: 'info'
     });
 
     if (!confirmed) return;
 
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour activer le compte de ${user.prenom} ${user.nom} :`,
-      (headers) => this.http.post(`${this.API_URL}/${user.idUtilisateur}/activer`, {}, { headers })
-    ).subscribe({
-      next: () => {
-        this.successMessage = `Compte de ${user.prenom} ${user.nom} activé`;
-        this.loadUsers();
-        setTimeout(() => this.successMessage = '', 3000);
-      },
-      error: (err) => {
-        this.errorMessage = err.error?.message || 'Erreur lors de l\'activation';
-        setTimeout(() => this.errorMessage = '', 3000);
-      }
-    });
+    this.actionSensibleService
+      .executer(
+        'Vérification de sécurité',
+        `Saisissez votre mot de passe pour activer le compte de ${user.prenom} ${user.nom} :`,
+        (headers) => this.http.post(`${this.API_URL}/${user.idUtilisateur}/activer`, {}, { headers })
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.success(`Compte de ${user.prenom} ${user.nom} activé`);
+          this.loadUsers(true);
+        },
+        error: (err) => {
+          this.notificationService.error(err.error?.message || "Erreur lors de l'activation");
+        }
+      });
   }
 
-  /**
-   * Supprimer utilisateur
-   */
   async deleteUser(user: User): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
-      title: ' Supprimer définitivement',
-      message: `ATTENTION : Voulez-vous supprimer définitivement ${user.prenom} ${user.nom} ? Cette action est irréversible.`,
+      title: 'Supprimer définitivement',
+      message: `Voulez-vous supprimer définitivement <strong>${user.prenom} ${user.nom}</strong> ? Cette action est irréversible.`,
       confirmText: 'Supprimer',
+      cancelText: 'Annuler',
       type: 'danger'
     });
 
     if (!confirmed) return;
 
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour supprimer définitivement ${user.prenom} ${user.nom} :`,
-      (headers) => this.http.delete(`${this.API_URL}/${user.idUtilisateur}`, {
-        headers,
-        responseType: 'text' // Important : le contrôleur renvoie un String
-      })
-    ).subscribe({
-      next: () => {
-        this.successMessage = `Utilisateur ${user.prenom} ${user.nom} supprimé`;
-        this.loadUsers();
-        setTimeout(() => this.successMessage = '', 3000);
-      },
-      error: (err) => {
-        // Comme responseType est 'text', err.error peut être une chaîne JSON
-        let msg = 'Erreur lors de la suppression';
-        try {
-          const parsed = typeof err.error === 'string' ? JSON.parse(err.error) : err.error;
-          msg = parsed?.message || msg;
-        } catch {
-          msg = err.error || msg;
+    this.actionSensibleService
+      .executer(
+        'Vérification de sécurité',
+        `Saisissez votre mot de passe pour supprimer définitivement ${user.prenom} ${user.nom} :`,
+        (headers) =>
+          this.http.delete(`${this.API_URL}/${user.idUtilisateur}`, {
+            headers,
+            responseType: 'text'
+          })
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.success(`Utilisateur ${user.prenom} ${user.nom} supprimé`);
+          this.loadUsers(true);
+        },
+        error: (err) => {
+          let msg = 'Erreur lors de la suppression';
+          try {
+            const parsed = typeof err.error === 'string' ? JSON.parse(err.error) : err.error;
+            msg = parsed?.message || msg;
+          } catch {
+            msg = err.error || msg;
+          }
+          this.notificationService.error(msg);
         }
-        this.errorMessage = msg;
-        setTimeout(() => this.errorMessage = '', 3000);
-      }
-    });
+      });
   }
 
+  // ==========================================
+  // GESTION DES RÔLES
+  // ==========================================
 
-  /**
-   * Sélectionner une image pour l'édition
-   */
-  async onEditImageSelect(event: any): Promise<void> {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      this.editErrorMessage = ' Veuillez sélectionner une image';
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      this.editErrorMessage = ' Image trop volumineuse (max 5MB)';
-      return;
-    }
-
-    try {
-      this.editErrorMessage = '';
-      // Compresser et obtenir le Base64
-      this.editPreviewImage = await this.imageService.compressImage(file);
-      this.editSelectedImageFile = file;
-    } catch (error) {
-      this.editErrorMessage = ' Erreur lors du traitement de l\'image';
-      console.error(error);
-    }
-  }
-
-  /**
-   * Supprimer l'image sélectionnée
-   */
-  clearEditImage(): void {
-    this.editPreviewImage = '';
-    this.editSelectedImageFile = null;
-  }
-
-  /**
-   * Sauvegarder uniquement l'image
-   */
-  saveImage(): void {
-    if (!this.editPreviewImage || !this.editForm.value.idUtilisateur) {
-      this.editErrorMessage = ' Aucune image sélectionnée';
-      return;
-    }
-
-    const userId = this.editForm.value.idUtilisateur;
-
-    this.http.patch(`${this.API_URL}/${userId}/image`, { image: this.editPreviewImage }).subscribe({
-      next: (response : any) => {
-        this.editSuccessMessage = ' Image mise à jour avec succès';
-
-        //  Mettre à jour dans la liste
-        const userIndex = this.allUsers.findIndex(u => u.idUtilisateur === userId);
-        if (userIndex !== -1) {
-          this.allUsers[userIndex] = { ...this.allUsers[userIndex], image: response.image };
-        }
-
-        // Mettre à jour le formulaire d'édition (pour l'aperçu)
-        this.editForm.patchValue({ image: response.image + '?t=' + new Date().getTime() });
-
-        //  Réinitialiser la sélection
-        this.editPreviewImage = '';
-        this.editSelectedImageFile = null;
-
-        //  Réappliquer les filtres pour mettre à jour la vue
-        this.applyFilters();
-
-        setTimeout(() => this.editSuccessMessage = '', 3000);
-      },
-      error: (err) => {
-        this.editErrorMessage = err.error?.message || 'Erreur lors de la mise à jour de l\'image';
-        setTimeout(() => this.editErrorMessage = '', 5000);
-      }
-    });
-  }
-
-
-
-  /**
-   * Ouvre le modal de gestion des rôles pour un utilisateur
-   */
-  openManageRolesModal(utilisateur: any): void {
-    // Passer l'utilisateur au modal et l'ouvrir
-
-    if (!this.manageRolesModal) {
-      console.error('Le modal n\'est pas initialisé !');
-      return;
-    }
-
-    if (!utilisateur || !utilisateur.idUtilisateur) {
-      console.error('Utilisateur invalide ou sans ID:', utilisateur);
-      return;
-    }
+  openManageRolesModal(utilisateur: User): void {
+    if (!this.manageRolesModal || !utilisateur?.idUtilisateur) return;
 
     this.manageRolesModal.utilisateurId = utilisateur.idUtilisateur;
     this.manageRolesModal.utilisateurPseudo = utilisateur.pseudo;
-
-
-    console.log('Valeurs assignées au modal:');
-    console.log('   - utilisateurId:', this.manageRolesModal.utilisateurId);
-    console.log('   - utilisateurPseudo:', this.manageRolesModal.utilisateurPseudo);
-
     this.manageRolesModal.open();
   }
 
-  /**
-   * Callback appelé quand les rôles sont mis à jour
-   */
   onRolesUpdated(): void {
-    // Optionnel : recharger la liste des utilisateurs si nécessaire
-    this.loadUsers();
-    console.log('Rôles mis à jour avec succès');
+    this.loadUsers(true);
   }
 
+  // ==========================================
+  // MODAL AJOUT UTILISATEUR
+  // ==========================================
 
-  /**
-   * Initialiser le formulaire d'ajout
-   */
   initAddForm(): void {
     this.addForm = this.fb.group({
-      nom: ['', [
-        Validators.required,
-        Validators.minLength(2),
-        Validators.maxLength(50)
-      ]],
-      prenom: ['', [
-        Validators.required,
-        Validators.minLength(2),
-        Validators.maxLength(50)
-      ]],
-      pseudo: ['', [
-        Validators.required,
-        Validators.minLength(3),
-        Validators.maxLength(20),
-        Validators.pattern(/^[a-zA-Z0-9_-]+$/)
-      ]],
-      email: ['', [
-        Validators.required,
-        Validators.email,
-        Validators.maxLength(100)
-      ]],
-      telephone: ['', [
-        Validators.required,
-        Validators.min(10000000),
-        Validators.max(999999999999999)
-      ]],
-      genre: ['', [
-        Validators.required,
-        Validators.pattern(/^(Homme|Femme|Autre)$/)
-      ]],
+      nom: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
+      prenom: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
+      pseudo: [
+        '',
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(20),
+          Validators.pattern(/^[a-zA-Z0-9_-]+$/)
+        ]
+      ],
+      email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+      telephone: ['', [Validators.required, Validators.min(10000000), Validators.max(999999999999999)]],
+      genre: ['', [Validators.required, Validators.pattern(/^(Homme|Femme|Autre)$/)]],
       adresse: ['', [Validators.maxLength(200)]],
       bio: ['', [Validators.maxLength(500)]],
       etatCompte: ['ACTIVE', Validators.required],
@@ -690,9 +619,6 @@ export class UsersManagementComponent implements OnInit {
     });
   }
 
-  /**
-   * Ouvrir le modal d'ajout
-   */
   openAddModal(): void {
     this.addForm.reset({
       nom: '',
@@ -703,45 +629,66 @@ export class UsersManagementComponent implements OnInit {
       genre: '',
       adresse: '',
       bio: '',
-      motDePasse: '',
       etatCompte: 'ACTIVE',
-      role: '', // Reset à vide
+      role: '',
       poste: '',
-      dateEmbauche: '',
-      dateFinContrat: '',
+      dateEmbauche: null,
+      dateFinContrat: null,
       statutEmploye: '',
       image: ''
     });
-    this.previewImage = ''; // Reset l'image preview
-    this.showAddModal = true;
+    this.previewImage = '';
     this.addErrorMessage = '';
     this.addSuccessMessage = '';
+    this.showAddModal = true;
   }
-  /**
-   * Fermer le modal d'ajout
-   */
+
   closeAddModal(): void {
     this.showAddModal = false;
     this.addErrorMessage = '';
     this.addSuccessMessage = '';
   }
 
-  /**
-   * Vérifier si le rôle EMPLOYE ou ADMIN est sélectionné
-   */
   isAddFormEmployeOrAdmin(): boolean {
     const role = this.addForm?.get('role')?.value;
     return role === 'EMPLOYE' || role === 'ADMIN';
   }
 
-  /**
-   * Sauvegarder un nouvel utilisateur
-   */
+  async onAddImageSelect(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      this.addErrorMessage = 'Veuillez sélectionner un fichier image valide (JPG, PNG, GIF)';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.addErrorMessage = 'Image trop volumineuse (max 5 Mo)';
+      return;
+    }
+
+    try {
+      this.addErrorMessage = '';
+      this.previewImage = await this.imageService.compressImage(file);
+      this.addForm.patchValue({ image: this.previewImage });
+    } catch (error) {
+      this.addErrorMessage = "Erreur lors du traitement de l'image";
+      console.error(error);
+    }
+  }
+
+  clearAddImage(): void {
+    this.previewImage = '';
+    this.addForm.patchValue({ image: '' });
+  }
+
   saveNewUser(): void {
     if (this.addForm.invalid) {
       this.addForm.markAllAsTouched();
-      this.addErrorMessage = ' Veuillez corriger les erreurs dans le formulaire';
-      setTimeout(() => this.addErrorMessage = '', 5000);
+      this.addErrorMessage = 'Veuillez corriger les erreurs indiquées dans le formulaire';
+      setTimeout(() => (this.addErrorMessage = ''), 5000);
       return;
     }
 
@@ -749,232 +696,149 @@ export class UsersManagementComponent implements OnInit {
     this.addErrorMessage = '';
     this.addSuccessMessage = '';
 
-
-    // Préparer les données pour l'envoi
     const newUser = {
       ...this.addForm.value,
-      // Convertir le téléphone en number
       telephone: Number(this.addForm.value.telephone),
-      // Convertir les dates si elles existent
       dateEmbauche: this.addForm.value.dateEmbauche ? new Date(this.addForm.value.dateEmbauche) : null,
       dateFinContrat: this.addForm.value.dateFinContrat ? new Date(this.addForm.value.dateFinContrat) : null,
-      // Pour statutEmploye, envoyer null si vide
       statutEmploye: this.addForm.value.statutEmploye || null,
-      // Envoyer l'image compressée si elle existe
       image: this.previewImage && this.previewImage.startsWith('data:image') ? this.previewImage : null
     };
 
-    console.log('Données envoyées:', newUser); // Pour debug
-
     this.http.post(`${this.API_URL}/ajouter`, newUser).subscribe({
       next: () => {
-        this.addSuccessMessage = ' Utilisateur créé avec succès';
-        this.loadUsers();
         this.isSubmittingAdd = false;
-
-        setTimeout(() => {
-          this.showAddModal = false;
-          this.addSuccessMessage = '';
-          this.successMessage = ' Nouvel utilisateur créé avec succès';
-          setTimeout(() => this.successMessage = '', 3000);
-        }, 1500);
+        this.showAddModal = false;
+        this.notificationService.success('Nouvel utilisateur créé avec succès');
+        this.loadUsers(true);
       },
       error: (err) => {
-        this.addErrorMessage = err.error?.message || ' Erreur lors de la création';
+        this.addErrorMessage = err.error?.message || 'Erreur lors de la création de l’utilisateur';
         this.isSubmittingAdd = false;
-        setTimeout(() => this.addErrorMessage = '', 5000);
       }
     });
   }
 
-  previewImage: string = '';
-  selectedImageFile: File | null = null;
+  // ==========================================
+  // MODAL ÉDITION UTILISATEUR
+  // ==========================================
 
-
-  /**
-   * Sélectionner une image pour l'ajout
-   */
-  async onAddImageSelect(event: any): Promise<void> {
-    const file = event.target.files[0];
-    if (!file) return;
-
-    if (!file.type.startsWith('image/')) {
-      this.addErrorMessage = ' Veuillez sélectionner une image';
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      this.addErrorMessage = ' Image trop volumineuse (max 5MB)';
-      return;
-    }
-
-    try {
-      this.addErrorMessage = '';
-      // Compresser et obtenir le Base64
-      this.previewImage = await this.imageService.compressImage(file);
-      this.selectedImageFile = file;
-
-      // Mettre à jour le contrôle du formulaire
-      this.addForm.patchValue({ image: this.previewImage });
-    } catch (error) {
-      this.addErrorMessage = ' Erreur lors du traitement de l\'image';
-      console.error(error);
-    }
+  private formatDateForInput(date?: string): string {
+    if (!date) return '';
+    return date.length >= 10 ? date.slice(0, 10) : date;
   }
 
-  /**
-   * Supprimer l'image sélectionnée
-   */
-  clearAddImage(): void {
-    this.previewImage = '';
-    this.selectedImageFile = null;
-    this.addForm.patchValue({ image: '' });
-  }
-
-
-
-
-
-  /**
-   * pour editer profil
-   * */
   initEditForm(user: User): void {
-
-    // Stocker les rôles de l'utilisateur
-    this.currentUserRoles = user.roles;
-
-
-    // Réinitialiser l'aperçu
+    this.currentUserRoles = user.roles || [];
     this.editPreviewImage = '';
-    this.editSelectedImageFile = null;
 
     this.editForm = this.fb.group({
       idUtilisateur: [user.idUtilisateur],
       image: [user.image],
       nom: [user.nom, [Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
-      prenom: [user.prenom,[Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
-      pseudo: [user.pseudo,[
-        Validators.required,
-        Validators.minLength(3),
-        Validators.maxLength(20),
-        Validators.pattern(/^[a-zA-Z0-9_-]+$/)
-      ]],
-      email: [user.email, [
-        Validators.required,
-        Validators.email,
-        Validators.pattern(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/)
-      ]],
-      telephone: [user.telephone, [
-        Validators.required,
-        Validators.min(10000000),
-        Validators.max(999999999999999)
-      ]],
-      genre: [user.genre ||'',Validators.required],
-      adresse: [user.adresse,[Validators.maxLength(200)]],
+      prenom: [user.prenom, [Validators.required, Validators.minLength(2), Validators.maxLength(50)]],
+      pseudo: [
+        user.pseudo,
+        [
+          Validators.required,
+          Validators.minLength(3),
+          Validators.maxLength(20),
+          Validators.pattern(/^[a-zA-Z0-9_-]+$/)
+        ]
+      ],
+      email: [
+        user.email,
+        [
+          Validators.required,
+          Validators.email,
+          Validators.pattern(/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/)
+        ]
+      ],
+      telephone: [
+        user.telephone,
+        [Validators.required, Validators.min(10000000), Validators.max(999999999999999)]
+      ],
+      genre: [user.genre || '', Validators.required],
+      adresse: [user.adresse, [Validators.maxLength(200)]],
       bio: [user.bio],
       etatCompte: [user.etatCompte, Validators.required],
-      roles: [{ value: user.roles, disabled: true }], // Désactivé si CLIENT
+      roles: [{ value: user.roles, disabled: true }],
       poste: [user.poste],
-      dateEmbauche: [user.dateEmbauche],
-      dateFinContrat: [user.dateFinContrat],
-      statutEmploye: [user.statutEmploye],
+      dateEmbauche: [this.formatDateForInput(user.dateEmbauche)],
+      dateFinContrat: [this.formatDateForInput(user.dateFinContrat)],
+      statutEmploye: [user.statutEmploye || '']
     });
   }
 
-  /**
-   * Obtenir le texte des rôles formaté pour affichage
-   */
-  getRolesDisplay(): string {
-    return this.currentUserRoles.join(', ');
-  }
-
-  /**
-   * Obtenir le message d'erreur pour un champ spécifique
-   */
-  getErrorMessage(fieldName: string, formGroup?: FormGroup): string {
-    const form = formGroup || this.editForm;
-    const control = form.get(fieldName);
-    if (!control || !control.errors || !control.touched) {
-      return '';
-    }
-
-    const errors = control.errors;
-
-    // Messages d'erreur pour le nom
-    if (fieldName === 'nom') {
-      if (errors['required']) return 'Le nom est obligatoire';
-      if (errors['minlength']) return `Le nom doit contenir au moins ${errors['minlength'].requiredLength} caractères`;
-      if (errors['maxlength']) return `Le nom ne peut pas dépasser ${errors['maxlength'].requiredLength} caractères`;
-      if (errors['pattern']) return 'Le nom ne peut contenir que des lettres, espaces, tirets et apostrophes';
-    }
-
-    // Messages d'erreur pour le prénom
-    if (fieldName === 'prenom') {
-      if (errors['required']) return 'Le prénom est obligatoire';
-      if (errors['minlength']) return `Le prénom doit contenir au moins ${errors['minlength'].requiredLength} caractères`;
-      if (errors['maxlength']) return `Le prénom ne peut pas dépasser ${errors['maxlength'].requiredLength} caractères`;
-      if (errors['pattern']) return 'Le prénom ne peut contenir que des lettres, espaces, tirets et apostrophes';
-    }
-
-    // Messages d'erreur pour le pseudo
-    if (fieldName === 'pseudo') {
-      if (errors['required']) return 'Le pseudo est obligatoire';
-      if (errors['minlength']) return `Le pseudo doit contenir au moins ${errors['minlength'].requiredLength} caractères`;
-      if (errors['maxlength']) return `Le pseudo ne peut pas dépasser ${errors['maxlength'].requiredLength} caractères`;
-      if (errors['pattern']) return 'Le pseudo ne peut contenir que des lettres, chiffres, tirets et underscores';
-    }
-
-    // Messages d'erreur pour l'email
-    if (fieldName === 'email') {
-      if (errors['required']) return 'L\'email est obligatoire';
-      if (errors['email']) return 'Format d\'email invalide';
-      if (errors['maxlength']) return `L'email ne peut pas dépasser ${errors['maxlength'].requiredLength} caractères`;
-    }
-
-    // Messages d'erreur pour le téléphone
-    if (fieldName === 'telephone') {
-      if (errors['required']) return 'Le téléphone est obligatoire';
-      if (errors['min']) return 'Le numéro de téléphone doit contenir au moins 8 chiffres';
-      if (errors['max']) return 'Le numéro de téléphone est trop long';
-    }
-
-    // Messages d'erreur pour le genre
-    if (fieldName === 'genre') {
-      if (errors['required']) return 'Le genre est obligatoire';
-      if (errors['pattern']) return 'Le genre doit être: HOMME, FEMME ou AUTRE';
-    }
-
-    // Messages d'erreur pour le rôle
-    if (fieldName === 'role') {
-      if (errors['required']) return 'Le rôle est obligatoire';
-    }
-
-    // Messages d'erreur pour l'adresse
-    if (fieldName === 'adresse') {
-      if (errors['maxlength']) return `L'adresse ne peut pas dépasser ${errors['maxlength'].requiredLength} caractères`;
-    }
-
-    return '';
-  }
-
-
   editUser(user: User): void {
     this.initEditForm(user);
-    this.showEditModal = true;
-    // Réinitialiser les messages du modal
     this.editErrorMessage = '';
     this.editSuccessMessage = '';
+    this.showEditModal = true;
   }
 
   closeEditModal(): void {
     this.showEditModal = false;
-    // Réinitialiser les messages du modal
     this.editErrorMessage = '';
     this.editSuccessMessage = '';
   }
 
-  isEmploye(): boolean {
-    return this.editForm?.get('roles')?.value?.includes('EMPLOYE');
+  async onEditImageSelect(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      this.editErrorMessage = 'Veuillez sélectionner une image valide';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      this.editErrorMessage = 'Image trop volumineuse (max 5 Mo)';
+      return;
+    }
+
+    try {
+      this.editErrorMessage = '';
+      this.editPreviewImage = await this.imageService.compressImage(file);
+    } catch (error) {
+      this.editErrorMessage = "Erreur lors du traitement de l'image";
+      console.error(error);
+    }
+  }
+
+  clearEditImage(): void {
+    this.editPreviewImage = '';
+  }
+
+  saveImage(): void {
+    if (!this.editPreviewImage || !this.editForm.value.idUtilisateur) {
+      this.editErrorMessage = 'Aucune image sélectionnée';
+      return;
+    }
+
+    const userId = this.editForm.value.idUtilisateur;
+
+    this.http.patch(`${this.API_URL}/${userId}/image`, { image: this.editPreviewImage }).subscribe({
+      next: (response: any) => {
+        this.editSuccessMessage = 'Photo de profil mise à jour';
+        const userIndex = this.allUsers.findIndex(u => u.idUtilisateur === userId);
+        if (userIndex !== -1) {
+          this.allUsers[userIndex] = { ...this.allUsers[userIndex], image: response.image };
+        }
+        this.editForm.patchValue({ image: response.image + '?t=' + Date.now() });
+        this.editPreviewImage = '';
+        this.applyFilters();
+        setTimeout(() => (this.editSuccessMessage = ''), 3000);
+      },
+      error: (err) => {
+        this.editErrorMessage = err.error?.message || "Erreur lors de la mise à jour de l'image";
+      }
+    });
+  }
+
+  getRolesDisplay(): string {
+    return this.currentUserRoles.join(', ');
   }
 
   isEmployeOrAdmin(): boolean {
@@ -985,8 +849,8 @@ export class UsersManagementComponent implements OnInit {
   saveUserChanges(): void {
     if (this.editForm.invalid) {
       this.editForm.markAllAsTouched();
-      this.editErrorMessage = ' Veuillez remplir tous les champs obligatoires correctement';
-      setTimeout(() => this.editErrorMessage = '', 5000);
+      this.editErrorMessage = 'Veuillez remplir tous les champs obligatoires correctement';
+      setTimeout(() => (this.editErrorMessage = ''), 5000);
       return;
     }
 
@@ -994,32 +858,82 @@ export class UsersManagementComponent implements OnInit {
     this.editErrorMessage = '';
     this.editSuccessMessage = '';
 
-    // Récupérer les valeurs en incluant les champs désactivés
     const updatedUser = this.editForm.getRawValue();
+
+    // Si une nouvelle image a été choisie sans cliquer sur "Enregistrer l'image", on la sauvegarde aussi
+    if (this.editPreviewImage) {
+      this.http
+        .patch(`${this.API_URL}/${updatedUser.idUtilisateur}/image`, { image: this.editPreviewImage })
+        .subscribe();
+    }
 
     this.http.patch(`${this.API_URL}/modifierPartiel/${updatedUser.idUtilisateur}`, updatedUser).subscribe({
       next: () => {
-        this.editSuccessMessage = ' Utilisateur modifié avec succès';
-        this.loadUsers();
         this.isSubmitting = false;
-
-        // Fermer le modal après 1.5 secondes
-        setTimeout(() => {
-          this.showEditModal = false;
-          this.editSuccessMessage = '';
-          // Afficher le message dans le composant principal
-          this.successMessage = 'Utilisateur modifié avec succès';
-          setTimeout(() => this.successMessage = '', 3000);
-        }, 1500);
+        this.showEditModal = false;
+        this.editPreviewImage = '';
+        this.notificationService.success('Utilisateur modifié avec succès');
+        this.loadUsers(true);
       },
       error: (err) => {
-        this.editErrorMessage = err.error?.message || '❌ Erreur lors de la mise à jour';
+        this.editErrorMessage = err.error?.message || 'Erreur lors de la mise à jour';
         this.isSubmitting = false;
-        setTimeout(() => this.editErrorMessage = '', 5000);
       }
     });
   }
 
+  getErrorMessage(fieldName: string, formGroup?: FormGroup): string {
+    const form = formGroup || this.editForm;
+    const control = form?.get(fieldName);
+    if (!control || !control.errors || !control.touched) {
+      return '';
+    }
 
+    const errors = control.errors;
 
+    if (fieldName === 'nom') {
+      if (errors['required']) return 'Le nom est obligatoire';
+      if (errors['minlength']) return `Minimum ${errors['minlength'].requiredLength} caractères`;
+      if (errors['maxlength']) return `Maximum ${errors['maxlength'].requiredLength} caractères`;
+    }
+
+    if (fieldName === 'prenom') {
+      if (errors['required']) return 'Le prénom est obligatoire';
+      if (errors['minlength']) return `Minimum ${errors['minlength'].requiredLength} caractères`;
+      if (errors['maxlength']) return `Maximum ${errors['maxlength'].requiredLength} caractères`;
+    }
+
+    if (fieldName === 'pseudo') {
+      if (errors['required']) return 'Le pseudo est obligatoire';
+      if (errors['minlength']) return `Minimum ${errors['minlength'].requiredLength} caractères`;
+      if (errors['maxlength']) return `Maximum ${errors['maxlength'].requiredLength} caractères`;
+      if (errors['pattern']) return 'Lettres, chiffres, tirets et underscores uniquement';
+    }
+
+    if (fieldName === 'email') {
+      if (errors['required']) return "L'email est obligatoire";
+      if (errors['email'] || errors['pattern']) return "Format d'email invalide";
+      if (errors['maxlength']) return `Maximum ${errors['maxlength'].requiredLength} caractères`;
+    }
+
+    if (fieldName === 'telephone') {
+      if (errors['required']) return 'Le téléphone est obligatoire';
+      if (errors['min']) return 'Au moins 8 chiffres requis';
+      if (errors['max']) return 'Numéro de téléphone trop long';
+    }
+
+    if (fieldName === 'genre') {
+      if (errors['required']) return 'Le genre est obligatoire';
+    }
+
+    if (fieldName === 'role') {
+      if (errors['required']) return 'Le rôle est obligatoire';
+    }
+
+    if (fieldName === 'adresse') {
+      if (errors['maxlength']) return `Maximum ${errors['maxlength'].requiredLength} caractères`;
+    }
+
+    return '';
+  }
 }

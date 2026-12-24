@@ -1,327 +1,637 @@
-<!-- src/app/features/admin/devis-validation/devis-validation.component.html -->
 <div class="devis-validation-container">
-  <!-- Header -->
-  <div class="page-header">
-    <h1>
-      <i class="fas fa-clipboard-check"></i>
-      Validation des Devis
-    </h1>
-    <p class="subtitle">Validez et modifiez les devis en attente. Les clients seront notifiés par email.</p>
-  </div>
+  <!-- ==========================================
+       EN-TÊTE ARDOISE & OR
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">fact_check</span>
+      </div>
+      <div>
+        <div class="title-row">
+          <h1>Validation des Devis</h1>
+          <span class="live-badge">
+            <span class="live-dot"></span>
+            Temps réel
+          </span>
+        </div>
+        <p class="subtitle">
+          Ajustez les tarifs, appliquez des remises commerciales et validez les demandes clients
+        </p>
+      </div>
+    </div>
 
-  <!-- Messages -->
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-action btn-refresh-icon"
+        (click)="chargerDevisEnAttente(true)"
+        [disabled]="isLoading() || isRefreshing()"
+        title="Actualiser la liste"
+        aria-label="Actualiser la liste"
+      >
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+      </button>
+
+      <a routerLink="/admin/reservations" class="btn-action btn-secondary-header">
+        <span class="material-symbols-outlined">event_note</span>
+        <span>Toutes les réservations</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       ALERTES
+       ========================================== -->
   @if (successMessage()) {
-    <div class="alert alert-success">
-      <i class="fas fa-check-circle"></i>
-      {{ successMessage() }}
+    <div class="alert-banner alert-success" role="status">
+      <span class="material-symbols-outlined">check_circle</span>
+      <span class="alert-text">{{ successMessage() }}</span>
+      <button type="button" class="btn-alert-close" (click)="successMessage.set('')">
+        <span class="material-symbols-outlined">close</span>
+      </button>
     </div>
   }
 
   @if (errorMessage()) {
-    <div class="alert alert-error">
-      <i class="fas fa-exclamation-triangle"></i>
-      {{ errorMessage() }}
+    <div class="alert-banner alert-error" role="alert">
+      <span class="material-symbols-outlined">error</span>
+      <span class="alert-text">{{ errorMessage() }}</span>
+      <button type="button" class="btn-alert-close" (click)="errorMessage.set('')">
+        <span class="material-symbols-outlined">close</span>
+      </button>
     </div>
   }
 
-  <!-- Loader -->
+  <!-- ==========================================
+       CARTES KPI INTERACTIVES
+       ========================================== -->
+  <section class="kpi-grid">
+    <div
+      class="kpi-card kpi-gold"
+      [class.selected]="filtreRapide() === 'TOUS'"
+      (click)="selectionnerFiltre('TOUS')"
+    >
+      <div class="kpi-icon">
+        <span class="material-symbols-outlined">hourglass_top</span>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Devis en attente</span>
+        <div class="kpi-value">{{ stats().total }}</div>
+        <span class="kpi-meta">Demandes à traiter</span>
+      </div>
+    </div>
+
+    <div
+      class="kpi-card kpi-amber"
+      [class.selected]="filtreRapide() === 'URGENT'"
+      (click)="selectionnerFiltre('URGENT')"
+    >
+      <div class="kpi-icon">
+        <span class="material-symbols-outlined">alarm</span>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Urgents (&le; 48h)</span>
+        <div class="kpi-value">{{ stats().urgents }}</div>
+        <span class="kpi-meta">Avant expiration (7 j)</span>
+      </div>
+    </div>
+
+    <div
+      class="kpi-card kpi-emerald"
+      [class.selected]="filtreRapide() === 'AVEC_REMISE'"
+      (click)="selectionnerFiltre('AVEC_REMISE')"
+    >
+      <div class="kpi-icon">
+        <span class="material-symbols-outlined">sell</span>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Avec remise</span>
+        <div class="kpi-value">{{ stats().avecRemise }}</div>
+        <span class="kpi-meta">Remise déjà configurée</span>
+      </div>
+    </div>
+
+    <div class="kpi-card kpi-slate">
+      <div class="kpi-icon">
+        <span class="material-symbols-outlined">payments</span>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Volume potentiel</span>
+        <div class="kpi-value">
+          {{ stats().montantCumule | number:'1.2-2' }} <small>DT</small>
+        </div>
+        <span class="kpi-meta">Total des devis ouverts</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       BARRE DE RECHERCHE & FILTRES
+       ========================================== -->
+  <section class="filters-card">
+    <div class="search-box">
+      <span class="material-symbols-outlined search-icon">search</span>
+      <input
+        type="text"
+        [ngModel]="filtreRecherche()"
+        (ngModelChange)="filtreRecherche.set($event)"
+        placeholder="Rechercher par référence, client, email, téléphone ou produit..."
+      />
+      @if (filtreRecherche()) {
+        <button
+          type="button"
+          class="btn-clear-search"
+          (click)="filtreRecherche.set('')"
+          aria-label="Effacer la recherche"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      }
+    </div>
+
+    <div class="filter-pills">
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filtreRapide() === 'TOUS'"
+        (click)="selectionnerFiltre('TOUS')"
+      >
+        Tous ({{ stats().total }})
+      </button>
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filtreRapide() === 'URGENT'"
+        (click)="selectionnerFiltre('URGENT')"
+      >
+        Urgents ({{ stats().urgents }})
+      </button>
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filtreRapide() === 'AVEC_REMISE'"
+        (click)="selectionnerFiltre('AVEC_REMISE')"
+      >
+        Avec remise ({{ stats().avecRemise }})
+      </button>
+      <button
+        type="button"
+        class="filter-pill"
+        [class.active]="filtreRapide() === 'SANS_REMISE'"
+        (click)="selectionnerFiltre('SANS_REMISE')"
+      >
+        Sans remise
+      </button>
+    </div>
+
+    <div class="sort-box">
+      <span class="material-symbols-outlined">sort</span>
+      <select [ngModel]="triOrdre()" (ngModelChange)="triOrdre.set($event)">
+        <option value="expiration">Expiration la plus proche</option>
+        <option value="recent">Plus récents d'abord</option>
+        <option value="montant_desc">Montant décroissant</option>
+        <option value="montant_asc">Montant croissant</option>
+      </select>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       CHARGEMENT
+       ========================================== -->
   @if (isLoading()) {
-    <div class="loading-container">
-      <div class="loader"></div>
+    <div class="state-card">
+      <div class="spinner"></div>
       <p>Chargement des devis en attente...</p>
     </div>
   }
 
-  <!-- Liste des devis -->
-  @if (!isLoading() && devis().length > 0) {
+  <!-- ==========================================
+       GRILLE DES DEVIS
+       ========================================== -->
+  @if (!isLoading() && devisFiltres().length > 0) {
     <div class="devis-grid">
-      @for (d of devis(); track d.idReservation) {
-        <div class="devis-card" [class.urgent]="estUrgent(d.dateCreation)">
-          <!-- Badge urgent -->
-          @if (estUrgent(d.dateCreation)) {
-            <div class="urgent-badge">
-              <i class="fas fa-exclamation-triangle"></i>
-              Expire dans {{ joursRestants(d.dateCreation) }} jour(s)
+      @for (d of devisFiltres(); track d.idReservation) {
+        <article class="devis-card" [class.is-urgent]="joursRestants(d.dateCreation) <= 2">
+          <!-- En-tête carte -->
+          <div class="card-top">
+            <div class="ref-group">
+              <span class="ref-badge">{{ d.referenceReservation }}</span>
+              <span class="created-date">
+                <span class="material-symbols-outlined">schedule</span>
+                {{ formatDateTime(d.dateCreation) }}
+              </span>
             </div>
-          }
 
-          <!-- Header -->
-          <div class="card-header">
-            <div>
-              <h3>{{ d.referenceReservation }}</h3>
-              <p class="date-creation">
-                <i class="fas fa-clock"></i>
-                Créé le {{ formatDateTime(d.dateCreation) }}
-              </p>
+            @if (getExpirationBadge(d.dateCreation); as exp) {
+              <span class="exp-badge" [ngClass]="exp.cssClass">
+                <span class="material-symbols-outlined">timer</span>
+                {{ exp.label }}
+              </span>
+            }
+          </div>
+
+          <!-- Informations Client -->
+          <div class="client-strip">
+            <div class="client-avatar">{{ getClientInitials(d) }}</div>
+            <div class="client-details">
+              <strong>{{ d.prenomClient }} {{ d.nomClient }}</strong>
+              <div class="client-contacts">
+                <span>
+                  <span class="material-symbols-outlined">mail</span>
+                  {{ d.emailClient }}
+                </span>
+                @if (d.telephoneClient) {
+                  <span>
+                    <span class="material-symbols-outlined">call</span>
+                    {{ d.telephoneClient }}
+                  </span>
+                }
+              </div>
             </div>
           </div>
 
-          <!-- Client -->
-          <div class="card-body">
-            <div class="client-info">
-              <i class="fas fa-user"></i>
-              <div>
-                <p class="client-nom">{{ d.prenomClient }} {{ d.nomClient }}</p>
-                <p class="client-contact">{{ d.emailClient }} • {{ d.telephoneClient }}</p>
+          <!-- Période & Métriques -->
+          <div class="event-meta-strip">
+            <div class="meta-item">
+              <span class="material-symbols-outlined">calendar_month</span>
+              <span>Du <strong>{{ formatDate(d.dateDebut) }}</strong> au <strong>{{ formatDate(d.dateFin) }}</strong></span>
+            </div>
+            <div class="meta-tags">
+              <span class="meta-tag">{{ d.joursLocation }} j</span>
+              <span class="meta-tag">{{ d.nombreProduits }} article(s)</span>
+            </div>
+          </div>
+
+          <!-- Liste des produits -->
+          <div class="products-box">
+            <div class="products-box-title">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <span>Articles demandés</span>
+            </div>
+            <ul class="products-list">
+              @for (ligne of d.lignesReservation; track ligne.idLigneReservation) {
+                <li>
+                  <div class="prod-name">
+                    <span class="qty-pill">{{ ligne.quantite }}×</span>
+                    <span>{{ ligne.nomProduit }}</span>
+                  </div>
+                  <span class="prod-subtotal">{{ ligne.sousTotal | number:'1.2-2' }} DT</span>
+                </li>
+              }
+            </ul>
+          </div>
+
+          <!-- Observations client -->
+          @if (d.observationsClient) {
+            <div class="client-note">
+              <span class="material-symbols-outlined">chat_bubble</span>
+              <p>{{ d.observationsClient }}</p>
+            </div>
+          }
+
+          <!-- Récapitulatif Financier -->
+          <div class="financial-box">
+            @if (aUneRemise(d)) {
+              <div class="fin-row muted">
+                <span>Montant brut</span>
+                <span class="strike">{{ d.montantOriginal | number:'1.2-2' }} DT</span>
               </div>
-            </div>
-
-            <!-- Event dates -->
-            <div class="event-dates">
-              <i class="fas fa-calendar-alt"></i>
-              <span>Du {{ formatDate(d.dateDebut) }} au {{ formatDate(d.dateFin) }} ({{ d.joursLocation }} jours)</span>
-            </div>
-
-            <!-- Produits -->
-            <div class="produits-summary">
-              <i class="fas fa-box"></i>
-              <span>{{ d.nombreProduits }} produit(s) réservé(s)</span>
-            </div>
-
-            <!-- Montant -->
-            <div class="montant-section">
-              <div class="montant-row">
-                <span>Montant</span>
-                <span class="montant-value">{{ d.montantTotal | number:'1.2-2' }} DT</span>
-              </div>
-            </div>
-
-            <!-- Observations client -->
-            @if (d.observationsClient) {
-              <div class="observations-client">
-                <i class="fas fa-comment"></i>
-                <p>{{ d.observationsClient }}</p>
+              <div class="fin-row discount">
+                <span>
+                  <span class="material-symbols-outlined">sell</span>
+                  Remise appliquée
+                </span>
+                <span class="discount-pill">{{ getLibelleRemise(d) }}</span>
               </div>
             }
+            <div class="fin-row total">
+              <span>Montant Total TTC</span>
+              <strong>{{ d.montantTotal | number:'1.2-2' }} DT</strong>
+            </div>
           </div>
 
           <!-- Actions -->
           <div class="card-footer">
-            <button class="btn btn-details" (click)="voirDetails(d.idReservation)">
-              <i class="fas fa-eye"></i>
-              Détails
-            </button>
-            <button class="btn btn-primary" (click)="ouvrirModalModification(d)">
-              <i class="fas fa-edit"></i>
-              Modifier & Valider
-            </button>
-            <button class="btn btn-danger" (click)="annulerDevis(d)">
-              <i class="fas fa-times"></i>
-              Annuler
-            </button>
+            <div class="secondary-actions">
+              <button
+                type="button"
+                class="btn-card btn-details"
+                (click)="voirDetails(d.idReservation)"
+                title="Voir les détails complets"
+              >
+                <span class="material-symbols-outlined">visibility</span>
+                <span>Détails</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-card btn-pdf"
+                (click)="genererFactureDevis(d)"
+                [disabled]="generatingFacture() === d.idReservation"
+                title="Générer et télécharger le devis PDF"
+              >
+                <span class="material-symbols-outlined" [class.spin]="generatingFacture() === d.idReservation">
+                  {{ generatingFacture() === d.idReservation ? 'sync' : 'picture_as_pdf' }}
+                </span>
+                <span>{{ generatingFacture() === d.idReservation ? 'PDF...' : 'Devis PDF' }}</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-card btn-cancel"
+                (click)="annulerDevis(d)"
+                title="Annuler ce devis"
+              >
+                <span class="material-symbols-outlined">cancel</span>
+                <span>Annuler</span>
+              </button>
+            </div>
+
             <button
-              class="btn btn-success"
-              (click)="genererFactureDevis(d)"
-              [disabled]="generatingFacture() === d.idReservation"
+              type="button"
+              class="btn-card btn-validate-main"
+              (click)="ouvrirModalModification(d)"
             >
-              <i class="fas fa-file-invoice"></i>
-              @if (generatingFacture() === d.idReservation) {
-                <span>Génération...</span>
-              } @else {
-                <span>Générer Devis PDF</span>
-              }
+              <span class="material-symbols-outlined">edit_note</span>
+              <span>Modifier & Valider</span>
             </button>
           </div>
-        </div>
+        </article>
       }
     </div>
   }
 
-  <!-- État vide -->
+  <!-- ==========================================
+       ÉTAT VIDE / AUCUN RÉSULTAT
+       ========================================== -->
   @if (!isLoading() && devis().length === 0) {
-    <div class="empty-state">
-      <i class="fas fa-clipboard-check"></i>
+    <div class="state-card">
+      <div class="empty-icon">
+        <span class="material-symbols-outlined">task_alt</span>
+      </div>
       <h3>Aucun devis en attente</h3>
-      <p>Tous les devis ont été traités ! 🎉</p>
+      <p>Toutes les demandes de devis clients ont été traitées.</p>
     </div>
   }
-</div>
 
-<!-- Modal de modification et validation -->
-@if (showModifModal() && devisEnCours()) {
-  <div class="modal-overlay" (click)="fermerModal()">
-    <div class="modal-content large" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-edit"></i>
-          Modifier & Valider : {{ devisEnCours()!.referenceReservation }}
-        </h2>
-        <button class="btn-close" (click)="fermerModal()">
-          <i class="fas fa-times"></i>
-        </button>
+  @if (!isLoading() && devis().length > 0 && devisFiltres().length === 0) {
+    <div class="state-card">
+      <div class="empty-icon">
+        <span class="material-symbols-outlined">filter_alt_off</span>
       </div>
+      <h3>Aucun devis ne correspond à vos filtres</h3>
+      <p>Essayez de modifier votre recherche ou de réinitialiser les filtres actifs.</p>
+      <button type="button" class="btn-action btn-gold" (click)="reinitialiserFiltres()">
+        <span class="material-symbols-outlined">restart_alt</span>
+        <span>Réinitialiser les filtres</span>
+      </button>
+    </div>
+  }
 
-      <div class="modal-body">
-        <!-- Info client -->
-        <div class="section">
-          <h3>
-            <i class="fas fa-user"></i>
-            Client
-          </h3>
-          <p>{{ devisEnCours()!.prenomClient }} {{ devisEnCours()!.nomClient }} - {{ devisEnCours()!.emailClient }}</p>
+  <!-- ==========================================
+       MODALE : MODIFIER & VALIDER LE DEVIS
+       ========================================== -->
+  @if (showModifModal() && devisEnCours(); as devisModal) {
+    <div class="modal-overlay" (click)="fermerModal()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
+        <!-- Header Ardoise & Or -->
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <span class="material-symbols-outlined">edit_note</span>
+            </div>
+            <div>
+              <h2>Modifier & Valider : {{ devisModal.referenceReservation }}</h2>
+              <p>
+                Client : <strong>{{ devisModal.prenomClient }} {{ devisModal.nomClient }}</strong>
+                · Du {{ formatDate(devisModal.dateDebut) }} au {{ formatDate(devisModal.dateFin) }}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn-modal-close"
+            (click)="fermerModal()"
+            [disabled]="isSubmitting()"
+            aria-label="Fermer"
+          >
+            <span class="material-symbols-outlined">close</span>
+          </button>
         </div>
 
-        <!-- Produits avec modification -->
-        <div class="section">
-          <h3>
-            <i class="fas fa-box"></i>
-            Produits
-          </h3>
-          <div class="produits-table">
-            <table>
-              <thead>
-              <tr>
-                <th>Produit</th>
-                <th>Prix unitaire</th>
-                <th>Quantité</th>
-                <th>Jours</th>
-                <th>Sous-total</th>
-              </tr>
-              </thead>
-              <tbody>
-                @for (ligne of devisEnCours()!.lignesReservation; track ligne.idLigneReservation) {
-                  <tr>
-                    <td>
-                      <strong>{{ ligne.nomProduit }}</strong>
-                      <br>
-                      <small>{{ formatDate(ligne.dateDebut) }} → {{ formatDate(ligne.dateFin) }}</small>
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        step="0.01"
-                        [value]="ligne.prixUnitaire"
-                        (input)="modifierLigne(ligne.idLigneReservation, 'prix', +$any($event.target).value)"
-                        class="input-small"
-                      /> DT
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min="1"
-                        [value]="ligne.quantite"
-                        (input)="modifierLigne(ligne.idLigneReservation, 'quantite', +$any($event.target).value)"
-                        class="input-small"
-                      />
-                    </td>
-                    <td>{{ calculerJours(ligne.dateDebut, ligne.dateFin) }}</td>
-                    <td> {{calculerSousTotalLigne(ligne)|number:'1.2-2'}}DT</td>
-                  </tr>
+        <!-- Body -->
+        <div class="modal-body">
+          <!-- 1. Table des produits -->
+          <div class="modal-section">
+            <div class="section-heading">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <h3>Articles & Tarifs unitaires</h3>
+            </div>
+
+            <div class="table-responsive">
+              <table class="edit-lines-table">
+                <thead>
+                <tr>
+                  <th>Produit</th>
+                  <th>Période</th>
+                  <th class="text-center">Durée</th>
+                  <th class="text-center">Quantité</th>
+                  <th class="text-right">Prix unitaire (DT)</th>
+                  <th class="text-right">Sous-total</th>
+                </tr>
+                </thead>
+                <tbody>
+                  @for (ligne of devisModal.lignesReservation; track ligne.idLigneReservation) {
+                    <tr [class.row-modified]="estLigneModifiee(ligne)">
+                      <td>
+                        <div class="line-prod-cell">
+                          <strong>{{ ligne.nomProduit }}</strong>
+                          @if (estLigneModifiee(ligne)) {
+                            <button
+                              type="button"
+                              class="btn-reset-line"
+                              (click)="reinitialiserLigne(ligne.idLigneReservation)"
+                              title="Rétablir les valeurs initiales"
+                            >
+                              <span class="material-symbols-outlined">undo</span>
+                              Rétablir
+                            </button>
+                          }
+                        </div>
+                      </td>
+                      <td class="period-cell">
+                        {{ formatDate(ligne.dateDebut) }} → {{ formatDate(ligne.dateFin) }}
+                      </td>
+                      <td class="text-center">
+                        <span class="days-pill">{{ calculerJours(ligne.dateDebut, ligne.dateFin) }} j</span>
+                      </td>
+                      <td class="text-center">
+                        <input
+                          type="number"
+                          min="1"
+                          class="table-input"
+                          [ngModel]="getQuantiteAffichee(ligne)"
+                          (ngModelChange)="modifierLigne(ligne.idLigneReservation, 'quantite', $event)"
+                        />
+                      </td>
+                      <td class="text-right">
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.5"
+                          class="table-input price-input"
+                          [ngModel]="getPrixAffiche(ligne)"
+                          (ngModelChange)="modifierLigne(ligne.idLigneReservation, 'prix', $event)"
+                        />
+                      </td>
+                      <td class="text-right subtotal-cell">
+                        {{ calculerSousTotalLigne(ligne) | number:'1.2-2' }} DT
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 2. Remise commerciale -->
+          <div class="modal-section">
+            <div class="section-heading">
+              <span class="material-symbols-outlined">sell</span>
+              <h3>Remise commerciale</h3>
+            </div>
+
+            <div class="remise-rapide-bar">
+              <span class="remise-label">Remise rapide :</span>
+              <div class="remise-chips">
+                @for (remise of remisesRapides; track remise) {
+                  <button
+                    type="button"
+                    class="remise-chip"
+                    [class.active]="remisePourcentage() === remise"
+                    (click)="appliquerRemiseRapide(remise)"
+                  >
+                    -{{ remise }}%
+                  </button>
                 }
-              </tbody>
-            </table>
-          </div>
-        </div>
+                @if (remisePourcentage() || remiseMontant()) {
+                  <button
+                    type="button"
+                    class="remise-chip clear-chip"
+                    (click)="reinitialiserRemise()"
+                  >
+                    <span class="material-symbols-outlined">close</span>
+                    Aucune remise
+                  </button>
+                }
+              </div>
+            </div>
 
-        <!-- Remise -->
-        <div class="section">
-          <h3>
-            <i class="fas fa-tag"></i>
-            Remise
-          </h3>
+            <div class="remise-inputs-grid">
+              <div class="form-field">
+                <label for="remisePourcentageInput">Remise en pourcentage (%)</label>
+                <input
+                  id="remisePourcentageInput"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  placeholder="Ex : 10"
+                  [ngModel]="remisePourcentage()"
+                  (ngModelChange)="onRemisePourcentageInput($event)"
+                />
+              </div>
 
-          <!-- Boutons rapides -->
-          <div class="remise-rapide">
-            <label>Remise rapide :</label>
-            <div class="btn-group">
-              @for (remise of remisesRapides; track remise) {
-                <button
-                  class="btn-remise"
-                  [class.active]="remisePourcentage() === remise"
-                  (click)="appliquerRemiseRapide(remise)"
-                >
-                  {{ remise }}%
-                </button>
-              }
+              <div class="or-divider">OU</div>
+
+              <div class="form-field">
+                <label for="remiseMontantInput">Remise fixe (DT)</label>
+                <input
+                  id="remiseMontantInput"
+                  type="number"
+                  min="0"
+                  step="1"
+                  placeholder="Ex : 50"
+                  [ngModel]="remiseMontant()"
+                  (ngModelChange)="onRemiseMontantInput($event)"
+                />
+              </div>
             </div>
           </div>
 
-          <!-- Remise personnalisée -->
-          <div class="remise-custom">
-            <div class="form-group">
-              <label>Remise en % :</label>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                step="0.1"
-                [(ngModel)]="remisePourcentage"
-                (input)="remiseMontant.set(null)"
-                placeholder="0"
-                class="form-input"
-              />
+          <!-- 3. Commentaire Admin -->
+          <div class="modal-section">
+            <div class="section-heading">
+              <span class="material-symbols-outlined">comment</span>
+              <h3>Observations de l'administration (optionnel)</h3>
             </div>
-            <div class="separator">OU</div>
-            <div class="form-group">
-              <label>Remise fixe (DT) :</label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                [(ngModel)]="remiseMontant"
-                (input)="remisePourcentage.set(null)"
-                placeholder="0.00"
-                class="form-input"
-              />
+            <div class="form-field">
+              <textarea
+                rows="3"
+                [ngModel]="commentaireAdmin()"
+                (ngModelChange)="commentaireAdmin.set($event)"
+                placeholder="Précisez les conditions tarifaires, détails de livraison ou message destiné au client..."
+              ></textarea>
             </div>
           </div>
-        </div>
 
-        <!-- Commentaire admin -->
-        <div class="section">
-          <h3>
-            <i class="fas fa-comment"></i>
-            Commentaire pour le client (optionnel)
-          </h3>
-          <textarea
-            [(ngModel)]="commentaireAdmin"
-            rows="3"
-            placeholder="Ex: Remise spéciale pour ce mariage, merci de votre confiance..."
-            class="form-textarea"
-          ></textarea>
-        </div>
-
-        <!-- Récapitulatif -->
-        <div class="section recap">
-          <h3>Récapitulatif</h3>
-          <div class="recap-content">
-            <div class="recap-row" style="color: #4299e1; font-weight: 600;">
+          <!-- 4. Récapitulatif financier -->
+          <div class="recap-card">
+            <div class="recap-row brut">
               <span>Montant brut (avant remise)</span>
               <span>{{ calculerMontantAvantRemise() | number:'1.2-2' }} DT</span>
             </div>
-            @if (remisePourcentage() || remiseMontant()) {
-              <div class="recap-row remise">
-                <span>Remise</span>
+
+            @if (calculerMontantRemise() > 0) {
+              <div class="recap-row discount">
                 <span>
+                  Remise accordée
                   @if (remisePourcentage()) {
-                    -{{ remisePourcentage() }}%
-                  }
-                  @if (remiseMontant()) {
-                    -{{ remiseMontant() | number:'1.2-2' }} DT
+                    ({{ remisePourcentage() }}%)
                   }
                 </span>
+                <span>-{{ calculerMontantRemise() | number:'1.2-2' }} DT</span>
               </div>
             }
-            <div class="recap-row total">
-              <span>Montant final</span>
-              <span class="total-value">{{ calculerMontantTotal() | number:'1.2-2' }} DT</span>
+
+            <div class="recap-row final">
+              <span>Montant Total Net (TTC)</span>
+              <strong>{{ calculerMontantTotal() | number:'1.2-2' }} DT</strong>
             </div>
+          </div>
+
+          <div class="modal-info-banner">
+            <span class="material-symbols-outlined">info</span>
+            <p>
+              Dès validation, le client recevra une notification et un e-mail pour consulter cette proposition tarifaire et confirmer sa réservation.
+            </p>
           </div>
         </div>
 
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>Le client recevra un email de notification pour consulter et valider/refuser ce devis.</p>
+        <!-- Footer -->
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="fermerModal()"
+            [disabled]="isSubmitting()"
+          >
+            Annuler
+          </button>
+          <button
+            type="button"
+            class="btn-primary"
+            (click)="validerDevis()"
+            [disabled]="isSubmitting()"
+          >
+            <span class="material-symbols-outlined" [class.spin]="isSubmitting()">
+              {{ isSubmitting() ? 'sync' : 'check_circle' }}
+            </span>
+            <span>{{ isSubmitting() ? 'Validation en cours...' : 'Valider et notifier le client' }}</span>
+          </button>
         </div>
       </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModal()">Annuler</button>
-        <button class="btn btn-success" (click)="validerDevis()">
-          <i class="fas fa-check"></i>
-          Valider et notifier le client
-        </button>
-      </div>
     </div>
-  </div>
-}
+  }
+</div>

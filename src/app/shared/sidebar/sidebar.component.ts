@@ -1,16 +1,23 @@
-// src/app/shared/sidebar/sidebar.component.ts
-
-import {Component, OnInit, OnDestroy, inject, Output, EventEmitter} from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterModule, Router, NavigationEnd } from '@angular/router';
-import { Subject, takeUntil, filter } from 'rxjs';
+import {
+  Component,
+  DestroyRef,
+  EventEmitter,
+  HostListener,
+  OnInit,
+  Output,
+  PLATFORM_ID,
+  inject
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
+import { filter } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { SidebarMenuService } from '../../services/sidebar-menu.service';
-import { MenuSection, MenuItem } from '../../core/models/menu-item.model';
+import { AuthService } from '../../core/services/auth.service';
+import { MenuItem, MenuSection } from '../../core/models/menu-item.model';
 
-/**
- * Composant Sidebar
- * Affiche les menus selon les rôles de l'utilisateur connecté
- */
+type SidebarTheme = 'admin' | 'employe' | 'client';
+
 @Component({
   selector: 'app-sidebar',
   standalone: true,
@@ -18,141 +25,171 @@ import { MenuSection, MenuItem } from '../../core/models/menu-item.model';
   templateUrl: './sidebar.component.html',
   styleUrls: ['./sidebar.component.scss']
 })
-export class SidebarComponent implements OnInit, OnDestroy {
+export class SidebarComponent implements OnInit {
   private sidebarMenuService = inject(SidebarMenuService);
+  private authService = inject(AuthService);
   private router = inject(Router);
+  private destroyRef = inject(DestroyRef);
+  private platformId = inject(PLATFORM_ID);
 
-  /** Sections de menu à afficher */
   menuSections: MenuSection[] = [];
+  currentRoute = '';
+  userRoles: string[] = [];
 
-  /** Route active actuelle */
-  currentRoute: string = '';
+  /** État réduit par défaut  */
+  isCollapsed = true;
 
-  /** État du menu (collapsed ou non) */
-  isCollapsed: boolean = true;
+  /** Permet de verrouiller la sidebar ouverte  */
+  isPinned = false;
 
-  /** Émet l'état collapsed pour le composant parent */
+  /** État du tiroir sur mobile  */
+  isMobileOpen = false;
+
+  /** Émet l'état collapsed vers LayoutWithSidebarComponent */
   @Output() collapsedChange = new EventEmitter<boolean>();
 
-  private destroy$ = new Subject<void>();
-
   ngOnInit(): void {
-
-    // Synchroniser immédiatement le composant parent au chargement
     this.collapsedChange.emit(this.isCollapsed);
-
-    // Charger les menus selon les rôles de l'utilisateur
     this.loadMenus();
+    this.loadUserTheme();
 
-    // Suivre les changements de route pour mettre à jour l'élément actif
+    this.currentRoute = this.router.url;
     this.router.events
       .pipe(
-        filter(event => event instanceof NavigationEnd),
-        takeUntil(this.destroy$)
+        filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe((event: any) => {
+      .subscribe((event) => {
         this.currentRoute = event.urlAfterRedirects || event.url;
+        this.isMobileOpen = false;
       });
-
-    // Initialiser la route actuelle
-    this.currentRoute = this.router.url;
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  /**
-   * Charger les menus depuis le service
-   */
   private loadMenus(): void {
-    this.sidebarMenuService.getSidebarMenus()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(sections => {
+    this.sidebarMenuService
+      .getSidebarMenus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((sections) => {
         this.menuSections = sections;
       });
   }
 
-  /**
-   * Gérer le clic sur un élément de menu
-   */
-  onMenuItemClick(item: MenuItem): void {
-    if (item.disabled) {
-      return;
-    }
-
-    // Si c'est un séparateur, ne rien faire
-    if (item.label === '---') {
-      return;
-    }
-
-    // Si l'item a une action, l'exécuter
-    if (item.action) {
-      item.action();
-      return;
-    }
-
-    // Sinon, naviguer vers la route
-    if (item.route) {
-      this.router.navigate([item.route]);
-    }
+  private loadUserTheme(): void {
+    this.authService.currentUser$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((user) => {
+        this.userRoles = this.normalizeRoles(user?.roles);
+      });
   }
 
-  /**
-   * Vérifier si un item est actif
-   */
-  isActive(item: MenuItem): boolean {
-    if (!item.route) {
-      return false;
-    }
-
-    // Correspondance exacte pour les routes racines
-    if (item.route === this.currentRoute) {
-      return true;
-    }
-
-    // Correspondance partielle pour les routes enfants
-    return this.currentRoute.startsWith(item.route + '/');
+  private normalizeRoles(roles: any[] | null | undefined): string[] {
+    const normalized = (roles ?? [])
+      .map((r: any) => String(r?.nom ?? r ?? '').trim().toUpperCase().replace(/^ROLE_/, ''))
+      .filter(Boolean);
+    return Array.from(new Set(normalized));
   }
 
-  /**
-   * Obtenir les classes CSS pour un item
-   */
-  getItemClasses(item: MenuItem): string {
-    const classes: string[] = ['sidebar-item'];
-
-    if (this.isActive(item)) {
-      classes.push('active');
+  get theme(): SidebarTheme {
+    if (this.userRoles.includes('ADMIN') || this.userRoles.includes('MANAGER')) {
+      return 'admin';
     }
-
-    if (item.disabled) {
-      classes.push('disabled');
+    if (this.userRoles.includes('EMPLOYE')) {
+      return 'employe';
     }
-
-    if (item.customClass) {
-      classes.push(item.customClass);
-    }
-
-    return classes.join(' ');
+    return 'client';
   }
 
-  /**
-   * Toggle l'état collapsed de la sidebar
-   */
-  toggleCollapse(): void {
-    this.isCollapsed = !this.isCollapsed;
-    this.collapsedChange.emit(this.isCollapsed);
+  get themeClass(): string {
+    return `theme-${this.theme}`;
+  }
+
+  private isMobileViewport(): boolean {
+    return isPlatformBrowser(this.platformId) && window.innerWidth <= 768;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapePress(): void {
+    if (this.isMobileOpen) {
+      this.closeMobileDrawer();
+    }
   }
 
   onMouseEnter(): void {
-    this.isCollapsed = false;
-    this.collapsedChange.emit(this.isCollapsed);
+    if (this.isMobileViewport() || this.isPinned) return;
+    if (this.isCollapsed) {
+      this.isCollapsed = false;
+      this.collapsedChange.emit(this.isCollapsed);
+    }
   }
 
   onMouseLeave(): void {
-    this.isCollapsed = true;
+    if (this.isMobileViewport() || this.isPinned) return;
+    if (!this.isCollapsed) {
+      this.isCollapsed = true;
+      this.collapsedChange.emit(this.isCollapsed);
+    }
+  }
+
+  togglePinOrCollapse(): void {
+    if (this.isMobileViewport()) {
+      this.closeMobileDrawer();
+      return;
+    }
+
+    if (this.isPinned) {
+      this.isPinned = false;
+      this.isCollapsed = true;
+    } else {
+      this.isPinned = true;
+      this.isCollapsed = false;
+    }
     this.collapsedChange.emit(this.isCollapsed);
   }
 
+  toggleMobileDrawer(): void {
+    this.isMobileOpen = !this.isMobileOpen;
+  }
+
+  closeMobileDrawer(): void {
+    this.isMobileOpen = false;
+  }
+
+  onMenuItemClick(event: Event, item: MenuItem): void {
+    if (item.disabled || item.label === '---') {
+      event.preventDefault();
+      return;
+    }
+
+    if (this.isMobileViewport()) {
+      this.closeMobileDrawer();
+    }
+
+    if (item.action) {
+      event.preventDefault();
+      item.action();
+    }
+  }
+
+  isActive(item: MenuItem): boolean {
+    if (!item.route) return false;
+    const cleanCurrent = this.currentRoute.split('?')[0].split('#')[0];
+    if (item.route === cleanCurrent) {
+      return true;
+    }
+    return cleanCurrent.startsWith(item.route + '/');
+  }
+
+  getItemClasses(item: MenuItem): string {
+    const classes: string[] = ['sidebar-item'];
+    if (this.isActive(item)) {
+      classes.push('active');
+    }
+    if (item.disabled) {
+      classes.push('disabled');
+    }
+    if (item.customClass) {
+      classes.push(item.customClass);
+    }
+    return classes.join(' ');
+  }
 }

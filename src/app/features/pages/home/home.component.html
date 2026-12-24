@@ -1,369 +1,1009 @@
-<!-- src/app/features/pages/home/home.component.html -->
+<div class="home-page">
+  <div class="scroll-progress-bar" [style.width.%]="scrollProgress()"></div>
 
-<!-- ========== NAVBAR ========== -->
-<div>
-  <app-navbar></app-navbar>
-</div>
-<!-- ========== HERO SECTION ========== -->
-<section id="hero" class="hero-section" (mouseenter)="pauseCarousel()" (mouseleave)="resumeCarousel()">
-
-  <!-- Carrousel d'images de fond -->
-  <div class="hero-background-carousel">
-    <div *ngFor="let image of heroImages; let i = index"
-         class="hero-slide"
-         [class.active]="i === currentHeroIndex"
-         [style.background-image]="'url(' + image + ')'">
-    </div>
-  </div>
-
-  <!-- Indicateurs de diapositives -->
-  <div class="hero-slide-indicators">
-    <button *ngFor="let image of heroImages; let i = index"
-            class="slide-indicator"
-            [class.active]="i === currentHeroIndex"
-            (click)="goToHeroSlide(i)"
-            [attr.aria-label]="'Aller à la diapositive ' + (i + 1)">
-    </button>
-  </div>
-
-  <!-- Boutons de navigation -->
-  <button class="carousel-btn prev-btn" (click)="prevHeroSlide()" aria-label="Diapositive précédente">
-    ‹
-  </button>
-  <button class="carousel-btn next-btn" (click)="nextHeroSlide()" aria-label="Diapositive suivante">
-    ›
-  </button>
-
-  <div class="hero-overlay"></div>
-  <div class="hero-content">
-    <div class="container">
-      <div class="hero-text">
-        <h1 class="hero-title animate-fade-up">
-          Faites de votre Fête un
-          <span class="highlight">événement unique !</span>
-        </h1>
-        <p class="hero-description animate-fade-up-delay">
-          Planifiez, exécutez et célébrez en toute sérénité avec une gestion optimisée.
-          Depuis 2008, nous transformons vos rêves en réalité.
-        </p>
-        <div class="hero-actions animate-fade-up-delay-2">
-          <button class="btn-hero-primary" (click)="goToCatalogue()">
-            Découvrir le Catalogue
-          </button>
-          <button class="btn-hero-secondary" (click)="scrollToSection('services')">
-            Nos Services
-          </button>
-        </div>
-
-        <!-- Stats -->
-        <div class="hero-stats animate-fade-up-delay-3">
-          <div class="stat-item">
-            <div class="stat-number">15+</div>
-            <div class="stat-label">Années d'expérience</div>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat-item">
-            <div class="stat-number">500+</div>
-            <div class="stat-label">Événements réussis</div>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat-item">
-            <div class="stat-number">100%</div>
-            <div class="stat-label">Satisfaction client</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ========== SERVICES SECTION ========== -->
-<section id="services" class="services-section">
-  <div class="container">
-    <div class="section-header">
-      <h2 class="section-title">Nos Services</h2>
-      <p class="section-description">
-        Des solutions complètes pour tous vos événements
-      </p>
-    </div>
-
-    <div class="services-grid">
-      <div class="service-card"
-           *ngFor="let service of services"
-           (click)="ouvrirService(service.id)"
-           role="button"
-           tabindex="0"
-           [style.background-image]="'url(' + service.image + ')'">
-        <div class="service-overlay">
-          <h3>{{ service.title }}</h3>
-          <p>{{ service.description }}</p>
-        </div>
-      </div>
-  </div>
-  </div>
-</section>
-
-<!-- ========== FEATURED PRODUCTS SECTION ========== -->
-<section id="products" class="products-section">
-  <div class="container">
-    <div class="section-header">
-      <h2 class="section-title">Produits en Vedette</h2>
-      <p class="section-description">
-        Découvrez notre sélection de produits populaires pour vos événements
-      </p>
-    </div>
-
-    <div class="products-grid">
-      @for (product of featuredProducts; track product.id) {
-        <div class="product-card">
-          <div class="product-image">
-            <img
-              [src]="product.image"
-              [alt]="product.name"
-              (error)="onImageError($event)"
-            >
-            <div class="product-overlay">
-              <button class="btn-view-product">Voir détails</button>
-            </div>
-          </div>
-          <div class="product-info">
-            <span class="product-category">{{ product.category }}</span>
-            <h3 class="product-name">{{ product.name }}</h3>
-            <div class="product-footer">
-              <h5 >à partir de </h5>
-              <span class="product-price">{{ product.price }}</span>
-            </div>
-          </div>
-        </div>
+  <!-- ========== HERO SECTION ========== -->
+  <section
+    id="hero"
+    class="hero-section"
+    (mouseenter)="pauseCarousel()"
+    (mouseleave)="resumeCarousel()"
+  >
+    <div class="hero-background-carousel">
+      @for (image of heroImages; track image; let i = $index) {
+        <div
+          class="hero-slide"
+          [class.active]="i === currentHeroIndex"
+          [style.background-image]="'url(' + image + ')'"
+        ></div>
       }
     </div>
 
-    <div class="section-footer">
-      <button class="btn-view-all" (click)="goToCatalogue()">
-        Voir tout le catalogue →
-      </button>
-    </div>
-  </div>
-</section>
+    <div class="hero-overlay"></div>
 
-<!-- ========== ABOUT SECTION ========== -->
-<section id="about" class="about-section">
-  <div class="container">
-    <div class="about-grid">
-      <div class="about-image">
-        <img src="assets/images/about-elegant-hive.jpg" alt="À propos d'Elegant Hive">
-      </div>
-      <div class="about-content">
-        <h2 class="about-title">À propos d'Elegant Hive</h2>
-        <p class="about-text">
-          Depuis 2008, notre agence événementielle met son expertise et sa passion au
-          service de vos moments les plus précieux. Spécialistes dans l'organisation de
-          mariages, anniversaires et fiançailles, nous vous accompagnons avec
-          professionnalisme et créativité pour faire de chaque occasion une réussite
-          inoubliable.
-        </p>
-        <p class="about-text">
-          Grâce à notre savoir-faire et notre souci du détail, nous transformons
-          vos idées en réalité, en veillant à ce que chaque événement soit unique et à
-          votre image. Faites-nous confiance pour créer des souvenirs exceptionnels !
-        </p>
-        <div class="about-features">
-          <div class="feature-item">
-            <span class="feature-icon">✓</span>
-            <span class="feature-text">Équipe professionnelle</span>
+    <button
+      type="button"
+      class="carousel-btn prev-btn"
+      (click)="prevHeroSlide()"
+      aria-label="Diapositive précédente"
+    >
+      <span class="material-symbols-outlined">chevron_left</span>
+    </button>
+    <button
+      type="button"
+      class="carousel-btn next-btn"
+      (click)="nextHeroSlide()"
+      aria-label="Diapositive suivante"
+    >
+      <span class="material-symbols-outlined">chevron_right</span>
+    </button>
+
+    <div class="hero-content">
+      <div class="container">
+        <div class="hero-text">
+          <span class="hero-eyebrow">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            <span>Location de matériel événementiel · Depuis 2008</span>
+          </span>
+
+          <h1 class="hero-title">
+            Faites de votre fête un
+            <span class="highlight">événement unique</span>
+          </h1>
+
+          <p class="hero-description">
+            Planifiez, composez et célébrez en toute sérénité grâce à notre sélection de
+            mobilier, décoration et éclairage haut de gamme livrée clé en main.
+          </p>
+
+          <div class="hero-actions">
+            <button type="button" class="btn-hero-primary" (click)="goToCatalogue()">
+              <span>Découvrir le catalogue</span>
+              <span class="material-symbols-outlined">arrow_forward</span>
+            </button>
+            <button
+              type="button"
+              class="btn-hero-secondary"
+              (click)="scrollToSection('services')"
+            >
+              <span>Nos univers</span>
+            </button>
           </div>
-          <div class="feature-item">
-            <span class="feature-icon">✓</span>
-            <span class="feature-text">Matériel de qualité</span>
-          </div>
-          <div class="feature-item">
-            <span class="feature-icon">✓</span>
-            <span class="feature-text">Service personnalisé</span>
+
+          <div class="hero-stats">
+            <div class="stat-item">
+              <div class="stat-number">{{ animatedStats().annees }}+</div>
+              <div class="stat-label">Années d’expérience</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <div class="stat-number">{{ animatedStats().evenements }}+</div>
+              <div class="stat-label">Événements réussis</div>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <div class="stat-number">{{ animatedStats().satisfaction }}%</div>
+              <div class="stat-label">Satisfaction client</div>
+            </div>
           </div>
         </div>
       </div>
     </div>
-  </div>
-</section>
 
-<!-- ========== CTA SECTION ========== -->
-<section class="cta-section">
-  <div class="container">
-    <div class="cta-content">
-      <h2 class="cta-title">Prêt à créer votre événement de rêve ?</h2>
-      <p class="cta-description">
-        Demandez un devis gratuit ou passez une commande dès maintenant
-      </p>
-      <div class="cta-buttons">
-        <button class="btn-cta-primary">Demander un Devis</button>
-        <button class="btn-cta-secondary" (click)="goToCatalogue()">
-          Passer une Commande
+    <div class="hero-slide-indicators">
+      @for (image of heroImages; track image; let i = $index) {
+        <button
+          type="button"
+          class="slide-indicator"
+          [class.active]="i === currentHeroIndex"
+          (click)="goToHeroSlide(i)"
+          [attr.aria-label]="'Aller à la diapositive ' + (i + 1)"
+        ></button>
+      }
+    </div>
+  </section>
+
+  <!-- ========== SERVICES SECTION ========== -->
+  <section id="services" class="services-section">
+    <div class="container">
+      <div class="section-header reveal-on-scroll">
+        <span class="section-eyebrow">Nos Univers</span>
+        <h2 class="section-title">Des prestations sur mesure pour vos réceptions</h2>
+        <p class="section-description">
+          Sélectionnez un type d’événement pour explorer nos ambiances, équipements inclus et
+          formules dédiées.
+        </p>
+      </div>
+
+      <div class="services-grid">
+        @for (service of services; track service.id) {
+          <article
+            class="service-card reveal-on-scroll"
+            (click)="ouvrirService(service.id)"
+            (keydown.enter)="ouvrirService(service.id)"
+            role="button"
+            tabindex="0"
+          >
+            <div class="service-media">
+              <img
+                [src]="service.image"
+                [alt]="service.title"
+                (error)="onImageError($event)"
+              />
+              <div class="service-overlay"></div>
+              @if (service.badge) {
+                <span class="service-badge">{{ service.badge }}</span>
+              }
+              <div class="service-icon-box">
+                <span class="material-symbols-outlined">{{ service.icon }}</span>
+              </div>
+            </div>
+
+            <div class="service-body">
+              <span class="service-subtitle">{{ service.subtitle }}</span>
+              <h3 class="service-title">{{ service.title }}</h3>
+              <p class="service-desc">{{ service.description }}</p>
+            </div>
+
+            <div class="service-footer">
+              <span class="cta-text">Découvrir les détails</span>
+              <span class="material-symbols-outlined arrow-icon">arrow_forward</span>
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== PROCESS SECTION ========== -->
+  <section class="process-section">
+    <div class="container">
+      <div class="section-header reveal-on-scroll">
+        <span class="section-eyebrow">Comment ça marche</span>
+        <h2 class="section-title">Votre événement orchestré en 4 étapes</h2>
+        <p class="section-description">
+          Un parcours fluide du choix de vos pièces jusqu’à la reprise après votre réception.
+        </p>
+      </div>
+
+      <div class="process-grid">
+        @for (step of processSteps; track step.number) {
+          <div class="process-card reveal-on-scroll">
+            <div class="process-top">
+              <span class="step-number">{{ step.number }}</span>
+              <div class="step-icon">
+                <span class="material-symbols-outlined">{{ step.icon }}</span>
+              </div>
+            </div>
+            <h3>{{ step.title }}</h3>
+            <p>{{ step.description }}</p>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== FEATURED PRODUCTS SECTION ========== -->
+  <section id="products" class="products-section">
+    <div class="container">
+      <div class="section-header reveal-on-scroll">
+        <span class="section-eyebrow">Sélection Signature</span>
+        <h2 class="section-title">Nos pièces maîtresses à la location</h2>
+        <p class="section-description">
+          Découvrez un aperçu de nos articles les plus demandés pour sublimer vos tables et espaces.
+        </p>
+
+        <div class="category-tabs" role="tablist" aria-label="Filtrer par catégorie">
+          @for (cat of productCategories; track cat) {
+            <button
+              type="button"
+              role="tab"
+              class="category-tab"
+              [class.active]="selectedCategory() === cat"
+              [attr.aria-selected]="selectedCategory() === cat"
+              (click)="selectCategory(cat)"
+            >
+              {{ cat === 'TOUS' ? 'Toutes les collections' : cat }}
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="products-grid">
+        @for (product of filteredProducts(); track product.id) {
+          <div class="product-card" (click)="goToCatalogue()">
+            <div class="product-image">
+              <img
+                [src]="product.image"
+                [alt]="product.name"
+                (error)="onImageError($event)"
+              />
+              @if (product.tag) {
+                <span class="product-tag">{{ product.tag }}</span>
+              }
+              <div class="product-overlay">
+                <button type="button" class="btn-view-product">
+                  <span>Voir dans le catalogue</span>
+                  <span class="material-symbols-outlined">arrow_outward</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="product-info">
+              <div class="product-meta">
+                <span class="product-category">{{ product.category }}</span>
+              </div>
+              <h3 class="product-name">{{ product.name }}</h3>
+              <div class="product-footer">
+                <span class="price-prefix">À partir de</span>
+                <div class="product-price">
+                  {{ product.price }} <small>/ jour</small>
+                </div>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="section-footer reveal-on-scroll">
+        <button type="button" class="btn-view-all" (click)="goToCatalogue()">
+          <span>Explorer tout le catalogue</span>
+          <span class="material-symbols-outlined">arrow_forward</span>
         </button>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<!-- ========== CONTACT SECTION ========== -->
-
-<section id="contact" class="contact-section">
-  <div class="container">
-    <div class="section-header">
-      <h2 class="section-title">Contactez-nous</h2>
-      <p class="section-description">
-        Nous sommes à votre écoute pour répondre à toutes vos questions ou réclamations
-      </p>
-    </div>
-
-    <!-- Messages de succès/erreur -->
-    <div class="messages-container">
-      @if (submitSuccess()) {
-        <div class="alert alert-success">
-          <div class="alert-content">
-            <span class="alert-icon">✅</span>
-            <div class="alert-text">
-              @if (codeReclamation()) {
-                <strong>Réclamation envoyée avec succès!</strong>
-                <p>Votre code de réclamation: <strong>{{ codeReclamation() }}</strong></p>
-                <small>Conservez ce code pour suivre votre réclamation</small>
-              } @else {
-                <strong>Message envoyé avec succès!</strong>
-                <p>Nous vous répondrons dans les plus brefs délais.</p>
-              }
+  <!-- ========== ABOUT SECTION ========== -->
+  <section id="about" class="about-section">
+    <div class="container">
+      <div class="about-grid">
+        <div class="about-visual reveal-on-scroll">
+          <div class="about-image-frame">
+            <img
+              src="assets/images/mariage-2.jpg"
+              alt="L'esprit Elegant Hive"
+              (error)="onImageError($event)"
+            />
+          </div>
+          <div class="about-floating-card">
+            <span class="material-symbols-outlined">workspace_premium</span>
+            <div>
+              <strong>Depuis 2008</strong>
+              <span>Excellence &amp; ponctualité en Tunisie</span>
             </div>
-            <button class="alert-close" (click)="closeSuccess()">×</button>
+          </div>
+        </div>
+
+        <div class="about-content reveal-on-scroll">
+          <span class="section-eyebrow">L’esprit Elegant Hive</span>
+          <h2>L’art de recevoir avec exigence et sérénité</h2>
+          <p class="about-lead">
+            Spécialisés dans la location de matériel pour mariages, anniversaires, fiançailles et
+            événements professionnels, nous associons esthétique soignée et organisation digitale
+            sans friction.
+          </p>
+
+          <div class="about-features">
+            <div class="feature-item">
+              <div class="feature-icon">
+                <span class="material-symbols-outlined">support_agent</span>
+              </div>
+              <div>
+                <h4>Accompagnement dédié</h4>
+                <p>
+                  Conseil personnalisé, logistique coordonnée et suivi rigoureux de chaque commande.
+                </p>
+              </div>
+            </div>
+
+            <div class="feature-item">
+              <div class="feature-icon">
+                <span class="material-symbols-outlined">workspace_premium</span>
+              </div>
+              <div>
+                <h4>Matériel contrôlé &amp; certifié</h4>
+                <p>
+                  Chaque pièce est inspectée, nettoyée et préparée avec soin avant chaque livraison.
+                </p>
+              </div>
+            </div>
+
+            <div class="feature-item">
+              <div class="feature-icon">
+                <span class="material-symbols-outlined">auto_awesome</span>
+              </div>
+              <div>
+                <h4>Flexibilité &amp; sur-mesure</h4>
+                <p>
+                  Des compositions adaptées à la taille de votre salle, votre thème et votre budget.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== CTA SECTION ========== -->
+  <section class="cta-section">
+    <div class="container">
+      <div class="cta-card reveal-on-scroll">
+        <div class="cta-text">
+          <h2>Prêt à créer votre événement de rêve ?</h2>
+          <p>
+            Vérifiez les disponibilités en ligne, demandez un devis gratuit ou contactez notre
+            équipe directement.
+          </p>
+        </div>
+        <div class="cta-buttons">
+          <button type="button" class="btn-cta-primary" (click)="goToCatalogue()">
+            <span>Composer mon devis</span>
+            <span class="material-symbols-outlined">arrow_forward</span>
+          </button>
+          <button
+            type="button"
+            class="btn-cta-secondary"
+            (click)="scrollToSection('contact')"
+          >
+            <span>Nous contacter</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== CONTACT & RÉCLAMATION VISITEUR SECTION ========== -->
+  <section id="contact" class="contact-section">
+    <div class="container">
+      <div class="section-header reveal-on-scroll">
+        <span class="section-eyebrow">Support &amp; Réclamations</span>
+        <h2 class="section-title">Contactez-nous ou suivez votre dossier</h2>
+        <p class="section-description">
+          Déposez une demande avec photo justificative ou consultez l’avancement d’une réclamation
+          grâce à votre code de suivi.
+        </p>
+
+        <div class="contact-mode-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            class="mode-tab"
+            [class.active]="contactMode() === 'deposer'"
+            [attr.aria-selected]="contactMode() === 'deposer'"
+            (click)="switchContactMode('deposer')"
+          >
+            <span class="material-symbols-outlined">edit_note</span>
+            <span>Déposer une demande</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mode-tab"
+            [class.active]="contactMode() === 'suivre'"
+            [attr.aria-selected]="contactMode() === 'suivre'"
+            (click)="switchContactMode('suivre')"
+          >
+            <span class="material-symbols-outlined">track_changes</span>
+            <span>Suivre ma réclamation</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== ONGLET 1 : DÉPOSER UNE DEMANDE / RÉCLAMATION ===== -->
+      @if (contactMode() === 'deposer') {
+        <div class="contact-grid-layout">
+          <aside class="contact-info-col">
+            <div class="contact-image-card contact-image-overlay-card">
+              <img
+                src="assets/images/image-contact-support.jpg"
+                alt="Support client Elegant Hive"
+                class="contact-image"
+                (error)="onImageError($event)"
+              />
+              <div class="contact-image-scrim"></div>
+              <div class="contact-info-card">
+                <div class="info-line">
+                  <span class="material-symbols-outlined">support_agent</span>
+                  <div>
+                    <strong>Service Client Dédié</strong>
+                    <span>Lun – Sam • 08h30 à 16h30</span>
+                  </div>
+                </div>
+                <div class="info-line">
+                  <span class="material-symbols-outlined">mark_email_read</span>
+                  <div>
+                    <strong>Confirmation par e-mail</strong>
+                    <span>Code unique REC-... envoyé immédiatement</span>
+                  </div>
+                </div>
+                <div class="info-line">
+                  <span class="material-symbols-outlined">verified</span>
+                  <div>
+                    <strong>Suivi sécurisé sans compte</strong>
+                    <span>Réponse sous 24h ouvrées • Vérification par code OTP</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <div class="contact-form-col">
+            <div class="contact-form-card">
+              <div class="form-card-header">
+                <h3>Nouvelle demande ou réclamation</h3>
+                <p>
+                  Un code de suivi unique (<code>REC-...</code>) vous est généré immédiatement et
+                  envoyé par email.
+                </p>
+              </div>
+
+              @if (submitSuccess()) {
+                <div class="alert-banner alert-success" role="status">
+                  <span class="material-symbols-outlined alert-icon">check_circle</span>
+                  <div class="alert-body">
+                    <strong>Votre demande a été enregistrée avec succès !</strong>
+                    @if (codeReclamation(); as code) {
+                      <p>Conservez précieusement ce code pour suivre l’avancement :</p>
+                      <div class="code-highlight-box">
+                        <code class="code-value">{{ code }}</code>
+                        <button
+                          type="button"
+                          class="btn-copy-code"
+                          (click)="copyCode(code)"
+                        >
+                          <span class="material-symbols-outlined">
+                            {{ codeCopied() ? 'check' : 'content_copy' }}
+                          </span>
+                          <span>{{ codeCopied() ? 'Copié !' : 'Copier' }}</span>
+                        </button>
+                      </div>
+                      <div class="alert-actions">
+                        <button
+                          type="button"
+                          class="btn-go-suivi"
+                          (click)="allerAuSuiviDepuisSucces()"
+                        >
+                          <span class="material-symbols-outlined">track_changes</span>
+                          <span>Suivre cette réclamation</span>
+                        </button>
+                      </div>
+                    }
+                  </div>
+                  <button
+                    type="button"
+                    class="alert-close"
+                    (click)="closeSuccess()"
+                    aria-label="Fermer"
+                  >
+                    <span class="material-symbols-outlined">close</span>
+                  </button>
+                </div>
+              }
+
+              @if (submitError()) {
+                <div class="alert-banner alert-error" role="alert">
+                  <span class="material-symbols-outlined alert-icon">error</span>
+                  <div class="alert-body">{{ submitError() }}</div>
+                  <button
+                    type="button"
+                    class="alert-close"
+                    (click)="closeError()"
+                    aria-label="Fermer"
+                  >
+                    <span class="material-symbols-outlined">close</span>
+                  </button>
+                </div>
+              }
+
+              <form (ngSubmit)="onSubmit()" novalidate>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="nom" class="form-label">
+                      Nom complet <span class="required">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="nom"
+                      name="nom"
+                      class="form-input"
+                      [(ngModel)]="formData.nom"
+                      (blur)="validateField('nom')"
+                      [class.is-invalid]="fieldErrors.nom()"
+                      placeholder="Ex : Amira Ben Ali"
+                    />
+                    @if (fieldErrors.nom()) {
+                      <span class="error-message">{{ fieldErrors.nom() }}</span>
+                    }
+                  </div>
+
+                  <div class="form-group">
+                    <label for="telephone" class="form-label">Téléphone (8 chiffres)</label>
+                    <input
+                      type="tel"
+                      id="telephone"
+                      name="telephone"
+                      class="form-input"
+                      maxlength="8"
+                      [(ngModel)]="formData.telephone"
+                      (blur)="validateField('telephone')"
+                      [class.is-invalid]="fieldErrors.telephone()"
+                      placeholder="Ex : 98123456"
+                    />
+                    @if (fieldErrors.telephone()) {
+                      <span class="error-message">{{ fieldErrors.telephone() }}</span>
+                    }
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="email" class="form-label">
+                      Adresse email <span class="required">*</span>
+                    </label>
+                    <input
+                      type="email"
+                      id="email"
+                      name="email"
+                      class="form-input"
+                      [(ngModel)]="formData.email"
+                      (blur)="validateField('email')"
+                      [class.is-invalid]="fieldErrors.email()"
+                      placeholder="votre.email&#64;exemple.com"
+                    />
+                    @if (fieldErrors.email()) {
+                      <span class="error-message">{{ fieldErrors.email() }}</span>
+                    }
+                  </div>
+
+                  <div class="form-group">
+                    <label for="typeReclamation" class="form-label">Motif de la demande</label>
+                    <select
+                      id="typeReclamation"
+                      name="typeReclamation"
+                      class="form-input"
+                      [(ngModel)]="formData.typeReclamation"
+                    >
+                      <option value="">-- Simple message de contact --</option>
+                      @for (type of typesReclamation; track type.value) {
+                        <option [value]="type.value">{{ type.label }}</option>
+                      }
+                    </select>
+                  </div>
+                </div>
+
+                @if (showObjetField) {
+                  <div class="form-group">
+                    <label for="objet" class="form-label">
+                      Objet <span class="required">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="objet"
+                      name="objet"
+                      class="form-input"
+                      [(ngModel)]="formData.objet"
+                      (blur)="validateField('objet')"
+                      [class.is-invalid]="fieldErrors.objet()"
+                      placeholder="Précisez l’objet de votre réclamation"
+                    />
+                    @if (fieldErrors.objet()) {
+                      <span class="error-message">{{ fieldErrors.objet() }}</span>
+                    }
+                  </div>
+                }
+
+                <div class="form-group">
+                  <label for="message" class="form-label">
+                    Message / Description <span class="required">*</span>
+                  </label>
+                  <textarea
+                    id="message"
+                    name="message"
+                    rows="5"
+                    maxlength="1500"
+                    class="form-input"
+                    [(ngModel)]="formData.message"
+                    (blur)="validateField('message')"
+                    [class.is-invalid]="fieldErrors.message()"
+                    placeholder="Décrivez votre demande ou l’incident rencontré..."
+                  ></textarea>
+                  <div class="textarea-footer">
+                    <span>
+                      @if (fieldErrors.message()) {
+                        <span class="error-message">{{ fieldErrors.message() }}</span>
+                      }
+                    </span>
+                    <span class="char-counter">{{ formData.message.length }} / 1500</span>
+                  </div>
+                </div>
+
+                <!-- Upload photo facultatif -->
+                <div class="form-group">
+                  <label class="form-label">Pièce jointe photo (optionnel · max 5 Mo)</label>
+                  @if (isCompressingPhoto()) {
+                    <div class="photo-loading">
+                      <span class="spinner-sm"></span>
+                      <span>Compression et préparation de l’image...</span>
+                    </div>
+                  } @else if (formData.pieceJointe) {
+                    <div class="photo-preview-card">
+                      <img
+                        [src]="formData.pieceJointe"
+                        alt="Aperçu de la pièce jointe"
+                        (click)="openLightbox(formData.pieceJointe)"
+                      />
+                      <div class="photo-preview-info">
+                        <strong>{{ selectedFileName() || 'Photo ajoutée' }}</strong>
+                        <span>Cliquez sur l’image pour l’agrandir</span>
+                      </div>
+                      <button
+                        type="button"
+                        class="btn-remove-photo"
+                        (click)="removePhoto()"
+                        title="Retirer la photo"
+                      >
+                        <span class="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  } @else {
+                    <label class="photo-upload-zone" for="pieceJointeInput">
+                      <input
+                        id="pieceJointeInput"
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        (change)="onPhotoSelected($event)"
+                      />
+                      <span class="material-symbols-outlined">add_a_photo</span>
+                      <span><strong>Ajouter une photo</strong> (JPG, PNG, WebP)</span>
+                      <small>Optimisée automatiquement avant l’envoi</small>
+                    </label>
+                  }
+
+                  @if (photoError()) {
+                    <span class="error-message">{{ photoError() }}</span>
+                  }
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn-submit"
+                  [disabled]="isSubmitting() || isCompressingPhoto()"
+                >
+                  @if (isSubmitting()) {
+                    <span class="spinner-sm"></span>
+                    <span>Envoi en cours...</span>
+                  } @else {
+                    <span class="material-symbols-outlined">send</span>
+                    <span>Envoyer ma demande</span>
+                  }
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       }
+
+      <!-- ===== ONGLET 2 : SUIVRE MA RÉCLAMATION ===== -->
+      @if (contactMode() === 'suivre') {
+        <div class="suivi-layout">
+          <div class="suivi-search-card">
+            <div class="form-card-header">
+              <h3>Consulter l’état de ma réclamation</h3>
+              <p>
+                @if (suiviStep() === 'credentials') {
+                  Saisissez votre code de suivi et l’adresse e-mail associée. Un code temporaire
+                    à 6 chiffres vous sera envoyé pour consulter votre dossier.
+                } @else {
+                  Saisissez le code à 6 chiffres envoyé à votre boîte e-mail.
+                }
+              </p>
+            </div>
+
+            @if (suiviStep() === 'credentials') {
+              <form class="suivi-form" (ngSubmit)="demanderOtp()" novalidate>
+                <div class="form-group">
+                  <label for="suiviCode" class="form-label">Code de réclamation</label>
+                  <input
+                    id="suiviCode"
+                    name="suiviCode"
+                    type="text"
+                    class="form-input code-input"
+                    [(ngModel)]="suiviForm.code"
+                    placeholder="Ex : REC-7K4M-9X2P"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="suiviEmail" class="form-label">Adresse e-mail</label>
+                  <input
+                    id="suiviEmail"
+                    name="suiviEmail"
+                    type="email"
+                    class="form-input"
+                    [(ngModel)]="suiviForm.email"
+                    placeholder="votre.email&#64;exemple.com"
+                  />
+                </div>
+                <button type="submit" class="btn-submit" [disabled]="isSearchingSuivi()">
+                  @if (isSearchingSuivi()) {
+                    <span class="spinner-sm"></span>
+                    <span>Envoi du code...</span>
+                  } @else {
+                    <span class="material-symbols-outlined">mark_email_read</span>
+                    <span>Recevoir le code de vérification</span>
+                  }
+                </button>
+              </form>
+            } @else {
+              @if (otpInfoMessage()) {
+                <div class="alert-banner alert-otp-info" role="status">
+                  <span class="material-symbols-outlined alert-icon">mail</span>
+                  <div class="alert-body">{{ otpInfoMessage() }}</div>
+                </div>
+              }
+
+              <form class="suivi-form" (ngSubmit)="verifierOtp()" novalidate>
+                <div class="form-group">
+                  <label for="suiviOtp" class="form-label">Code de vérification (6 chiffres)</label>
+                  <input
+                    id="suiviOtp"
+                    name="suiviOtp"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength="6"
+                    class="form-input otp-input"
+                    [(ngModel)]="suiviOtp"
+                    placeholder="••••••"
+                  />
+                  <div class="otp-meta-row">
+                    @if (otpExpiry() > 0) {
+                      <span class="otp-timer">
+              <span class="material-symbols-outlined">timer</span>
+              Valable encore {{ formatTimer(otpExpiry()) }}
+            </span>
+                    } @else {
+                      <span class="otp-expired">Code Utilisé — demandez un nouveau code si vous voulez consulter de nouveau</span>
+                    }
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn-submit"
+                  [disabled]="isSearchingSuivi() || otpExpiry() === 0"
+                >
+                  @if (isSearchingSuivi()) {
+                    <span class="spinner-sm"></span>
+                    <span>Vérification...</span>
+                  } @else {
+                    <span class="material-symbols-outlined">verified_user</span>
+                    <span>Vérifier et consulter</span>
+                  }
+                </button>
+
+                <div class="otp-secondary-actions">
+                  <button
+                    type="button"
+                    class="btn-otp-link"
+                    (click)="demanderOtp(true)"
+                    [disabled]="isSearchingSuivi() || otpCooldown() > 0"
+                  >
+                    @if (otpCooldown() > 0) {
+                      Renvoyer un code ({{ otpCooldown() }}s)
+                    } @else {
+                      Renvoyer un nouveau code
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-otp-link"
+                    (click)="retourEtapeCredentials()"
+                    [disabled]="isSearchingSuivi()"
+                  >
+                    Modifier mes informations
+                  </button>
+                </div>
+              </form>
+            }
+
+            @if (suiviError()) {
+              <div class="alert-banner alert-error" role="alert">
+                <span class="material-symbols-outlined alert-icon">error</span>
+                <div class="alert-body">{{ suiviError() }}</div>
+              </div>
+            }
+          </div>
+
+          @if (suiviResult(); as rec) {
+            <div class="suivi-result-card">
+              <div class="suivi-header">
+                <div class="suivi-code-group">
+                  <span class="suivi-kicker">Dossier trouvé</span>
+                  <h3>{{ rec.codeReclamation }}</h3>
+                  <span class="suivi-date">
+                    Déposée le {{ formatDate(rec.dateReclamation) }}
+                  </span>
+                </div>
+                <div class="suivi-badges">
+                  <span class="status-badge" [ngClass]="getStatutClass(rec.statutReclamation)">
+                    <span class="material-symbols-outlined">
+                      {{ getStatutIcon(rec.statutReclamation) }}
+                    </span>
+                    <span>{{ statutLabels[rec.statutReclamation] }}</span>
+                  </span>
+                  <span class="prio-badge" [ngClass]="getPrioriteClass(rec.prioriteReclamation)">
+                    Priorité : {{ prioriteLabels[rec.prioriteReclamation] }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Stepper de progression -->
+              <div class="suivi-stepper">
+                <div class="stepper-step" [class.done]="isStepDone(1, rec.statutReclamation)">
+                  <span class="step-dot">
+                    <span class="material-symbols-outlined">check</span>
+                  </span>
+                  <span class="step-label">Enregistrée</span>
+                </div>
+
+                <div
+                  class="stepper-line"
+                  [class.done]="isStepDone(2, rec.statutReclamation)"
+                ></div>
+
+                <div
+                  class="stepper-step"
+                  [class.done]="isStepDone(2, rec.statutReclamation)"
+                >
+                  <span class="step-dot">
+                    <span class="material-symbols-outlined">autorenew</span>
+                  </span>
+                  <span class="step-label">En cours</span>
+                </div>
+
+                <div
+                  class="stepper-line"
+                  [class.done]="
+                    isStepDone(3, rec.statutReclamation) || isStepRejected(rec.statutReclamation)
+                  "
+                ></div>
+
+                <div
+                  class="stepper-step"
+                  [class.done]="isStepDone(3, rec.statutReclamation)"
+                  [class.rejected]="isStepRejected(rec.statutReclamation)"
+                >
+                  <span class="step-dot">
+                    <span class="material-symbols-outlined">
+                      {{ isStepRejected(rec.statutReclamation) ? 'close' : 'verified' }}
+                    </span>
+                  </span>
+                  <span class="step-label">
+                    {{
+                      isStepRejected(rec.statutReclamation)
+                        ? 'Rejetée'
+                        : rec.statutReclamation === StatutReclamation.FERME
+                          ? 'Fermée'
+                          : 'Résolue'
+                    }}
+                  </span>
+                </div>
+              </div>
+
+              <div class="suivi-details-grid">
+                <div class="suivi-info-box">
+                  <span class="info-label">Catégorie</span>
+                  <div class="info-val">
+                    <span class="material-symbols-outlined">
+                      {{ getTypeIcon(rec.typeReclamation) }}
+                    </span>
+                    <span>{{ typeLabels[rec.typeReclamation] }}</span>
+                  </div>
+                </div>
+
+                <div class="suivi-info-box">
+                  <span class="info-label">Objet</span>
+                  <div class="info-val">{{ rec.objet }}</div>
+                </div>
+
+                @if (rec.codeReservation) {
+                  <div class="suivi-info-box">
+                    <span class="info-label">Réservation liée</span>
+                    <div class="info-val">
+                      <code>{{ rec.codeReservation }}</code>
+                    </div>
+                  </div>
+                }
+              </div>
+
+              <div class="suivi-description-box">
+                <span class="info-label">Votre message</span>
+                <p>{{ rec.descriptionReclamation }}</p>
+              </div>
+
+              @if (rec.pieceJointe) {
+                <div class="suivi-attachment">
+                  <span class="info-label">Photo jointe</span>
+                  <button
+                    type="button"
+                    class="suivi-photo-thumb"
+                    (click)="openLightbox(getPieceJointeUrl(rec.pieceJointe))"
+                  >
+                    <img
+                      [src]="getPieceJointeUrl(rec.pieceJointe)"
+                      alt="Pièce jointe de la réclamation"
+                    />
+                    <span class="zoom-hint">
+                      <span class="material-symbols-outlined">zoom_in</span>
+                      Agrandir
+                    </span>
+                  </button>
+                </div>
+              }
+
+              @if (rec.reponse) {
+                <div class="suivi-response-box">
+                  <div class="response-header">
+                    <span class="material-symbols-outlined">mark_email_read</span>
+                    <div>
+                      <h4>Réponse officielle d’Elegant Hive</h4>
+                      @if (rec.dateReponse) {
+                        <span>Publiée le {{ formatDate(rec.dateReponse) }}</span>
+                      }
+                    </div>
+                  </div>
+                  <p>{{ rec.reponse }}</p>
+                </div>
+              } @else {
+                <div class="response-pending-note">
+                  <span class="material-symbols-outlined">hourglass_top</span>
+                  <span>
+                    Notre équipe examine actuellement votre dossier. Vous recevrez un email dès la
+                    publication d’une réponse.
+                  </span>
+                </div>
+              }
+
+              <div class="suivi-actions">
+                <button type="button" class="btn-reset-suivi" (click)="resetSuivi()">
+                  <span class="material-symbols-outlined">restart_alt</span>
+                  <span>Nouvelle recherche</span>
+                </button>
+              </div>
+            </div>
+          } @else if (!isSearchingSuivi() && !suiviError()) {
+            <div class="suivi-empty-hint">
+              <span class="material-symbols-outlined">policy</span>
+              <h4>Suivi sécurisé &amp; confidentiel</h4>
+              <p>
+                Vos coordonnées personnelles ne sont jamais exposées publiquement. Seuls le statut,
+                l’objet, votre photo éventuelle et la réponse officielle s’affichent ici.
+              </p>
+            </div>
+          }
+        </div>
+      }
     </div>
+  </section>
 
-    <div class="contact-grid-layout">
+  <app-footer></app-footer>
+</div>
 
-      <div class="contact-image-col">
-        <img src="assets/images/image-contact-support.jpg"
-             alt="Contactez Elegant Hive"
-             class="contact-image">
-      </div>
-
-      <div class="contact-form-col">
-        <div class="contact-form">
-        <form (ngSubmit)="onSubmit()">
-          <!-- Nom -->
-          <div class="form-group">
-            <input
-              type="text"
-              id="nom"
-              [(ngModel)]="formData.nom"
-              name="nom"
-              placeholder="Votre nom *"
-              (blur)="validateField('nom')"
-              [class.error]="fieldErrors.nom()"
-              class="form-input"
-              required>
-            <span *ngIf="fieldErrors.nom()" class="error-message">
-             {{ fieldErrors.nom() }}
-        </span>
-          </div>
-
-
-          <!-- Email -->
-          <div class="form-group">
-            <input
-              type="email"
-              id="email"
-              [(ngModel)]="formData.email"
-              name="email"
-              (blur)="validateField('email')"
-              [class.error]="fieldErrors.email()"
-              placeholder="votre.email@exemple.com"
-              class="form-input"
-            />
-            <span *ngIf="fieldErrors.email()" class="error-message">
-          {{ fieldErrors.email() }}
-        </span>
-          </div>
-
-          <!-- Téléphone -->
-          <div class="form-group">
-            <input
-              type="tel"
-              id="telephone"
-              [(ngModel)]="formData.telephone"
-              name="telephone"
-              (blur)="validateField('telephone')"
-              [class.error]="fieldErrors.telephone()"
-              placeholder="+216 50 000 000"
-              class="form-input"
-              maxlength="8"
-            />
-            <span *ngIf="fieldErrors.telephone()" class="error-message">
-          {{ fieldErrors.telephone() }}
-        </span>
-          </div>
-
-          <!-- Type de réclamation (optionnel) -->
-          <div class="form-group">
-            <label for="typeReclamation" class="form-hint">Type de réclamation (optionnel)</label>
-            <select
-              id="typeReclamation"
-              [(ngModel)]="formData.typeReclamation"
-              name="typeReclamation"
-              class="form-input"
-            >
-              <option value="">-- Simple message de contact --</option>
-              <option *ngFor="let type of typesReclamation" [value]="type.value">
-                {{ type.label }}
-              </option>
-            </select>
-          </div>
-
-          <!-- Objet (si type = AUTRE) -->
-          <div *ngIf="showObjetField" class="form-group">
-            <input
-              type="text"
-              id="objet"
-              [(ngModel)]="formData.objet"
-              name="objet"
-              (blur)="validateField('objet')"
-              [class.error]="fieldErrors.objet()"
-              placeholder="Précisez l'objet de votre réclamation"
-              class="form-input"
-            />
-            <span *ngIf="fieldErrors.objet()" class="error-message">
-          {{ fieldErrors.objet() }}
-        </span>
-          </div>
-
-          <!-- Message -->
-          <div class="form-group">
-            <textarea
-              id="message"
-              [(ngModel)]="formData.message"
-              name="message"
-              (blur)="validateField('message')"
-              [class.error]="fieldErrors.message()"
-              rows="5"
-              placeholder="Décrivez votre demande..."
-              class="form-input"
-            ></textarea>
-            <span *ngIf="fieldErrors.message()" class="error-message">
-          {{ fieldErrors.message() }}
-        </span>
-          </div>
-
-          <!-- Bouton -->
-          <button
-            type="submit"
-            class="btn-submit"
-            [disabled]="isSubmitting()"
-          >
-            {{ isSubmitting() ? '⏳ Envoi en cours...' : ' Envoyer' }}
-          </button>
-        </form>
-      </div>
-      </div>
+<!-- ========== LIGHTBOX PHOTO ========== -->
+@if (lightboxUrl(); as url) {
+  <div class="lightbox-overlay" (click)="closeLightbox()" role="dialog" aria-modal="true">
+    <div class="lightbox-content" (click)="$event.stopPropagation()">
+      <button
+        type="button"
+        class="lightbox-close"
+        (click)="closeLightbox()"
+        aria-label="Fermer l’aperçu"
+      >
+        <span class="material-symbols-outlined">close</span>
+      </button>
+      <img [src]="url" alt="Aperçu agrandi de la pièce jointe" />
     </div>
   </div>
-</section>
-
-<app-footer></app-footer>
+}

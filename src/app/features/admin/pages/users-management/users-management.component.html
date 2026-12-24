@@ -1,77 +1,127 @@
 <!-- src/app/features/admin/pages/users-management/users-management.component.html -->
 <div class="users-management-container">
 
-  <!-- Header -->
+  <!-- En-tête harmonisé -->
   <header class="page-header">
-    <div>
-      <h1><lucide-icon [img]="UsersRound" [size]="28"></lucide-icon> Gestion des Utilisateurs</h1>
-      <p class="subtitle">Administration et contrôle des comptes</p>
+    <div class="header-title-group">
+      <div class="header-icon-box">
+        <lucide-icon [img]="UsersRound" [size]="28"></lucide-icon>
+      </div>
+      <div>
+        <h1>Gestion des Utilisateurs</h1>
+        <p class="subtitle">Administration des comptes clients, employés et administrateurs</p>
+      </div>
     </div>
-    <!-- Bouton pour ouvrir le modal d'ajout -->
-    <button class="btn-primary" (click)="openAddModal()">
-      <lucide-icon [img]="UserPlus" [size]="20"></lucide-icon> Nouvel utilisateur
-    </button>
+
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-refresh"
+        (click)="loadUsers(true)"
+        [disabled]="isRefreshing"
+        title="Actualiser la liste">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing">refresh</span>
+        <span>Actualiser</span>
+      </button>
+
+      <button type="button" class="btn-primary" (click)="openAddModal()">
+        <lucide-icon [img]="UserPlus" [size]="19"></lucide-icon>
+        <span>Nouvel utilisateur</span>
+      </button>
+    </div>
   </header>
 
-  <!-- Statistiques -->
-  <div class="stats-grid">
-    <div class="stat-card total">
-      <div class="stat-icon"><lucide-icon [img]="UsersRound" color="#161618" [size]="48" ></lucide-icon></div>
+  <!-- Cartes KPIs (cliquables pour filtrer) -->
+  <section class="stats-grid">
+    <div
+      class="stat-card total"
+      [class.selected]="filterStatut === ''"
+      (click)="filterByStatutCard('')"
+      title="Afficher tous les utilisateurs">
+      <div class="stat-icon">
+        <lucide-icon [img]="UsersRound" [size]="26"></lucide-icon>
+      </div>
       <div class="stat-content">
+        <span class="stat-label">Total utilisateurs</span>
         <h3>{{ stats.total }}</h3>
-        <p>Total utilisateurs</p>
       </div>
     </div>
 
-    <div class="stat-card actif">
-      <div class="stat-icon"><lucide-icon [img]="ShieldCheck" [size]="48" color="#0ed825" [strokeWidth]="3" [absoluteStrokeWidth]="true"></lucide-icon></div>
+    <div
+      class="stat-card actif"
+      [class.selected]="filterStatut === 'ACTIVE'"
+      (click)="filterByStatutCard('ACTIVE')"
+      title="Filtrer par comptes actifs">
+      <div class="stat-icon">
+        <lucide-icon [img]="ShieldCheck" [size]="26"></lucide-icon>
+      </div>
       <div class="stat-content">
+        <span class="stat-label">Comptes actifs</span>
         <h3>{{ stats.actifs }}</h3>
-        <p>Comptes actifs</p>
       </div>
     </div>
 
-    <div class="stat-card suspendu">
-      <div class="stat-icon"><lucide-icon [img]="ShieldX" color="#DC1010FF"  [size]="48"></lucide-icon></div>
+    <div
+      class="stat-card suspendu"
+      [class.selected]="filterStatut === 'SUSPENDU'"
+      (click)="filterByStatutCard('SUSPENDU')"
+      title="Filtrer par comptes suspendus">
+      <div class="stat-icon">
+        <lucide-icon [img]="ShieldX" [size]="26"></lucide-icon>
+      </div>
       <div class="stat-content">
+        <span class="stat-label">Comptes suspendus</span>
         <h3>{{ stats.suspendus }}</h3>
-        <p>Comptes suspendus</p>
       </div>
     </div>
 
-    <div class="stat-card desactive">
-      <div class="stat-icon"><lucide-icon [size]="48" [img]="ShieldMinus" color="#ffc107"></lucide-icon></div>
+    <div
+      class="stat-card desactive"
+      [class.selected]="filterStatut === 'DESACTIVE'"
+      (click)="filterByStatutCard('DESACTIVE')"
+      title="Filtrer par comptes désactivés">
+      <div class="stat-icon">
+        <lucide-icon [img]="ShieldMinus" [size]="26"></lucide-icon>
+      </div>
       <div class="stat-content">
+        <span class="stat-label">Comptes désactivés</span>
         <h3>{{ stats.desactives }}</h3>
-        <p>Comptes désactivés</p>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- Messages dans le composant principale  -->
-  <div class="alert alert-success" *ngIf="successMessage">
-    {{ successMessage }}
-  </div>
-  <div class="alert alert-error" *ngIf="errorMessage">
-    {{ errorMessage }}
-  </div>
+  <!-- Alertes éventuelles -->
+  @if (successMessage) {
+    <div class="alert alert-success">{{ successMessage }}</div>
+  }
+  @if (errorMessage) {
+    <div class="alert alert-error">{{ errorMessage }}</div>
+  }
 
-  <!-- Filtres et Recherche -->
-  <div class="filters-card">
-    <div class="search-bar">
-      <input
-        type="text"
-        [(ngModel)]="searchTerm"
-        (input)="applyFilters()"
-        placeholder=" 🔍 Rechercher par nom, email, pseudo, code..."
-        class="search-input"
-      >
-    </div>
+  <!-- Barre de recherche & Filtres -->
+  <section class="filters-card">
+    <div class="filters-toolbar">
+      <div class="search-wrapper">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="text"
+          [(ngModel)]="searchTerm"
+          (input)="applyFilters()"
+          placeholder="Rechercher par nom, prénom, pseudo, email, code ou téléphone..."
+          class="search-input"
+        />
+        @if (searchTerm) {
+          <button type="button" class="clear-search" (click)="searchTerm = ''; applyFilters()" title="Effacer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
+      </div>
 
-    <div class="filters-row">
       <select [(ngModel)]="filterRole" (change)="applyFilters()" class="filter-select">
         <option value="">Tous les rôles</option>
-        <option *ngFor="let role of uniqueRoles" [value]="role">{{ role }}</option>
+        @for (role of uniqueRoles; track role) {
+          <option [value]="role">{{ role }}</option>
+        }
       </select>
 
       <select [(ngModel)]="filterStatut" (change)="applyFilters()" class="filter-select">
@@ -84,730 +134,825 @@
 
       <select [(ngModel)]="filterPoste" (change)="applyFilters()" class="filter-select">
         <option value="">Tous les postes</option>
-        <option *ngFor="let poste of uniquePostes" [value]="poste">{{ poste }}</option>
+        @for (poste of uniquePostes; track poste) {
+          <option [value]="poste">{{ poste }}</option>
+        }
       </select>
 
-      <button class="btn-reset" (click)="resetFilters()">
-        <span class="material-symbols-outlined cl-white">autorenew</span> Réinitialiser
-      </button>
+      @if (hasActiveFilters) {
+        <button type="button" class="btn-reset" (click)="resetFilters()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser</span>
+        </button>
+      }
     </div>
 
     <div class="results-info">
-      <p>{{ filteredUsers.length }} résultat(s) trouvé(s)</p>
+      <span class="results-count">
+        <strong>{{ filteredUsers.length }}</strong> utilisateur(s) affiché(s)
+        @if (hasActiveFilters) {
+          <span>sur {{ allUsers.length }} au total</span>
+        }
+      </span>
     </div>
-  </div>
+  </section>
 
-  <!-- Loader -->
-  <div *ngIf="isLoading" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement des utilisateurs...</p>
-  </div>
-
-  <!-- Tableau -->
-  <div *ngIf="!isLoading" class="table-card">
-    <div class="table-wrapper">
-      <table class="users-table">
-        <thead>
-        <tr>
-          <th (click)="sortBy('codeUtilisateur')" class="sortable">
-            Code
-            <span class="sort-icon" *ngIf="sortColumn === 'codeUtilisateur'">
-                {{ sortDirection === 'asc' ? '▲' : '▼' }}
-              </span>
-          </th>
-          <th (click)="sortBy('nom')" class="sortable">
-            Nom
-            <span class="sort-icon" *ngIf="sortColumn === 'nom'">
-                {{ sortDirection === 'asc' ? '▲' : '▼' }}
-              </span>
-          </th>
-          <th (click)="sortBy('prenom')" class="sortable">
-            Prénom
-            <span class="sort-icon" *ngIf="sortColumn === 'prenom'">
-                {{ sortDirection === 'asc' ? '▲' : '▼' }}
-              </span>
-          </th>
-          <th (click)="sortBy('pseudo')" class="sortable">
-            Pseudo
-            <span class="sort-icon" *ngIf="sortColumn === 'pseudo'">
-                {{ sortDirection === 'asc' ? '▲' : '▼' }}
-              </span>
-          </th>
-          <th>Email</th>
-          <th>Téléphone</th>
-          <th>Rôles</th>
-          <th (click)="sortBy('etatCompte')" class="sortable">
-            Statut
-            <span class="sort-icon" *ngIf="sortColumn === 'etatCompte'">
-                {{ sortDirection === 'asc' ? '▲' : '▼' }}
-              </span>
-          </th>
-          <th class="actions-column">Actions</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr *ngFor="let user of paginatedUsers">
-          <td>
-            <span class="code-badge">{{ user.codeUtilisateur }}</span>
-          </td>
-          <td>{{ user.nom }}</td>
-          <td>{{ user.prenom }}</td>
-          <td>
-            <span class="pseudo">{{ user.pseudo }}</span>
-          </td>
-          <td>
-            <a [href]="'mailto:' + user.email" class="email-link">
-              {{ user.email }}
-            </a>
-          </td>
-          <td>{{ user.telephone }}</td>
-          <td>
-            <div class="roles-badges">
-                <span *ngFor="let role of user.roles" class="role-badge" [class]="'role-' + role.toLowerCase()">
-                  {{ role }}
-                </span>
-            </div>
-          </td>
-          <td>
-              <span class="statut-badge" [class]="getStatutClass(user.etatCompte)">
-               <span class="material-symbols-outlined  cl-dark">{{ getStatutIcon(user.etatCompte) }}</span> {{ user.etatCompte }}
-              </span>
-          </td>
-          <td class="actions-cell">
-            <div class="action-buttons">
-              <button
-                class="btn-action btn-details"
-                (click)="showDetails(user)"
-                title="Voir détails"
-              >
-                <lucide-icon [img]="Eye"></lucide-icon>
-              </button>
-              <button
-                class="btn-action btn-roles "
-                (click)="openManageRolesModal(user)"
-                title="Gérer les rôles"
-              >
-
-                <lucide-icon [img]="FileUser" color="#ffffff"></lucide-icon>
-              </button>
-
-              <button
-                *ngIf="user.etatCompte === 'ACTIVE'"
-                class="btn-action btn-suspend"
-                (click)="suspendAccount(user)"
-                title="Suspendre"
-              >
-                <lucide-icon [img]="ShieldX" color="#000000"  ></lucide-icon>
-              </button>
-
-              <button
-                *ngIf="user.etatCompte === 'ACTIVE' || user.etatCompte === 'SUSPENDU'"
-                class="btn-action btn-deactivate"
-                (click)="deactivateAccount(user)"
-                title="Désactiver"
-              >
-                <lucide-icon [img]="ShieldMinus" color="#000000"></lucide-icon>
-              </button>
-
-              <button
-                *ngIf="user.etatCompte === 'DESACTIVE' || user.etatCompte === 'SUSPENDU'||user.etatCompte === 'ARCHIVE'"
-                class="btn-action btn-activate"
-                (click)="activateAccount(user)"
-                title="Activer"
-              >
-                <lucide-icon [img]="ShieldCheck" color="#000000"></lucide-icon>
-              </button>
-
-              <button
-                class="btn-action btn-delete"
-                (click)="deleteUser(user)"
-                title="Supprimer"
-              >
-                <lucide-icon [img]="Trash2"></lucide-icon>
-              </button>
-
-              <button
-                class="btn-action btn-edit"
-                (click)="editUser(user)"
-                title="Modifier"
-              >
-                <lucide-icon [img]="FilePenLine"></lucide-icon>
-              </button>
-            </div>
-          </td>
-        </tr>
-        </tbody>
-      </table>
+  <!-- Chargement -->
+  @if (isLoading) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Chargement des utilisateurs...</p>
     </div>
-
-    <!-- Pagination -->
-    <div class="pagination">
-      <button
-        class="page-btn"
-        (click)="goToPage(currentPage - 1)"
-        [disabled]="currentPage === 1"
-      >
-        ◀ Précédent
-      </button>
-
-      <div class="page-numbers">
-        <button
-          *ngFor="let page of pageNumbers"
-          class="page-number"
-          [class.active]="page === currentPage"
-          (click)="goToPage(page)"
-        >
-          {{ page }}
+  } @else if (filteredUsers.length === 0) {
+    <!-- État vide -->
+    <div class="empty-state">
+      <span class="material-symbols-outlined empty-icon">person_search</span>
+      <h3>Aucun utilisateur trouvé</h3>
+      <p>Aucun compte ne correspond aux critères de recherche sélectionnés.</p>
+      @if (hasActiveFilters) {
+        <button type="button" class="btn-reset" (click)="resetFilters()">
+          Réinitialiser les filtres
         </button>
-      </div>
-
-      <button
-        class="page-btn"
-        (click)="goToPage(currentPage + 1)"
-        [disabled]="currentPage === totalPages"
-      >
-        Suivant ▶
-      </button>
+      }
     </div>
-  </div>
+  } @else {
+    <!-- Tableau des utilisateurs -->
+    <div class="table-card">
+      <div class="table-wrapper">
+        <table class="users-table">
+          <thead>
+          <tr>
+            <th (click)="sortBy('codeUtilisateur')" class="sortable">
+              Code
+              @if (sortColumn === 'codeUtilisateur') {
+                <span class="sort-icon">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th (click)="sortBy('nom')" class="sortable">
+              Utilisateur
+              @if (sortColumn === 'nom') {
+                <span class="sort-icon">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th (click)="sortBy('pseudo')" class="sortable">
+              Pseudo
+              @if (sortColumn === 'pseudo') {
+                <span class="sort-icon">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th>Contact</th>
+            <th>Rôles</th>
+            <th (click)="sortBy('etatCompte')" class="sortable">
+              Statut
+              @if (sortColumn === 'etatCompte') {
+                <span class="sort-icon">{{ sortDirection === 'asc' ? '▲' : '▼' }}</span>
+              }
+            </th>
+            <th class="actions-column">Actions</th>
+          </tr>
+          </thead>
 
-  <!-- MODAL DETAILS -->
-  <div *ngIf="showDetailsModal && selectedUser" class="modal-overlay" (click)="closeDetails()">
-    <div class="modal" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeDetails()">✖</button>
+          <tbody>
+            @for (user of paginatedUsers; track user.idUtilisateur) {
+              <tr>
+                <td>
+                  <span class="code-badge">{{ user.codeUtilisateur }}</span>
+                </td>
 
-      <div class="modal-header">
-        <div class="user-avatar">
-          <img *ngIf="selectedUser.image"  [src]="getImageUrl(selectedUser.image) || 'assets/images/default-avatar.png'"
-               alt="Avatar"
-               (error)="onImageError($event)"
-               (click)="openImageModal(selectedUser.image)" >
-          <div *ngIf="!selectedUser.image" class="avatar-placeholder">
-            {{ selectedUser.prenom.charAt(0) }}{{ selectedUser.nom.charAt(0) }}
-          </div>
-        </div>
-        <div>
-          <h2>{{ selectedUser.prenom }} {{ selectedUser.nom }}</h2>
-          <p class="user-pseudo">{{ selectedUser.pseudo }}</p>
-        </div>
+                <td>
+                  <div class="user-cell">
+                    <div
+                      class="table-avatar"
+                      [class.clickable]="!!user.image"
+                      (click)="user.image && openImageModal(user.image)">
+                      @if (user.image) {
+                        <img
+                          [src]="getImageUrl(user.image)"
+                          [alt]="user.prenom + ' ' + user.nom"
+                          (error)="onImageError($event)" />
+                      }
+                      <span class="avatar-initials">{{ getUserInitials(user) }}</span>
+                    </div>
+                    <div class="user-identity">
+                      <span class="user-fullname">{{ user.prenom }} {{ user.nom }}</span>
+                      @if (user.poste) {
+                        <span class="user-poste">{{ user.poste }}</span>
+                      }
+                    </div>
+                  </div>
+                </td>
+
+                <td>
+                  <span class="pseudo">{{ '@' + user.pseudo }}</span>
+                </td>
+
+                <td>
+                  <div class="contact-cell">
+                    <a [href]="'mailto:' + user.email" class="email-link">{{ user.email }}</a>
+                    <span class="phone-text">{{ user.telephone }}</span>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="roles-badges">
+                    @for (role of user.roles; track role) {
+                      <span class="role-badge" [ngClass]="'role-' + role.toLowerCase()">
+                        {{ role }}
+                      </span>
+                    }
+                  </div>
+                </td>
+
+                <td>
+                  <span class="statut-badge" [ngClass]="getStatutClass(user.etatCompte)">
+                    <span class="material-symbols-outlined">{{ getStatutIcon(user.etatCompte) }}</span>
+                    <span>{{ getStatutLabel(user.etatCompte) }}</span>
+                  </span>
+                </td>
+
+                <td class="actions-cell">
+                  <div class="action-buttons">
+                    <button
+                      type="button"
+                      class="btn-action btn-details"
+                      (click)="showDetails(user)"
+                      title="Voir les détails">
+                      <lucide-icon [img]="Eye" [size]="16"></lucide-icon>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn-action btn-edit"
+                      (click)="editUser(user)"
+                      title="Modifier le profil">
+                      <lucide-icon [img]="FilePenLine" [size]="16"></lucide-icon>
+                    </button>
+
+                    <button
+                      type="button"
+                      class="btn-action btn-roles"
+                      (click)="openManageRolesModal(user)"
+                      title="Gérer les rôles">
+                      <lucide-icon [img]="FileUser" [size]="16"></lucide-icon>
+                    </button>
+
+                    @if (user.etatCompte === 'ACTIVE') {
+                      <button
+                        type="button"
+                        class="btn-action btn-suspend"
+                        (click)="suspendAccount(user)"
+                        title="Suspendre le compte">
+                        <lucide-icon [img]="ShieldX" [size]="16"></lucide-icon>
+                      </button>
+                    }
+
+                    @if (user.etatCompte === 'ACTIVE' || user.etatCompte === 'SUSPENDU') {
+                      <button
+                        type="button"
+                        class="btn-action btn-deactivate"
+                        (click)="deactivateAccount(user)"
+                        title="Désactiver le compte">
+                        <lucide-icon [img]="ShieldMinus" [size]="16"></lucide-icon>
+                      </button>
+                    }
+
+                    @if (user.etatCompte === 'DESACTIVE' || user.etatCompte === 'SUSPENDU' || user.etatCompte === 'ARCHIVE') {
+                      <button
+                        type="button"
+                        class="btn-action btn-activate"
+                        (click)="activateAccount(user)"
+                        title="Activer le compte">
+                        <lucide-icon [img]="ShieldCheck" [size]="16"></lucide-icon>
+                      </button>
+                    }
+
+                    <button
+                      type="button"
+                      class="btn-action btn-delete"
+                      (click)="deleteUser(user)"
+                      title="Supprimer définitivement">
+                      <lucide-icon [img]="Trash2" [size]="16"></lucide-icon>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
 
-      <div class="modal-body">
-        <div class="detail-section">
-          <h3><span class="material-symbols-outlined  cl-dark">assignment</span> Informations générales</h3>
-          <div class="detail-grid">
-            <div class="detail-item">
-              <span class="detail-label">Code utilisateur</span>
-              <span class="detail-value">{{ selectedUser.codeUtilisateur }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Email</span>
-              <span class="detail-value">{{ selectedUser.email }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Téléphone</span>
-              <span class="detail-value">{{ selectedUser.telephone }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Genre</span>
-              <span class="detail-value">{{ selectedUser.genre || 'Non renseigné' }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Adresse</span>
-              <span class="detail-value">{{ selectedUser.adresse || 'Non renseigné' }}</span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Date de création</span>
-              <span class="detail-value">{{ formatDate(selectedUser.dateCreation) }}</span>
-            </div>
+      <!-- Pagination -->
+      @if (totalPages > 1) {
+        <div class="pagination">
+          <button
+            type="button"
+            class="page-btn"
+            (click)="goToPage(currentPage - 1)"
+            [disabled]="currentPage === 1">
+            <span class="material-symbols-outlined">chevron_left</span>
+            <span>Précédent</span>
+          </button>
+
+          <div class="page-numbers">
+            @for (page of pageNumbers; track page) {
+              <button
+                type="button"
+                class="page-number"
+                [class.active]="page === currentPage"
+                (click)="goToPage(page)">
+                {{ page }}
+              </button>
+            }
+          </div>
+
+          <button
+            type="button"
+            class="page-btn"
+            (click)="goToPage(currentPage + 1)"
+            [disabled]="currentPage >= totalPages">
+            <span>Suivant</span>
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ========================================== -->
+  <!-- MODAL DÉTAILS UTILISATEUR                  -->
+  <!-- ========================================== -->
+  @if (showDetailsModal && selectedUser) {
+    <div class="modal-overlay" (click)="closeDetails()">
+      <div class="modal-card modal-details" (click)="$event.stopPropagation()">
+        <button type="button" class="modal-close" (click)="closeDetails()" title="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+
+        <div class="modal-header-hero">
+          <div class="user-avatar-lg" [class.clickable]="!!selectedUser.image" (click)="selectedUser.image && openImageModal(selectedUser.image)">
+            @if (selectedUser.image) {
+              <img
+                [src]="getImageUrl(selectedUser.image)"
+                [alt]="selectedUser.prenom + ' ' + selectedUser.nom"
+                (error)="onImageError($event)" />
+            }
+            <span class="avatar-placeholder">{{ getUserInitials(selectedUser) }}</span>
+          </div>
+
+          <div class="header-user-meta">
+            <span class="code-pill">{{ selectedUser.codeUtilisateur }}</span>
+            <h2>{{ selectedUser.prenom }} {{ selectedUser.nom }}</h2>
+            <p class="user-pseudo">{{ '@' + selectedUser.pseudo }}</p>
           </div>
         </div>
 
-        <div class="detail-section" *ngIf="selectedUser.bio">
-          <h3><span class="material-symbols-outlined  cl-dark">chat</span> Biographie</h3>
-          <p class="bio-text">{{ selectedUser.bio }}</p>
-        </div>
-
-        <div class="detail-section">
-          <h3><span class="material-symbols-outlined  cl-dark">rule</span> Statut et rôles</h3>
-          <div class="detail-grid">
-            <div class="detail-item">
-              <span class="detail-label">État du compte</span>
-              <span class="statut-badge" [class]="getStatutClass(selectedUser.etatCompte)">
-                <span class="material-symbols-outlined  cl-dark">{{ getStatutIcon(selectedUser.etatCompte) }} </span>{{ selectedUser.etatCompte }}
-              </span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Rôles</span>
-              <div class="roles-badges">
-                <span *ngFor="let role of selectedUser.roles" class="role-badge" [class]="'role-' + role.toLowerCase()">
-                  {{ role }}
-                </span>
+        <div class="modal-body">
+          <div class="detail-section">
+            <h3>
+              <span class="material-symbols-outlined">badge</span>
+              Informations générales
+            </h3>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="detail-label">Email</span>
+                <span class="detail-value">{{ selectedUser.email }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Téléphone</span>
+                <span class="detail-value">{{ selectedUser.telephone }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Genre</span>
+                <span class="detail-value">{{ selectedUser.genre || 'Non renseigné' }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Date de création</span>
+                <span class="detail-value">{{ formatDate(selectedUser.dateCreation) }}</span>
+              </div>
+              <div class="detail-item full-width">
+                <span class="detail-label">Adresse</span>
+                <span class="detail-value">{{ selectedUser.adresse || 'Non renseigné' }}</span>
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="detail-section" *ngIf="selectedUser.poste || selectedUser.dateEmbauche">
-          <h3><span class="material-symbols-outlined  cl-dark">work</span> Informations d'emploi</h3>
-          <div class="detail-grid">
-            <div class="detail-item" *ngIf="selectedUser.poste">
-              <span class="detail-label">Poste</span>
-              <span class="detail-value">{{ selectedUser.poste }}</span>
+          @if (selectedUser.bio) {
+            <div class="detail-section">
+              <h3>
+                <span class="material-symbols-outlined">notes</span>
+                Biographie
+              </h3>
+              <p class="bio-text">{{ selectedUser.bio }}</p>
             </div>
-            <div class="detail-item" *ngIf="selectedUser.statutEmploye">
-              <span class="detail-label">Statut employé</span>
-              <span class="detail-value">{{ selectedUser.statutEmploye }}</span>
-            </div>
-            <div class="detail-item" *ngIf="selectedUser.dateEmbauche">
-              <span class="detail-label">Date d'embauche</span>
-              <span class="detail-value">{{ selectedUser.dateEmbauche }}</span>
-            </div>
-            <div class="detail-item" *ngIf="selectedUser.dateFinContrat">
-              <span class="detail-label">Date fin contrat</span>
-              <span class="detail-value">{{ selectedUser.dateFinContrat }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
+          }
 
-  <!-- MODAL EDIT -->
-  <div *ngIf="showEditModal" class="modal-overlay" (click)="closeEditModal()">
-    <div class="modal-edit" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeEditModal()">✖</button>
-
-      <h2><span class="material-symbols-outlined md-48 cl-dark">edit</span> Modifier un utilisateur</h2>
-
-      <!-- Messages d'alerte dans le modal -->
-      <div *ngIf="editSuccessMessage" class="alert alert-success">{{ editSuccessMessage }}</div>
-      <div *ngIf="editErrorMessage" class="alert alert-error">{{ editErrorMessage }}</div>
-
-      <!-- Section Image de profil -->
-      <div class="profile-image-section">
-        <label>Image de profil</label>
-
-        <!-- Aperçu de l'image actuelle -->
-        <div class="image-preview-container">
-          <img
-            [src]="editPreviewImage || getImageUrl(editForm.get('image')?.value)"
-            alt="Avatar"
-            class="preview-image"
-            (error)="onImageError($event)">
-        </div>
-
-        <!-- Input file caché -->
-        <input
-          type="file"
-          #editImageInput
-          accept="image/*"
-          (change)="onEditImageSelect($event)"
-          style="display: none;">
-
-        <!-- Boutons d'action -->
-        <div class="image-actions">
-          <button
-            type="button"
-            class="btn btn-secondary"
-            (click)="editImageInput.click()">
-            <span class="material-symbols-outlined  cl-dark">image</span> Choisir une image
-          </button>
-
-          <button
-            *ngIf="editPreviewImage"
-            type="button"
-            class="btn btn-danger"
-            (click)="clearEditImage()">
-            <span class="material-symbols-outlined  cl-dark">delete</span> Annuler
-          </button>
-
-          <button
-            *ngIf="editPreviewImage"
-            type="button"
-            class="btn btn-primary"
-            (click)="saveImage()">
-            <span class="material-symbols-outlined  cl-dark">save</span> Enregistrer l'image
-          </button>
-        </div>
-
-        <small class="text-muted">Format: JPG, PNG, GIF (max 5MB)</small>
-      </div>
-
-      <form [formGroup]="editForm" (ngSubmit)="saveUserChanges()">
-        <div class="form-grid">
-          <!-- Nom -->
-          <div class="form-field">
-            <label>Nom *</label>
-            <input type="text" formControlName="nom" placeholder="Nom" />
-            <span class="error-message" *ngIf="getErrorMessage('nom')">
-              {{ getErrorMessage('nom') }}
-            </span>
-          </div>
-
-          <!-- Prénom -->
-          <div class="form-field">
-            <label>Prénom *</label>
-            <input type="text" formControlName="prenom" placeholder="Prénom" />
-            <span class="error-message" *ngIf="getErrorMessage('prenom')">
-              {{ getErrorMessage('prenom') }}
-            </span>
-          </div>
-
-          <!-- Pseudo -->
-          <div class="form-field">
-            <label>Pseudo *</label>
-            <input type="text" formControlName="pseudo" placeholder="Pseudo" />
-            <span class="error-message" *ngIf="getErrorMessage('pseudo')">
-              {{ getErrorMessage('pseudo') }}
-            </span>
-          </div>
-
-          <!-- Email -->
-          <div class="form-field">
-            <label>Email *</label>
-            <input type="email" formControlName="email" placeholder="Email" />
-            <span class="error-message" *ngIf="getErrorMessage('email')">
-              {{ getErrorMessage('email') }}
-            </span>
-          </div>
-
-          <!-- Téléphone -->
-          <div class="form-field">
-            <label>Téléphone *</label>
-            <input type="number" formControlName="telephone" placeholder="Téléphone" />
-            <span class="error-message" *ngIf="getErrorMessage('telephone')">
-              {{ getErrorMessage('telephone') }}
-            </span>
-          </div>
-
-          <!-- Genre -->
-          <div class="form-field">
-            <label>Genre *</label>
-            <select formControlName="genre">
-              <option value="" disabled selected>Sélectionner un genre</option>
-              <option value="Homme">Homme</option>
-              <option value="Femme">Femme</option>
-              <option value="Autre">Autre</option>
-            </select>
-            <span class="error-message" *ngIf="getErrorMessage('genre')">
-              {{ getErrorMessage('genre') }}
-            </span>
-          </div>
-
-          <!-- Adresse -->
-          <div class="form-field" style="grid-column: span 2;">
-            <label>Adresse</label>
-            <input type="text" formControlName="adresse" placeholder="Adresse" />
-            <span class="error-message" *ngIf="getErrorMessage('adresse')">
-              {{ getErrorMessage('adresse') }}
-            </span>
-          </div>
-
-          <!-- Bio -->
-          <div class="form-field" style="grid-column: span 2;">
-            <label>Biographie</label>
-            <textarea formControlName="bio" placeholder="Biographie..." rows="3"></textarea>
-          </div>
-
-          <!-- État du compte -->
-          <div class="form-field">
-            <label>État du compte *</label>
-            <select formControlName="etatCompte">
-              <option value="ACTIVE"> Actif</option>
-              <option value="SUSPENDU"> Suspendu</option>
-              <option value="DESACTIVE"> Désactivé</option>
-              <option value="ARCHIVE"> Archivé</option>
-            </select>
-            <span class="error-message" *ngIf="getErrorMessage('etatCompte')">
-              {{ getErrorMessage('etatCompte') }}
-            </span>
-          </div>
-
-          <!-- Rôles (lecture seule) -->
-          <div class="form-field">
-            <label>Rôles</label>
-            <input type="text" [value]="getRolesDisplay()" readonly class="readonly-field" />
-            <small style="color: #7f8c8d; font-style: italic;">Les rôles ne peuvent pas être modifiés ici</small>
-          </div>
-
-          <!-- Champs spécifiques aux employés -->
-          <ng-container *ngIf="isEmployeOrAdmin()">
-            <!-- Poste -->
-            <div class="form-field">
-              <label>Poste</label>
-              <input type="text" formControlName="poste" placeholder="Poste" />
-            </div>
-
-            <!-- Statut Employé -->
-            <div class="form-field">
-              <label>Statut employé</label>
-              <select formControlName="statutEmploye">
-                <option value="">Sélectionner</option>
-                <option value="EnTravail">En travail</option>
-                <option value="Demissionne">Démissionné</option>
-                <option value="EnConge">En congé</option>
-              </select>
-            </div>
-
-            <!-- Date d'embauche -->
-            <div class="form-field">
-              <label>Date d'embauche</label>
-              <input type="date" formControlName="dateEmbauche" />
-            </div>
-
-            <!-- Date fin contrat -->
-            <div class="form-field">
-              <label>Date fin contrat</label>
-              <input type="date" formControlName="dateFinContrat" />
-            </div>
-          </ng-container>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" class="btn-cancel" (click)="closeEditModal()">Annuler</button>
-          <button type="submit" class="btn-save" [disabled]="isSubmitting || editForm.invalid">
-            {{ isSubmitting ? 'Enregistrement...' : 'Enregistrer' }}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!--  MODAL ADD  -->
-  <div *ngIf="showAddModal" class="modal-overlay" (click)="closeAddModal()">
-    <div class="modal-add-container" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeAddModal()">✖</button>
-
-      <!-- Header sticky -->
-      <div class="modal-header-add">
-        <h2><span class="material-symbols-outlined md-48  cl-dark">add</span> Ajouter un nouvel utilisateur</h2>
-      </div>
-
-      <!--  Messages STICKY en haut (toujours visibles) -->
-      <div class="modal-messages-sticky">
-        <div *ngIf="addSuccessMessage" class="alert alert-success">{{ addSuccessMessage }}</div>
-        <div *ngIf="addErrorMessage" class="alert alert-error">{{ addErrorMessage }}</div>
-      </div>
-
-      <!-- Contenu scrollable -->
-      <div class="modal-add-content">
-        <form [formGroup]="addForm" (ngSubmit)="saveNewUser()">
-
-          <!--  Section image SÉPARÉE (en haut, avant le formulaire) -->
-          <div class="image-section-top">
-            <h3 class="section-title"><span class="material-symbols-outlined  cl-dark">image</span> Photo de profil</h3>
-            <div class="avatar-upload-section">
-              <div class="avatar-preview">
-                <img *ngIf="previewImage" [src]="previewImage" alt="Aperçu de l'image" class="image-preview">
-                <div *ngIf="!previewImage" class="avatar-placeholder">
-                  <span class="material-symbols-outlined md-48  cl-dark">person</span> Aucune image
+          <div class="detail-section">
+            <h3>
+              <span class="material-symbols-outlined">verified_user</span>
+              Statut et rôles
+            </h3>
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span class="detail-label">État du compte</span>
+                <span class="statut-badge" [ngClass]="getStatutClass(selectedUser.etatCompte)">
+                  <span class="material-symbols-outlined">{{ getStatutIcon(selectedUser.etatCompte) }}</span>
+                  <span>{{ getStatutLabel(selectedUser.etatCompte) }}</span>
+                </span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">Rôles attribués</span>
+                <div class="roles-badges">
+                  @for (role of selectedUser.roles; track role) {
+                    <span class="role-badge" [ngClass]="'role-' + role.toLowerCase()">
+                      {{ role }}
+                    </span>
+                  }
                 </div>
               </div>
-              <div class="avatar-actions">
-                <input
-                  type="file"
-                  #fileInput
-                  (change)="onAddImageSelect($event)"
-                  accept="image/*"
-                  hidden
-                >
-                <button type="button" class="btn-upload" (click)="fileInput.click()">
-                  <span class="material-symbols-outlined  cl-dark">image</span> Choisir une image
-                </button>
-                <button
-                  *ngIf="previewImage"
-                  type="button"
-                  class="btn-delete-image"
-                  (click)="clearAddImage()"
-                >
-                  <span class="material-symbols-outlined  cl-dark">delete</span> Supprimer
-                </button>
-              </div>
-              <small style="color: #7f8c8d; font-style: italic; text-align: center; display: block; margin-top: 8px;">
-                Formats acceptés: JPG, PNG, GIF • Max: 5MB
-              </small>
             </div>
           </div>
 
-          <!--  Grille du formulaire SANS l'image -->
-          <div class="form-grid">
-            <!-- Nom -->
-            <div class="form-field">
-              <label>Nom *</label>
-              <input type="text" formControlName="nom" placeholder="Nom" />
-              <span class="error-message" *ngIf="getErrorMessage('nom', addForm)">
-                {{ getErrorMessage('nom', addForm) }}
-              </span>
+          @if (selectedUser.poste || selectedUser.dateEmbauche || selectedUser.statutEmploye) {
+            <div class="detail-section">
+              <h3>
+                <span class="material-symbols-outlined">work</span>
+                Informations professionnelles
+              </h3>
+              <div class="detail-grid">
+                @if (selectedUser.poste) {
+                  <div class="detail-item">
+                    <span class="detail-label">Poste</span>
+                    <span class="detail-value">{{ selectedUser.poste }}</span>
+                  </div>
+                }
+                @if (selectedUser.statutEmploye) {
+                  <div class="detail-item">
+                    <span class="detail-label">Statut employé</span>
+                    <span class="detail-value">{{ selectedUser.statutEmploye }}</span>
+                  </div>
+                }
+                @if (selectedUser.dateEmbauche) {
+                  <div class="detail-item">
+                    <span class="detail-label">Date d'embauche</span>
+                    <span class="detail-value">{{ selectedUser.dateEmbauche }}</span>
+                  </div>
+                }
+                @if (selectedUser.dateFinContrat) {
+                  <div class="detail-item">
+                    <span class="detail-label">Date fin contrat</span>
+                    <span class="detail-value">{{ selectedUser.dateFinContrat }}</span>
+                  </div>
+                }
+              </div>
             </div>
+          }
+        </div>
 
-            <!-- Prénom -->
-            <div class="form-field">
-              <label>Prénom *</label>
-              <input type="text" formControlName="prenom" placeholder="Prénom" />
-              <span class="error-message" *ngIf="getErrorMessage('prenom', addForm)">
-                {{ getErrorMessage('prenom', addForm) }}
-              </span>
-            </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeDetails()">Fermer</button>
+          <button
+            type="button"
+            class="btn-save"
+            (click)="closeDetails(); editUser(selectedUser!)">
+            <span class="material-symbols-outlined">edit</span>
+            <span>Modifier ce profil</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 
-            <!-- Pseudo -->
-            <div class="form-field">
-              <label>Pseudo *</label>
-              <input type="text" formControlName="pseudo" placeholder="Pseudo" />
-              <span class="error-message" *ngIf="getErrorMessage('pseudo', addForm)">
-                {{ getErrorMessage('pseudo', addForm) }}
-              </span>
-            </div>
+  <!-- ========================================== -->
+  <!-- MODAL MODIFICATION UTILISATEUR             -->
+  <!-- ========================================== -->
+  @if (showEditModal) {
+    <div class="modal-overlay" (click)="closeEditModal()">
+      <div class="modal-card modal-form-container" (click)="$event.stopPropagation()">
+        <button type="button" class="modal-close" (click)="closeEditModal()" title="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
 
-            <!-- Email -->
-            <div class="form-field">
-              <label>Email *</label>
-              <input type="email" formControlName="email" placeholder="Email" />
-              <span class="error-message" *ngIf="getErrorMessage('email', addForm)">
-                {{ getErrorMessage('email', addForm) }}
-              </span>
-            </div>
+        <div class="modal-header-bar">
+          <span class="material-symbols-outlined">edit_square</span>
+          <h2>Modifier l'utilisateur</h2>
+        </div>
 
-            <!-- Téléphone -->
-            <div class="form-field">
-              <label>Téléphone *</label>
-              <input type="number" formControlName="telephone" placeholder="Téléphone" />
-              <span class="error-message" *ngIf="getErrorMessage('telephone', addForm)">
-                {{ getErrorMessage('telephone', addForm) }}
-              </span>
-            </div>
+        @if (editSuccessMessage || editErrorMessage) {
+          <div class="modal-messages-sticky">
+            @if (editSuccessMessage) {
+              <div class="alert alert-success">{{ editSuccessMessage }}</div>
+            }
+            @if (editErrorMessage) {
+              <div class="alert alert-error">{{ editErrorMessage }}</div>
+            }
+          </div>
+        }
 
-            <!-- Genre -->
-            <div class="form-field">
-              <label>Genre *</label>
-              <select formControlName="genre">
-                <option value="" disabled selected>Sélectionner un genre</option>
-                <option value="Homme">Homme</option>
-                <option value="Femme">Femme</option>
-                <option value="Autre">Autre</option>
-              </select>
-              <span class="error-message" *ngIf="getErrorMessage('genre', addForm)">
-                {{ getErrorMessage('genre', addForm) }}
-              </span>
-            </div>
-
-
-            <!-- Adresse -->
-            <div class="form-field" style="grid-column: span 2;">
-              <label>Adresse</label>
-              <input type="text" formControlName="adresse" placeholder="Adresse" />
-              <span class="error-message" *ngIf="getErrorMessage('adresse', addForm)">
-                {{ getErrorMessage('adresse', addForm) }}
-              </span>
-            </div>
-
-            <!-- Bio -->
-            <div class="form-field" style="grid-column: span 2;">
-              <label>Biographie</label>
-              <textarea formControlName="bio" placeholder="Biographie..." rows="3"></textarea>
-            </div>
-
-            <!-- État du compte -->
-            <div class="form-field">
-              <label>État du compte *</label>
-              <select formControlName="etatCompte">
-                <option value="ACTIVE"><!--<span class="material-symbols-outlined  cl-success">check_box</span>--> Actif</option>
-                <option value="SUSPENDU"><!--<span class="material-symbols-outlined  cl-danger">block</span>--> Suspendu</option>
-                <option value="DESACTIVE"><!--<span class="material-symbols-outlined  cl-warning">disabled_by_default</span>--> Désactivé</option>
-              </select>
-              <span class="error-message" *ngIf="getErrorMessage('etatCompte', addForm)">
-                {{ getErrorMessage('etatCompte', addForm) }}
-              </span>
-            </div>
-
-            <!--  Rôle unique (select simple) -->
-            <div class="form-field">
-              <label>Rôle *</label>
-              <select formControlName="role" class="role-select">
-                <option value="">Sélectionner un rôle</option>
-                <option value="CLIENT">Client</option>
-                <option value="EMPLOYE">Employé</option>
-                <option value="ADMIN">Admin</option>
-              </select>
-              <span class="error-message" *ngIf="getErrorMessage('role', addForm)">
-              {{ getErrorMessage('role', addForm) }}
-            </span>
-            </div>
-
-            <!-- Champs spécifiques aux employés -->
-            <ng-container *ngIf="isAddFormEmployeOrAdmin()">
-              <!-- Poste -->
-              <div class="form-field">
-                <label>Poste</label>
-                <input type="text" formControlName="poste" placeholder="Poste" />
+        <div class="modal-scroll-content">
+          <!-- Photo de profil -->
+          <div class="image-section-top">
+            <h3 class="section-title">
+              <span class="material-symbols-outlined">photo_camera</span>
+              Photo de profil
+            </h3>
+            <div class="avatar-upload-section">
+              <div class="avatar-preview">
+                @if (editPreviewImage || editForm.get('image')?.value) {
+                  <img
+                    [src]="editPreviewImage || getImageUrl(editForm.get('image')?.value)"
+                    alt="Avatar"
+                    class="image-preview"
+                    (error)="onImageError($event)" />
+                } @else {
+                  <div class="avatar-placeholder">
+                    <span class="material-symbols-outlined">person</span>
+                  </div>
+                }
               </div>
 
-              <!-- Statut Employé -->
+              <input
+                type="file"
+                #editImageInput
+                accept="image/*"
+                (change)="onEditImageSelect($event)"
+                hidden />
+
+              <div class="avatar-actions">
+                <button type="button" class="btn-upload" (click)="editImageInput.click()">
+                  <span class="material-symbols-outlined">upload</span>
+                  <span>Choisir une photo</span>
+                </button>
+
+                @if (editPreviewImage) {
+                  <button type="button" class="btn-save-photo" (click)="saveImage()">
+                    <span class="material-symbols-outlined">save</span>
+                    <span>Appliquer la photo</span>
+                  </button>
+                  <button type="button" class="btn-delete-image" (click)="clearEditImage()">
+                    <span class="material-symbols-outlined">close</span>
+                    <span>Annuler</span>
+                  </button>
+                }
+              </div>
+              <small class="help-text">Formats acceptés : JPG, PNG, GIF (max 5 Mo)</small>
+            </div>
+          </div>
+
+          <form [formGroup]="editForm" (ngSubmit)="saveUserChanges()">
+            <div class="form-grid">
               <div class="form-field">
-                <label>Statut employé</label>
-                <select formControlName="statutEmploye">
-                  <option value="">Sélectionner</option>
-                  <option value="EnTravail">En travail</option>
-                  <option value="Demissionne">Démissionné</option>
-                  <option value="EnConge">En congé</option>
+                <label>Nom <span class="req">*</span></label>
+                <input type="text" formControlName="nom" placeholder="Nom" />
+                @if (getErrorMessage('nom')) {
+                  <span class="error-message">{{ getErrorMessage('nom') }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Prénom <span class="req">*</span></label>
+                <input type="text" formControlName="prenom" placeholder="Prénom" />
+                @if (getErrorMessage('prenom')) {
+                  <span class="error-message">{{ getErrorMessage('prenom') }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Pseudo <span class="req">*</span></label>
+                <input type="text" formControlName="pseudo" placeholder="Pseudo" />
+                @if (getErrorMessage('pseudo')) {
+                  <span class="error-message">{{ getErrorMessage('pseudo') }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Email <span class="req">*</span></label>
+                <input type="email" formControlName="email" placeholder="Email" />
+                @if (getErrorMessage('email')) {
+                  <span class="error-message">{{ getErrorMessage('email') }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Téléphone <span class="req">*</span></label>
+                <input type="number" formControlName="telephone" placeholder="Ex: 20123456" />
+                @if (getErrorMessage('telephone')) {
+                  <span class="error-message">{{ getErrorMessage('telephone') }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Genre <span class="req">*</span></label>
+                <select formControlName="genre">
+                  <option value="" disabled>Sélectionner un genre</option>
+                  <option value="Homme">Homme</option>
+                  <option value="Femme">Femme</option>
+                  <option value="Autre">Autre</option>
+                </select>
+                @if (getErrorMessage('genre')) {
+                  <span class="error-message">{{ getErrorMessage('genre') }}</span>
+                }
+              </div>
+
+              <div class="form-field full-span">
+                <label>Adresse</label>
+                <input type="text" formControlName="adresse" placeholder="Adresse complète" />
+                @if (getErrorMessage('adresse')) {
+                  <span class="error-message">{{ getErrorMessage('adresse') }}</span>
+                }
+              </div>
+
+              <div class="form-field full-span">
+                <label>Biographie</label>
+                <textarea formControlName="bio" placeholder="Notes ou présentation..." rows="3"></textarea>
+              </div>
+
+              <div class="form-field">
+                <label>État du compte <span class="req">*</span></label>
+                <select formControlName="etatCompte">
+                  <option value="ACTIVE">Actif</option>
+                  <option value="SUSPENDU">Suspendu</option>
+                  <option value="DESACTIVE">Désactivé</option>
+                  <option value="ARCHIVE">Archivé</option>
                 </select>
               </div>
 
-              <!-- Date d'embauche -->
               <div class="form-field">
-                <label>Date d'embauche</label>
-                <input type="date" formControlName="dateEmbauche" />
+                <label>Rôles attribués</label>
+                <input type="text" [value]="getRolesDisplay()" readonly class="readonly-field" />
+                <small class="help-text">Utilisez l'icône Rôles dans le tableau pour les modifier</small>
               </div>
 
-              <!-- Date fin contrat -->
-              <div class="form-field">
-                <label>Date fin contrat</label>
-                <input type="date" formControlName="dateFinContrat" />
+              @if (isEmployeOrAdmin()) {
+                <div class="form-field">
+                  <label>Poste</label>
+                  <input type="text" formControlName="poste" placeholder="Ex: Décorateur, Livreur..." />
+                </div>
+
+                <div class="form-field">
+                  <label>Statut employé</label>
+                  <select formControlName="statutEmploye">
+                    <option value="">Sélectionner</option>
+                    <option value="EnTravail">En travail</option>
+                    <option value="Demissionne">Démissionné</option>
+                    <option value="EnConge">En congé</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label>Date d'embauche</label>
+                  <input type="date" formControlName="dateEmbauche" />
+                </div>
+
+                <div class="form-field">
+                  <label>Date fin contrat</label>
+                  <input type="date" formControlName="dateFinContrat" />
+                </div>
+              }
+            </div>
+
+            <div class="modal-actions">
+              <button type="button" class="btn-cancel" (click)="closeEditModal()">Annuler</button>
+              <button type="submit" class="btn-save" [disabled]="isSubmitting || editForm.invalid">
+                {{ isSubmitting ? 'Enregistrement...' : 'Enregistrer les modifications' }}
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ========================================== -->
+  <!-- MODAL AJOUT UTILISATEUR                    -->
+  <!-- ========================================== -->
+  @if (showAddModal) {
+    <div class="modal-overlay" (click)="closeAddModal()">
+      <div class="modal-card modal-form-container" (click)="$event.stopPropagation()">
+        <button type="button" class="modal-close" (click)="closeAddModal()" title="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+
+        <div class="modal-header-bar">
+          <span class="material-symbols-outlined">person_add</span>
+          <h2>Ajouter un nouvel utilisateur</h2>
+        </div>
+
+        @if (addSuccessMessage || addErrorMessage) {
+          <div class="modal-messages-sticky">
+            @if (addSuccessMessage) {
+              <div class="alert alert-success">{{ addSuccessMessage }}</div>
+            }
+            @if (addErrorMessage) {
+              <div class="alert alert-error">{{ addErrorMessage }}</div>
+            }
+          </div>
+        }
+
+        <div class="modal-scroll-content">
+          <form [formGroup]="addForm" (ngSubmit)="saveNewUser()">
+            <!-- Section photo -->
+            <div class="image-section-top">
+              <h3 class="section-title">
+                <span class="material-symbols-outlined">photo_camera</span>
+                Photo de profil (optionnel)
+              </h3>
+              <div class="avatar-upload-section">
+                <div class="avatar-preview">
+                  @if (previewImage) {
+                    <img [src]="previewImage" alt="Aperçu" class="image-preview" />
+                  } @else {
+                    <div class="avatar-placeholder">
+                      <span class="material-symbols-outlined">person</span>
+                    </div>
+                  }
+                </div>
+
+                <div class="avatar-actions">
+                  <input
+                    type="file"
+                    #fileInput
+                    (change)="onAddImageSelect($event)"
+                    accept="image/*"
+                    hidden />
+                  <button type="button" class="btn-upload" (click)="fileInput.click()">
+                    <span class="material-symbols-outlined">upload</span>
+                    <span>Choisir une photo</span>
+                  </button>
+                  @if (previewImage) {
+                    <button type="button" class="btn-delete-image" (click)="clearAddImage()">
+                      <span class="material-symbols-outlined">delete</span>
+                      <span>Supprimer</span>
+                    </button>
+                  }
+                </div>
+                <small class="help-text">Un lien d'activation sera envoyé par email à l'utilisateur</small>
               </div>
-            </ng-container>
-          </div>
+            </div>
 
-          <div class="modal-actions">
-            <button type="button" class="btn-cancel" (click)="closeAddModal()">Annuler</button>
-            <button type="submit" class="btn-save" [disabled]="isSubmittingAdd || addForm.invalid">
-              {{ isSubmittingAdd ? 'Création...' : 'Ajouter' }}
-            </button>
-          </div>
-        </form>
+            <div class="form-grid">
+              <div class="form-field">
+                <label>Nom <span class="req">*</span></label>
+                <input type="text" formControlName="nom" placeholder="Nom" />
+                @if (getErrorMessage('nom', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('nom', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Prénom <span class="req">*</span></label>
+                <input type="text" formControlName="prenom" placeholder="Prénom" />
+                @if (getErrorMessage('prenom', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('prenom', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Pseudo <span class="req">*</span></label>
+                <input type="text" formControlName="pseudo" placeholder="Identifiant de connexion" />
+                @if (getErrorMessage('pseudo', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('pseudo', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Email <span class="req">*</span></label>
+                <input type="email" formControlName="email" placeholder="adresse@email.com" />
+                @if (getErrorMessage('email', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('email', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Téléphone <span class="req">*</span></label>
+                <input type="number" formControlName="telephone" placeholder="Ex: 20123456" />
+                @if (getErrorMessage('telephone', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('telephone', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field">
+                <label>Genre <span class="req">*</span></label>
+                <select formControlName="genre">
+                  <option value="" disabled>Sélectionner un genre</option>
+                  <option value="Homme">Homme</option>
+                  <option value="Femme">Femme</option>
+                  <option value="Autre">Autre</option>
+                </select>
+                @if (getErrorMessage('genre', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('genre', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field full-span">
+                <label>Adresse</label>
+                <input type="text" formControlName="adresse" placeholder="Adresse complète" />
+                @if (getErrorMessage('adresse', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('adresse', addForm) }}</span>
+                }
+              </div>
+
+              <div class="form-field full-span">
+                <label>Biographie</label>
+                <textarea formControlName="bio" placeholder="Notes ou présentation..." rows="3"></textarea>
+              </div>
+
+              <div class="form-field">
+                <label>État du compte <span class="req">*</span></label>
+                <select formControlName="etatCompte">
+                  <option value="ACTIVE">Actif</option>
+                  <option value="SUSPENDU">Suspendu</option>
+                  <option value="DESACTIVE">Désactivé</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label>Rôle <span class="req">*</span></label>
+                <select formControlName="role">
+                  <option value="">Sélectionner un rôle</option>
+                  <option value="CLIENT">Client</option>
+                  <option value="EMPLOYE">Employé</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+                @if (getErrorMessage('role', addForm)) {
+                  <span class="error-message">{{ getErrorMessage('role', addForm) }}</span>
+                }
+              </div>
+
+              @if (isAddFormEmployeOrAdmin()) {
+                <div class="form-field">
+                  <label>Poste</label>
+                  <input type="text" formControlName="poste" placeholder="Ex: Responsable logistique..." />
+                </div>
+
+                <div class="form-field">
+                  <label>Statut employé</label>
+                  <select formControlName="statutEmploye">
+                    <option value="">Sélectionner</option>
+                    <option value="EnTravail">En travail</option>
+                    <option value="Demissionne">Démissionné</option>
+                    <option value="EnConge">En congé</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label>Date d'embauche</label>
+                  <input type="date" formControlName="dateEmbauche" />
+                </div>
+
+                <div class="form-field">
+                  <label>Date fin contrat</label>
+                  <input type="date" formControlName="dateFinContrat" />
+                </div>
+              }
+            </div>
+
+            <div class="modal-actions">
+              <button type="button" class="btn-cancel" (click)="closeAddModal()">Annuler</button>
+              <button type="submit" class="btn-save" [disabled]="isSubmittingAdd || addForm.invalid">
+                {{ isSubmittingAdd ? 'Création...' : 'Créer le compte' }}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
-  </div>
-  <!-- Modal Image Agrandie -->
-  <div class="modal-overlay" *ngIf="showImageModal" (click)="closeImageModal()">
-    <div class="image-modal-container" (click)="$event.stopPropagation()">
-      <button class="modal-close" (click)="closeImageModal()">✖</button>
+  }
 
-      <div class="image-modal-content">
-        <img
-          [src]="selectedImage"
-          alt="Image agrandie"
-          (error)="onImageError($event)"
-          class="enlarged-image"
-          [class.zoomed]="isZoomed"
-          (click)="isZoomed = !isZoomed"
-        />
-      </div>
+  <!-- ========================================== -->
+  <!-- MODAL IMAGE AGRANDIE                       -->
+  <!-- ========================================== -->
+  @if (showImageModal) {
+    <div class="modal-overlay" (click)="closeImageModal()">
+      <div class="image-modal-container" (click)="$event.stopPropagation()">
+        <button type="button" class="modal-close" (click)="closeImageModal()" title="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
 
-      <div class="image-modal-actions">
-        <button class="btn-download" (click)="downloadImage(selectedImage)">
-          <span class="material-symbols-outlined  cl-dark">upload</span> Télécharger
-        </button>
-        <button class="btn-close" (click)="closeImageModal()">
-          Fermer
-        </button>
+        <div class="image-modal-content">
+          <img
+            [src]="selectedImage"
+            alt="Photo de profil agrandie"
+            class="enlarged-image"
+            [class.zoomed]="isZoomed"
+            (click)="isZoomed = !isZoomed" />
+        </div>
+
+        <div class="image-modal-actions">
+          <button type="button" class="btn-download" (click)="downloadImage(selectedImage)">
+            <span class="material-symbols-outlined">download</span>
+            <span>Télécharger</span>
+          </button>
+          <button type="button" class="btn-cancel" (click)="closeImageModal()">
+            Fermer
+          </button>
+        </div>
       </div>
     </div>
-  </div>
-
+  }
 </div>
 
 <app-manage-user-roles-modal
   #manageRolesModal
   (close)="onRolesUpdated()"
-  (rolesUpdated)="onRolesUpdated()"
-></app-manage-user-roles-modal>
+  (rolesUpdated)="onRolesUpdated()">
+</app-manage-user-roles-modal>

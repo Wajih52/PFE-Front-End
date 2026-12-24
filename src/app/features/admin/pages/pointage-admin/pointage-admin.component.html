@@ -1,552 +1,1002 @@
-<!-- src/app/features/admin/pointage-admin/pointage-admin.component.html -->
-
 <div class="pointage-admin-container">
-
-  <!-- En-tête avec navigation -->
-  <div class="admin-header">
-    <h1><span class="material-symbols-outlined md-48 cl-white">ads_click</span> Gestion des Pointages</h1>
+  <!-- ==========================================
+       EN-TÊTE ARDOISE & OR
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">fact_check</span>
+      </div>
+      <div>
+        <h1>Gestion des Pointages</h1>
+        <p class="subtitle">Suivi des présences, retards, absences et statistiques de l'équipe</p>
+      </div>
+    </div>
 
     <div class="header-actions">
       <button
-        class="btn-action btn-primary"
-        (click)="openCreateModal()">
-        <span class="material-symbols-outlined md-36 cl-white">add</span> Créer un pointage
+        type="button"
+        class="btn-action btn-refresh-icon"
+        (click)="rafraichirTout()"
+        [disabled]="isRefreshing() || isLoading()"
+        title="Actualiser les données">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
       </button>
 
       <button
+        type="button"
+        class="btn-action btn-primary"
+        (click)="openCreateModal()">
+        <span class="material-symbols-outlined">add</span>
+        <span>Créer un pointage</span>
+      </button>
+
+      <button
+        type="button"
         class="btn-action btn-absents"
-        (click)="marquerAbsents()">
-        <span class="material-symbols-outlined md-36 cl-dark">person_off</span> Marquer les absents
+        (click)="marquerAbsents()"
+        [disabled]="isLoading()">
+        <span class="material-symbols-outlined">person_off</span>
+        <span>Marquer les absents</span>
+        @if (employesAbsents().length > 0) {
+          <span class="absents-pill">{{ employesAbsents().length }}</span>
+        }
       </button>
 
       <a routerLink="/admin/conges" class="btn-action btn-conges-admin">
         <span class="material-symbols-outlined">beach_access</span>
-        Gestion des Congés
+        <span>Gestion des Congés</span>
       </a>
     </div>
-  </div>
+  </header>
 
-  <!-- Navigation des vues -->
-  <div class="views-navigation">
+  <!-- ==========================================
+       ALERTE EMPLOYÉS NON POINTÉS AUJOURD'HUI
+       ========================================== -->
+  @if (employesAbsents().length > 0) {
+    <div class="unmarked-banner">
+      <div class="banner-content">
+        <span class="material-symbols-outlined">warning</span>
+        <span>
+          <strong>{{ employesAbsents().length }}</strong> employé(s) actif(s) en service n'ont pas encore pointé aujourd'hui.
+        </span>
+      </div>
+      <button type="button" class="btn-banner-action" (click)="marquerAbsents()">
+        Marquer comme absents
+      </button>
+    </div>
+  }
+
+  <!-- ==========================================
+       CARTES KPI DU JOUR (CLIQUABLES)
+       ========================================== -->
+  <section class="stats-grid">
+    <div
+      class="stat-card stat-presents"
+      [class.selected]="statutFiltre() === StatutPointage.PRESENT"
+      (click)="filtrerParKpi(StatutPointage.PRESENT)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ nombrePresents() }}</div>
+        <div class="stat-label">Présents aujourd'hui</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-retards"
+      [class.selected]="statutFiltre() === StatutPointage.EN_RETARD"
+      (click)="filtrerParKpi(StatutPointage.EN_RETARD)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">schedule</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ nombreRetards() }}</div>
+        <div class="stat-label">En retard aujourd'hui</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-absences"
+      [class.selected]="statutFiltre() === StatutPointage.ABSENT"
+      (click)="filtrerParKpi(StatutPointage.ABSENT)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">person_off</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ nombreAbsents() }}</div>
+        <div class="stat-label">Absents aujourd'hui</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-conges"
+      [class.selected]="statutFiltre() === StatutPointage.EN_CONGE"
+      (click)="filtrerParKpi(StatutPointage.EN_CONGE)">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">beach_access</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ nombreConges() }}</div>
+        <div class="stat-label">En congé aujourd'hui</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       NAVIGATION DES VUES
+       ========================================== -->
+  <nav class="views-navigation">
     <button
+      type="button"
       class="view-tab"
       [class.active]="activeView() === 'global'"
       (click)="changerVue('global')">
-      <span class="material-symbols-outlined md-36 cl-dark">view_apps</span> Vue Globale
+      <span class="material-symbols-outlined">table_rows</span>
+      <span>Vue Globale</span>
+      <span class="tab-count">{{ pointagesFiltres().length }}</span>
     </button>
 
     <button
+      type="button"
       class="view-tab"
       [class.active]="activeView() === 'employe'"
       (click)="changerVue('employe')">
-      <span class="material-symbols-outlined md-36 cl-dark">account_circle</span> Par Employé
+      <span class="material-symbols-outlined">groups</span>
+      <span>Par Employé</span>
+      <span class="tab-count">{{ employes().length }}</span>
     </button>
 
     <button
+      type="button"
       class="view-tab"
       [class.active]="activeView() === 'stats'"
       (click)="changerVue('stats')">
-      <span class="material-symbols-outlined md-36 cl-dark">bar_chart_4_bars</span> Statistiques
+      <span class="material-symbols-outlined">bar_chart</span>
+      <span>Statistiques & Calendrier</span>
     </button>
-  </div>
+  </nav>
 
-  <!-- ============================================ -->
-  <!-- VUE PAR EMPLOYÉ -->
-  <!-- ============================================ -->
-
+  <!-- ==========================================
+       VUE 1 : PAR EMPLOYÉ (DIRECTEMENT SOUS LES ONGLETS)
+       ========================================== -->
   @if (activeView() === 'employe') {
-    <div class="employe-selection-container">
-      <div class="card">
-        <div class="card-header">
-          <h2><span class="material-symbols-outlined md-36 cl-white">groups</span> Sélectionner un employé</h2>
+    <section class="employe-selection-container">
+      <div class="section-toolbar">
+        <div>
+          <h2>Équipe & Employés ({{ employesFiltres().length }})</h2>
+          <p>Accédez directement aux statistiques, au calendrier d'assiduité ou aux pointages d'un employé</p>
         </div>
-        <div class="card-body">
-          <div class="employes-grid">
-            @for (employe of employes(); track employe.idUtilisateur) {
-              <div
-                class="employe-card"
-                (click)="voirDetailsEmploye(employe.idUtilisateur)">
-                <div class="employe-info">
-                  <div class="employe-avatar">
-                    {{ employe.prenom.charAt(0) }}{{ employe.nom.charAt(0) }}
-                  </div>
-                  <div class="employe-details">
-                    <strong>{{ employe.prenom }} {{ employe.nom }}</strong>
-                    <small>{{ employe.pseudo }}</small>
-                    @if (employe.poste) {
-                      <span class="badge-poste">{{ employe.poste }}</span>
-                    }
-                  </div>
-                </div>
-                <div class="employe-action">
-                  <i class="bi bi-chevron-right"></i>
-                </div>
-              </div>
-            }
-          </div>
+
+        <div class="search-box">
+          <span class="material-symbols-outlined search-icon">search</span>
+          <input
+            type="text"
+            placeholder="Rechercher un employé, poste..."
+            [ngModel]="rechercheEmploye()"
+            (ngModelChange)="rechercheEmploye.set($event)" />
         </div>
       </div>
-    </div>
+
+      @if (employesFiltres().length === 0) {
+        <div class="card">
+          <div class="empty-state">
+            <span class="material-symbols-outlined">person_search</span>
+            <h3>Aucun employé trouvé</h3>
+            <p>Aucun membre d'équipe ne correspond à votre recherche.</p>
+          </div>
+        </div>
+      } @else {
+        <div class="employes-grid">
+          @for (emp of employesFiltres(); track emp.idUtilisateur) {
+            <div class="employe-card">
+              <div class="employe-card-top">
+                <div class="emp-avatar">
+                  {{ getInitials(emp.prenom, emp.nom) }}
+                </div>
+
+                <div class="emp-identity">
+                  <h3>{{ emp.prenom }} {{ emp.nom }}</h3>
+                  <span class="emp-pseudo">&#64;{{ emp.pseudo }}</span>
+                  @if (emp.poste) {
+                    <span class="emp-poste">{{ emp.poste }}</span>
+                  }
+                </div>
+
+                <span
+                  class="emp-status-pill"
+                  [class.en-conge]="emp.statutEmploye === 'EnConge'">
+                  {{ emp.statutEmploye === 'EnConge' ? 'En Congé' : 'En Travail' }}
+                </span>
+              </div>
+
+              <div class="employe-card-actions">
+                <button
+                  type="button"
+                  class="btn-card-action primary"
+                  (click)="voirDetailsEmploye(emp.idUtilisateur)">
+                  <span class="material-symbols-outlined">calendar_month</span>
+                  <span>Stats & Calendrier</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-card-action secondary"
+                  (click)="voirPointagesEmploye(emp.idUtilisateur)">
+                  <span class="material-symbols-outlined">history</span>
+                  <span>Pointages</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="btn-card-icon"
+                  (click)="openCreateModal(emp.idUtilisateur)"
+                  title="Créer un pointage pour cet employé">
+                  <span class="material-symbols-outlined">add</span>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
   }
 
-  <!-- ============================================ -->
-  <!-- VUE GLOBALE -->
-  <!-- ============================================ -->
-
+  <!-- ==========================================
+       VUE 2 : VUE GLOBALE (FILTRES + TABLEAU)
+       ========================================== -->
   @if (activeView() === 'global') {
-
-    <!-- Statistiques du jour -->
-    <div class="stats-cards">
-      <div class="stat-card stat-presences">
-        <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-success">check_box</span></div>
-        <div class="stat-content">
-          <div class="stat-value">{{ nombrePresents() }}</div>
-          <div class="stat-label">Présents</div>
-        </div>
-      </div>
-
-      <div class="stat-card stat-retards">
-        <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-warning">timer</span></div>
-        <div class="stat-content">
-          <div class="stat-value">{{ nombreRetards() }}</div>
-          <div class="stat-label">En retard</div>
-        </div>
-      </div>
-
-      <div class="stat-card stat-absences">
-        <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-danger">person_alert</span></div>
-        <div class="stat-content">
-          <div class="stat-value">{{ nombreAbsents() }}</div>
-          <div class="stat-label">Absents</div>
-        </div>
-      </div>
-
-      <div class="stat-card stat-conges">
-        <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-info">partly_cloudy_day</span></div>
-        <div class="stat-content">
-          <div class="stat-value">{{ nombreConges() }}</div>
-          <div class="stat-label">En congé</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Filtres -->
-    <div class="card filters-card">
+    <!-- Carte des filtres -->
+    <section class="card filters-card">
       <div class="card-header">
-        <h2><span class="material-symbols-outlined md-48 cl-white">filter_alt</span> Filtres</h2>
+        <h2>
+          <span class="material-symbols-outlined">filter_alt</span>
+          <span>Filtres de recherche</span>
+        </h2>
+
+        <button type="button" class="btn-reset-filters" (click)="reinitialiserFiltres()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser</span>
+        </button>
       </div>
 
-      <div class="card-body">
-        <div class="filters-grid">
+      <div class="filters-grid">
+        <div class="filter-field">
+          <label>Date de début</label>
+          <input
+            type="date"
+            [ngModel]="dateDebut()"
+            (ngModelChange)="dateDebut.set($event); loadPointagesPeriode()" />
+        </div>
 
-          <!-- Période -->
-          <div class="filter-item">
-            <label>Date début</label>
+        <div class="filter-field">
+          <label>Date de fin</label>
+          <input
+            type="date"
+            [ngModel]="dateFin()"
+            (ngModelChange)="dateFin.set($event); loadPointagesPeriode()" />
+        </div>
+
+        <div class="filter-field">
+          <label>Employé</label>
+          <select
+            [ngModel]="employeFiltreId()"
+            (ngModelChange)="employeFiltreId.set($event ? +$event : null); currentPage.set(1)">
+            <option [ngValue]="null">Tous les employés</option>
+            @for (emp of employes(); track emp.idUtilisateur) {
+              <option [ngValue]="emp.idUtilisateur">
+                {{ emp.prenom }} {{ emp.nom }}
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label>Statut</label>
+          <select
+            [ngModel]="statutFiltre()"
+            (ngModelChange)="statutFiltre.set($event); currentPage.set(1)">
+            <option value="TOUS">Tous les statuts</option>
+            <option [value]="StatutPointage.PRESENT">Présent</option>
+            <option [value]="StatutPointage.EN_RETARD">En retard</option>
+            <option [value]="StatutPointage.ABSENT">Absent</option>
+            <option [value]="StatutPointage.EN_CONGE">En congé</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label>Recherche rapide</label>
+          <div class="input-with-icon">
+            <span class="material-symbols-outlined">search</span>
             <input
-              type="date"
-              [value]="dateDebut()"
-              (change)="dateDebut.set($any($event.target).value)" />
+              type="text"
+              placeholder="Nom, pseudo, note..."
+              [ngModel]="rechercheTexte()"
+              (ngModelChange)="rechercheTexte.set($event); currentPage.set(1)" />
           </div>
-
-          <div class="filter-item">
-            <label>Date fin</label>
-            <input
-              type="date"
-              [value]="dateFin()"
-              (change)="dateFin.set($any($event.target).value)" />
-          </div>
-
-          <!-- Statut -->
-          <div class="filter-item">
-            <label>Statut</label>
-            <select
-              [value]="statutFiltre()"
-              (change)="statutFiltre.set($any($event.target).value)">
-              <option value="">Tous</option>
-              <option [value]="StatutPointage.PRESENT">Présent</option>
-              <option [value]="StatutPointage.ABSENT">Absent</option>
-              <option [value]="StatutPointage.EN_RETARD">En retard</option>
-              <option [value]="StatutPointage.EN_CONGE">En congé</option>
-            </select>
-          </div>
-
-          <!-- Actions -->
-          <div class="filter-actions">
-            <button class="btn-filter" (click)="appliquerFiltres()">
-              <span class="material-symbols-outlined md-36 cl-dark">search</span> Rechercher
-            </button>
-            <button class="btn-filter btn-reset" (click)="reinitialiserFiltres()">
-              <span class="material-symbols-outlined md-36 cl-white">autorenew</span> Réinitialiser
-            </button>
-          </div>
-
         </div>
       </div>
-    </div>
+    </section>
 
     <!-- Tableau des pointages -->
-    <div class="card table-card">
-      <div class="card-header">
-        <h2><span class="material-symbols-outlined md-48 cl-white">calendar_month</span> Pointages de la période</h2>
-        <span class="badge">{{ pointagesFiltres().length }} résultats</span>
-      </div>
-
-      <div class="card-body">
-        @if (isLoading()) {
-          <div class="loading"><span class="material-symbols-outlined md-48 cl-dark">autorenew</span> Chargement...</div>
-        } @else if (pointagesFiltres().length > 0) {
-          <div class="table-wrapper">
-            <table class="pointages-table">
-              <thead>
-              <tr>
-                <th (click)="trierTableau('date')" class="sortable">
-                  Date {{ getTriIcon('date') }}
-                </th>
-                <th (click)="trierTableau('employe')" class="sortable">
-                  Employé {{ getTriIcon('employe') }}
-                </th>
-                <th>Poste</th>
-                <th>Statut</th>
-                <th>Arrivée</th>
-                <th>Départ</th>
-                <th (click)="trierTableau('heures')" class="sortable">
-                  Total heures {{ getTriIcon('heures') }}
-                </th>
-                <th>Actions</th>
-              </tr>
-              </thead>
-              <tbody>
-                @for (pointage of pointagesFiltres(); track pointage.idPointage) {
-                  <tr [class.retard-row]="pointage.estEnRetard">
-                    <td>{{ pointage.dateTravail | date: 'dd/MM/yyyy' }}</td>
-                    <td class="employe-col">
-                      <strong>{{ pointage.nomUtilisateur }} {{ pointage.prenomUtilisateur }}</strong>
-                      <br>
-                      <small>{{ pointage.pseudoUtilisateur }}</small>
-                    </td>
-                    <td>{{ pointage.poste || '-' }}</td>
-                    <td>
-                      <div
-                        class="statut-badge"
-                        [style.background-color]="getStatutColor(pointage.statutPointage)">
-                        <span class="material-symbols-outlined  cl-white">{{ getStatutIcon(pointage.statutPointage) }}</span>
-                        {{ getStatutLabel(pointage.statutPointage) }}
-                      </div>
-                    </td>
-                    <td>{{ pointage.heureDebut || '-' }}</td>
-                    <td>{{ pointage.heureFin || '-' }}</td>
-                    <td class="hours-col">
-                      @if (pointage.totalHeures) {
-                        <strong>{{ pointage.totalHeures.toFixed(2) }}h</strong>
-                      } @else {
-                        <span class="text-muted">-</span>
-                      }
-                    </td>
-                    <td class="actions-col">
-                      <button
-                        class="btn-icon btn-edit"
-                        (click)="openEditModal(pointage)"
-                        title="Modifier">
-                        <span class="material-symbols-outlined cl-dark">edit</span>
-                      </button>
-                      <button
-                        class="btn-icon btn-delete"
-                        (click)="supprimerPointage(pointage.idPointage)"
-                        title="Supprimer">
-                        <span class="material-symbols-outlined cl-dark">delete</span>
-                      </button>
-                      <button
-                        class="btn-icon btn-stats"
-                        (click)="voirDetailsEmploye(pointage.idUtilisateur)"
-                        title="Voir stats">
-                        <span class="material-symbols-outlined cl-dark">format_list_bulleted</span>
-                      </button>
-                    </td>
-                  </tr>
+    <section class="card table-card">
+      @if (isLoading()) {
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Chargement des pointages en cours...</p>
+        </div>
+      } @else if (pointagesPagines().length === 0) {
+        <div class="empty-state">
+          <span class="material-symbols-outlined">event_busy</span>
+          <h3>Aucun pointage trouvé</h3>
+          <p>Aucun enregistrement ne correspond à vos critères sur cette période.</p>
+        </div>
+      } @else {
+        <div class="table-responsive">
+          <table class="pointages-table">
+            <thead>
+            <tr>
+              <th class="sortable" (click)="trierTableau('date')">
+                Date
+                @if (triColonne() === 'date') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
                 }
-              </tbody>
-            </table>
-          </div>
-        } @else {
-          <div class="no-data">
-            <div class="no-data-icon"><span class="material-symbols-outlined md-36 cl-dark">inbox</span></div>
-            <p>Aucun pointage trouvé pour cette période</p>
+              </th>
+              <th class="sortable" (click)="trierTableau('employe')">
+                Employé
+                @if (triColonne() === 'employe') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+              <th>Poste</th>
+              <th>Statut</th>
+              <th>Arrivée</th>
+              <th>Départ</th>
+              <th class="sortable" (click)="trierTableau('heures')">
+                Durée
+                @if (triColonne() === 'heures') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+              <th>Retard</th>
+              <th>Note / Observation</th>
+              <th class="text-right">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (p of pointagesPagines(); track p.idPointage) {
+                <tr [class.retard-row]="p.estEnRetard">
+                  <td>
+                    <strong>{{ formatDateFr(p.dateTravail) }}</strong>
+                  </td>
+
+                  <td>
+                    <div class="employe-cell">
+                      <div class="mini-avatar">
+                        {{ getInitials(p.prenomUtilisateur, p.nomUtilisateur) }}
+                      </div>
+                      <div>
+                        <strong>{{ p.prenomUtilisateur }} {{ p.nomUtilisateur }}</strong>
+                        <small>&#64;{{ p.pseudoUtilisateur }}</small>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    @if (p.poste) {
+                      <span class="poste-tag">{{ p.poste }}</span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
+
+                  <td>
+                    <span class="statut-badge" [ngClass]="getStatutBadgeClass(p.statutPointage)">
+                      <span class="material-symbols-outlined">{{ getStatutIcon(p.statutPointage) }}</span>
+                      <span>{{ getStatutLabel(p.statutPointage) }}</span>
+                    </span>
+                  </td>
+
+                  <td class="time-col">{{ formatHeure(p.heureDebut) }}</td>
+                  <td class="time-col">{{ formatHeure(p.heureFin) }}</td>
+
+                  <td>
+                    @if (p.totalHeures !== undefined && p.totalHeures !== null) {
+                      <span class="hours-pill">{{ p.totalHeures.toFixed(2) }}h</span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
+
+                  <td>
+                    @if (p.estEnRetard && p.minutesRetard) {
+                      <span class="retard-chip">+{{ p.minutesRetard }} min</span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
+
+                  <td>
+                    @if (p.description) {
+                      <span class="note-text" [title]="p.description">{{ p.description }}</span>
+                    } @else {
+                      <span class="text-muted">—</span>
+                    }
+                  </td>
+
+                  <td class="actions-col">
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="btn-icon btn-stats-row"
+                        (click)="voirDetailsEmploye(p.idUtilisateur)"
+                        title="Statistiques & Calendrier de l'employé">
+                        <span class="material-symbols-outlined">calendar_month</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-icon btn-edit"
+                        (click)="openEditModal(p)"
+                        title="Modifier le pointage">
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="btn-icon btn-delete"
+                        (click)="supprimerPointage(p)"
+                        title="Supprimer le pointage">
+                        <span class="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (pointagesFiltres().length > itemsPerPage) {
+          <div class="pagination-bar">
+            <div class="pagination-info">
+              Page <strong>{{ currentPage() }}</strong> sur <strong>{{ totalPages() }}</strong>
+              ({{ pointagesFiltres().length }} enregistrements)
+            </div>
+
+            <div class="pagination-controls">
+              <button
+                type="button"
+                class="page-btn"
+                [disabled]="currentPage() === 1"
+                (click)="currentPage.set(currentPage() - 1)">
+                Précédent
+              </button>
+
+              <button
+                type="button"
+                class="page-btn"
+                [disabled]="currentPage() === totalPages()"
+                (click)="currentPage.set(currentPage() + 1)">
+                Suivant
+              </button>
+            </div>
           </div>
         }
-      </div>
-    </div>
-
+      }
+    </section>
   }
 
-  <!-- ============================================ -->
-  <!-- VUE STATISTIQUES EMPLOYÉ -->
-  <!-- ============================================ -->
-
-  @if (activeView() === 'stats' && statistiquesEmploye(); as stats) {
-
-    <div class="stats-employee-container">
-
-      <!-- En-tête employé -->
-      <div class="employee-header">
-        <button class="btn-back" (click)="changerVue('global')">
-          <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span> <strong>Retour</strong>
+  <!-- ==========================================
+       VUE 3 : STATISTIQUES & CALENDRIER EMPLOYÉ
+       ========================================== -->
+  @if (activeView() === 'stats') {
+    <!-- Sélecteur employé et période -->
+    <section class="card stats-selector-card">
+      <div class="selector-left">
+        <button type="button" class="btn-back-view" (click)="changerVue('employe')">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Liste des employés</span>
         </button>
-        <div class="employee-info">
-          <h2>{{ stats.nomComplet }}</h2>
-          <p>{{ stats.poste }}</p>
+
+        <div class="selector-field">
+          <label>Employé sélectionné</label>
+          <select
+            [ngModel]="employeStatsId()"
+            (ngModelChange)="onSelectStatsEmploye($event)">
+            @for (emp of employes(); track emp.idUtilisateur) {
+              <option [ngValue]="emp.idUtilisateur">
+                {{ emp.prenom }} {{ emp.nom }} {{ emp.poste ? '(' + emp.poste + ')' : '' }}
+              </option>
+            }
+          </select>
         </div>
       </div>
 
-      <!-- Statistiques détaillées -->
-      <div class="stats-grid-detailed">
+      <div class="selector-dates">
+        <div class="selector-field">
+          <label>Du</label>
+          <input
+            type="date"
+            [ngModel]="dateDebut()"
+            (ngModelChange)="dateDebut.set($event); onStatsPeriodeChange()" />
+        </div>
 
+        <div class="selector-field">
+          <label>Au</label>
+          <input
+            type="date"
+            [ngModel]="dateFin()"
+            (ngModelChange)="dateFin.set($event); onStatsPeriodeChange()" />
+        </div>
+      </div>
+    </section>
+
+    @if (isLoading()) {
+      <section class="card">
+        <div class="loading-state">
+          <div class="spinner"></div>
+          <p>Calcul des statistiques en cours...</p>
+        </div>
+      </section>
+    } @else  {
+      @if (statistiquesEmploye(); as stats){
+      <!-- En-tête identité employé -->
+      <section class="card employee-stats-hero">
+        <div class="hero-identity">
+          <div class="hero-avatar">
+            {{ stats.nomComplet.charAt(0).toUpperCase() }}
+          </div>
+          <div>
+            <h2>{{ stats.nomComplet }}</h2>
+            <p>{{ stats.poste || 'Membre de l\'équipe Elegant Hive' }}</p>
+          </div>
+        </div>
+
+        <div class="periode-badge">
+          <span class="material-symbols-outlined">date_range</span>
+          <span>
+            Période : <strong>{{ formatDateFr(stats.periodeDebut) }}</strong> au
+            <strong>{{ formatDateFr(stats.periodeFin) }}</strong>
+          </span>
+        </div>
+      </section>
+
+      <!-- Grille des 8 KPI détaillés -->
+      <section class="stats-grid-detailed">
         <div class="stat-card-detailed stat-presences">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-success">check_box</span></div>
-          <div class="stat-content">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">check_circle</span>
+          </div>
+          <div>
             <div class="stat-value">{{ stats.joursPresents }}</div>
-            <div class="stat-label">Jours présent</div>
+            <div class="stat-label">Jours présents</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-retards">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-warning">timer</span></div>
-          <div class="stat-content">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">schedule</span>
+          </div>
+          <div>
             <div class="stat-value">{{ stats.joursEnRetard }}</div>
-            <div class="stat-label">Retards</div>
+            <div class="stat-label">Jours en retard</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-absences">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-danger">close</span></div>
-          <div class="stat-content">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">person_off</span>
+          </div>
+          <div>
             <div class="stat-value">{{ stats.joursAbsents }}</div>
-            <div class="stat-label">Absences</div>
+            <div class="stat-label">Jours absents</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-conges">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-info">partly_cloudy_day</span></div>
-          <div class="stat-content">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">beach_access</span>
+          </div>
+          <div>
             <div class="stat-value">{{ stats.joursEnConge }}</div>
-            <div class="stat-label">Congés</div>
+            <div class="stat-label">Jours en congé</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-hours">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-beige">clock_loader_40</span></div>
-          <div class="stat-content">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">hourglass_bottom</span>
+          </div>
+          <div>
             <div class="stat-value">{{ stats.totalHeuresTravaillees.toFixed(1) }}h</div>
-            <div class="stat-label">Total heures</div>
+            <div class="stat-label">Total heures travaillées</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-average">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-beige">show_chart</span></div>
-          <div class="stat-content">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">avg_time</span>
+          </div>
+          <div>
             <div class="stat-value">{{ stats.moyenneHeuresParJour.toFixed(1) }}h</div>
-            <div class="stat-label">Moy. par jour</div>
+            <div class="stat-label">Moyenne heures / jour</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-taux">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">person_raised_hand</span></div>
-          <div class="stat-content">
-            <div class="stat-value">{{ stats.tauxPresence.toFixed(1) }}%</div>
-            <div class="stat-label">Taux présence</div>
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">verified</span>
+          </div>
+          <div>
+            <div class="stat-value">{{ stats.tauxPresence.toFixed(0) }}%</div>
+            <div class="stat-label">Taux de présence</div>
           </div>
         </div>
 
         <div class="stat-card-detailed stat-taux-retard">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-warning">assignment_late</span></div>
-          <div class="stat-content">
-            <div class="stat-value">{{ stats.tauxRetard.toFixed(1) }}%</div>
-            <div class="stat-label">Taux retard</div>
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">running_with_errors</span>
+          </div>
+          <div>
+            <div class="stat-value">{{ stats.tauxRetard.toFixed(0) }}%</div>
+            <div class="stat-label">Taux de retard</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==========================================
+           CALENDRIER VISUEL D'ASSIDUITÉ & DÉTAIL JOUR
+           ========================================== -->
+      <section class="employee-calendar-layout">
+        <div class="card calendar-card">
+          <div class="calendar-header">
+            <div class="calendar-title">
+              <span class="material-symbols-outlined">calendar_month</span>
+              <div>
+                <h3>Calendrier d'assiduité</h3>
+                <p>Cliquez sur une date encerclée pour consulter le détail de la journée</p>
+              </div>
+            </div>
+
+            <div class="calendar-nav">
+              <button
+                type="button"
+                class="btn-cal-nav"
+                (click)="changerMoisCalendrier(-1)"
+                title="Mois précédent">
+                <span class="material-symbols-outlined">chevron_left</span>
+              </button>
+
+              <span class="calendar-month-label">{{ titreMoisCalendrier() }}</span>
+
+              <button
+                type="button"
+                class="btn-cal-nav"
+                (click)="changerMoisCalendrier(1)"
+                title="Mois suivant">
+                <span class="material-symbols-outlined">chevron_right</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="calendar-weekdays">
+            @for (jour of joursSemaine; track jour) {
+              <div class="weekday-cell">{{ jour }}</div>
+            }
+          </div>
+
+          <div class="calendar-days-grid">
+            @for (cell of joursGrilleCalendrier(); track $index) {
+              @if (cell.jour === null) {
+                <div class="day-cell empty"></div>
+              } @else {
+                <button
+                  type="button"
+                  class="day-cell"
+                  [class.today]="cell.isToday"
+                  [class.weekend]="cell.isWeekend && !cell.pointage"
+                  [class.selected]="jourSelectionne()?.date === cell.dateStr"
+                  (click)="selectionnerJourCalendrier(cell)"
+                  [title]="cell.pointage ? getStatutLabel(cell.pointage.statutPointage) : 'Aucun pointage'">
+                  <span
+                    class="day-number"
+                    [ngClass]="getCercleStatutClass(cell.pointage?.statutPointage)">
+                    {{ cell.jour }}
+                  </span>
+                </button>
+              }
+            }
+          </div>
+
+          <!-- Légende des cercles -->
+          <div class="calendar-legend">
+            <div class="legend-item">
+              <span class="legend-ring circle-present"></span>
+              <span>Présent</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-ring circle-retard"></span>
+              <span>En retard</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-ring circle-absent"></span>
+              <span>Absent</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-ring circle-conge"></span>
+              <span>En congé</span>
+            </div>
           </div>
         </div>
 
-      </div>
+        <!-- Panneau détail de la journée sélectionnée -->
+        <aside class="card day-detail-card">
+          <h3>Détail de la journée</h3>
 
-      <!-- Période -->
-      <div class="periode-info">
-        <span class="material-symbols-outlined md-36 cl-dark">calendar_month</span> Période : {{ stats.periodeDebut | date: 'dd/MM/yyyy' }}
-        → {{ stats.periodeFin | date: 'dd/MM/yyyy' }}
-      </div>
+          @if (jourSelectionne(); as sel) {
+            <div class="selected-date-banner">
+              <span class="material-symbols-outlined">event</span>
+              <strong>{{ formatDateFr(sel.date) }}</strong>
+            </div>
 
-    </div>
+            @if (sel.pointage; as p) {
+              <div class="day-detail-content">
+                <div class="detail-row">
+                  <span class="detail-label">Statut</span>
+                  <span class="statut-badge" [ngClass]="getStatutBadgeClass(p.statutPointage)">
+                    <span class="material-symbols-outlined">{{ getStatutIcon(p.statutPointage) }}</span>
+                    <span>{{ getStatutLabel(p.statutPointage) }}</span>
+                  </span>
+                </div>
 
+                <div class="detail-row">
+                  <span class="detail-label">Heure d'arrivée</span>
+                  <strong>{{ formatHeure(p.heureDebut) }}</strong>
+                </div>
+
+                <div class="detail-row">
+                  <span class="detail-label">Heure de départ</span>
+                  <strong>{{ formatHeure(p.heureFin) }}</strong>
+                </div>
+
+                <div class="detail-row">
+                  <span class="detail-label">Durée travaillée</span>
+                  <strong>
+                    {{ p.totalHeures != null  ? p.totalHeures.toFixed(2) + 'h' : '—' }}
+                  </strong>
+                </div>
+
+                @if (p.estEnRetard && p.minutesRetard) {
+                  <div class="detail-row">
+                    <span class="detail-label">Retard constaté</span>
+                    <span class="retard-chip">+{{ p.minutesRetard }} min</span>
+                  </div>
+                }
+
+                @if (p.description) {
+                  <div class="detail-note">
+                    <span class="detail-label">Note / Motif</span>
+                    <p>{{ p.description }}</p>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="no-pointage-day">
+                <span class="material-symbols-outlined">event_available</span>
+                <p>Aucun pointage enregistré pour cette date.</p>
+              </div>
+            }
+          } @else {
+            <div class="no-pointage-day">
+              <span class="material-symbols-outlined">touch_app</span>
+              <p>Cliquez sur une journée du calendrier pour afficher ses détails horaires ou son motif.</p>
+            </div>
+          }
+        </aside>
+      </section>
+    }
+  }
   }
 
+  <!-- ==========================================
+       MODALE : CRÉER UN POINTAGE MANUEL
+       ========================================== -->
+  @if (showCreateModal()) {
+    <div class="modal-overlay" (click)="closeCreateModal()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <span class="material-symbols-outlined">add_task</span>
+            </div>
+            <div>
+              <h2>Créer un pointage manuel</h2>
+              <p>Enregistrer une présence, un retard ou une absence</p>
+            </div>
+          </div>
+
+          <button type="button" class="btn-modal-close" (click)="closeCreateModal()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <form (ngSubmit)="creerPointage()">
+          <div class="modal-body">
+            <div class="form-grid">
+              <div class="form-field full-width">
+                <label>Employé <span class="required">*</span></label>
+                <select
+                  name="createEmploye"
+                  required
+                  [ngModel]="createForm().idUtilisateur"
+                  (ngModelChange)="updateCreateFormField('idUtilisateur', $event ? +$event : undefined)">
+                  <option [ngValue]="undefined">-- Sélectionner un employé --</option>
+                  @for (emp of employes(); track emp.idUtilisateur) {
+                    <option [ngValue]="emp.idUtilisateur">
+                      {{ emp.prenom }} {{ emp.nom }} {{ emp.poste ? '(' + emp.poste + ')' : '' }}
+                    </option>
+                  }
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label>Date de travail <span class="required">*</span></label>
+                <input
+                  type="date"
+                  name="createDate"
+                  required
+                  [ngModel]="createForm().dateTravail"
+                  (ngModelChange)="updateCreateFormField('dateTravail', $event)" />
+              </div>
+
+              <div class="form-field">
+                <label>Statut</label>
+                <select
+                  name="createStatut"
+                  [ngModel]="createForm().statutPointage"
+                  (ngModelChange)="updateCreateFormField('statutPointage', $event)">
+                  <option [value]="StatutPointage.PRESENT">Présent</option>
+                  <option [value]="StatutPointage.EN_RETARD">En retard</option>
+                  <option [value]="StatutPointage.ABSENT">Absent</option>
+                  <option [value]="StatutPointage.EN_CONGE">En congé</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label>Heure d'arrivée</label>
+                <input
+                  type="time"
+                  name="createHeureDebut"
+                  [ngModel]="createForm().heureDebut"
+                  (ngModelChange)="updateCreateFormField('heureDebut', $event)" />
+              </div>
+
+              <div class="form-field">
+                <label>Heure de départ</label>
+                <input
+                  type="time"
+                  name="createHeureFin"
+                  [ngModel]="createForm().heureFin"
+                  (ngModelChange)="updateCreateFormField('heureFin', $event)" />
+              </div>
+
+              <div class="form-field full-width">
+                <label>Note / Observation</label>
+                <textarea
+                  name="createDescription"
+                  rows="3"
+                  placeholder="Ex: Intervention terrain matinale, régularisation..."
+                  [ngModel]="createForm().description"
+                  (ngModelChange)="updateCreateFormField('description', $event)"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="closeCreateModal()">
+              Annuler
+            </button>
+            <button type="submit" class="btn-primary" [disabled]="isLoading()">
+              Enregistrer le pointage
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- ==========================================
+       MODALE : MODIFIER UN POINTAGE
+       ========================================== -->
+  @if (showEditModal() && selectedPointage(); as pointage) {
+    <div class="modal-overlay" (click)="closeEditModal()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <span class="material-symbols-outlined">edit_calendar</span>
+            </div>
+            <div>
+              <h2>Modifier le pointage</h2>
+              <p>
+                Employé : <strong>{{ pointage.prenomUtilisateur }} {{ pointage.nomUtilisateur }}</strong>
+              </p>
+            </div>
+          </div>
+
+          <button type="button" class="btn-modal-close" (click)="closeEditModal()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <form (ngSubmit)="modifierPointage()">
+          <div class="modal-body">
+            <div class="form-grid">
+              <div class="form-field">
+                <label>Date de travail <span class="required">*</span></label>
+                <input
+                  type="date"
+                  name="editDate"
+                  required
+                  [ngModel]="editForm().dateTravail"
+                  (ngModelChange)="updateEditFormField('dateTravail', $event)" />
+              </div>
+
+              <div class="form-field">
+                <label>Statut</label>
+                <select
+                  name="editStatut"
+                  [ngModel]="editForm().statutPointage"
+                  (ngModelChange)="updateEditFormField('statutPointage', $event)">
+                  <option [value]="StatutPointage.PRESENT">Présent</option>
+                  <option [value]="StatutPointage.EN_RETARD">En retard</option>
+                  <option [value]="StatutPointage.ABSENT">Absent</option>
+                  <option [value]="StatutPointage.EN_CONGE">En congé</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label>Heure d'arrivée</label>
+                <input
+                  type="time"
+                  name="editHeureDebut"
+                  [ngModel]="editForm().heureDebut"
+                  (ngModelChange)="updateEditFormField('heureDebut', $event)" />
+              </div>
+
+              <div class="form-field">
+                <label>Heure de départ</label>
+                <input
+                  type="time"
+                  name="editHeureFin"
+                  [ngModel]="editForm().heureFin"
+                  (ngModelChange)="updateEditFormField('heureFin', $event)" />
+              </div>
+
+              <div class="form-field full-width">
+                <label>Note / Observation</label>
+                <textarea
+                  name="editDescription"
+                  rows="3"
+                  placeholder="Motif de la modification ou observation..."
+                  [ngModel]="editForm().description"
+                  (ngModelChange)="updateEditFormField('description', $event)"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn-secondary" (click)="closeEditModal()">
+              Annuler
+            </button>
+            <button type="submit" class="btn-primary" [disabled]="isLoading()">
+              Enregistrer les modifications
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
 </div>
-
-
-
-<!-- ============================================ -->
-<!-- MODAL CRÉATION -->
-<!-- ============================================ -->
-
-@if (showCreateModal()) {
-  <div class="modal-overlay" (click)="closeCreateModal()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-
-      <div class="modal-header">
-        <h2><span class="material-symbols-outlined md-36 cl-dark">add</span> Créer un pointage</h2>
-        <button class="btn-close" (click)="closeCreateModal()">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="form-grid">
-
-          <div class="form-field">
-            <label>Employé *</label>
-            <select
-              [value]="createForm().idUtilisateur || ''"
-              (change)="updateCreateFormField('idUtilisateur', +$any($event.target).value)">
-              <option value="">Sélectionner un employé</option>
-              @for (emp of employes(); track emp.idUtilisateur) {
-                <option [value]="emp.idUtilisateur">
-                  {{ emp.nom }} {{ emp.prenom }} ({{ emp.poste }})
-                </option>
-              }
-            </select>
-          </div>
-
-          <div class="form-field">
-            <label>Date *</label>
-            <input
-              type="date"
-              [value]="createForm().dateTravail"
-              (change)="updateCreateFormField('dateTravail', $any($event.target).value)" />
-          </div>
-
-          <div class="form-field">
-            <label>Heure début</label>
-            <input
-              type="time"
-              [value]="createForm().heureDebut || ''"
-              (change)="updateCreateFormField('heureDebut', $any($event.target).value || undefined)" />
-          </div>
-
-          <div class="form-field">
-            <label>Heure fin</label>
-            <input
-              type="time"
-              [value]="createForm().heureFin || ''"
-              (change)="updateCreateFormField('heureFin', $any($event.target).value || undefined)" />
-          </div>
-
-          <div class="form-field">
-            <label>Statut</label>
-            <select
-              [value]="createForm().statutPointage"
-              (change)="updateCreateFormField('statutPointage', $any($event.target).value)">
-              <option [value]="StatutPointage.PRESENT">Présent</option>
-              <option [value]="StatutPointage.ABSENT">Absent</option>
-              <option [value]="StatutPointage.EN_RETARD">En retard</option>
-              <option [value]="StatutPointage.EN_CONGE">En congé</option>
-            </select>
-          </div>
-
-          <div class="form-field full-width">
-            <label>Description</label>
-            <textarea
-              rows="3"
-              [value]="createForm().description || ''"
-              (input)="updateCreateFormField('description', $any($event.target).value)"
-              placeholder="Remarques..."></textarea>
-          </div>
-
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button class="btn-cancel" (click)="closeCreateModal()">
-          Annuler
-        </button>
-        <button
-          class="btn-save"
-          (click)="creerPointage()"
-          [disabled]="isLoading()">
-          {{ isLoading() ? 'Création...' : 'Créer' }}
-        </button>
-      </div>
-
-    </div>
-  </div>
-}
-
-<!-- ============================================ -->
-<!-- MODAL ÉDITION -->
-<!-- ============================================ -->
-
-@if (showEditModal() && selectedPointage(); as pointage) {
-  <div class="modal-overlay" (click)="closeEditModal()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-
-      <div class="modal-header">
-        <h2><span class="material-symbols-outlined md-36 cl-white">edit</span> Modifier le pointage</h2>
-        <button class="btn-close" (click)="closeEditModal()">✕</button>
-      </div>
-
-      <div class="modal-body">
-        <div class="employee-info-modal">
-          <strong>{{ pointage.nomUtilisateur }} {{ pointage.prenomUtilisateur }}</strong>
-          <span> - {{ pointage.dateTravail | date: 'dd/MM/yyyy' }}</span>
-        </div>
-
-        <div class="form-grid">
-
-          <div class="form-field">
-            <label>Heure début</label>
-            <input
-              type="time"
-              [value]="editForm().heureDebut || ''"
-              (change)="updateEditFormField('heureDebut', $any($event.target).value || undefined)" />
-          </div>
-
-          <div class="form-field">
-            <label>Heure fin</label>
-            <input
-              type="time"
-              [value]="editForm().heureFin || ''"
-              (change)="updateEditFormField('heureFin', $any($event.target).value || undefined)" />
-          </div>
-
-          <div class="form-field">
-            <label>Statut</label>
-            <select
-              [value]="editForm().statutPointage"
-              (change)="updateEditFormField('statutPointage', $any($event.target).value)">
-              <option [value]="StatutPointage.PRESENT">Présent</option>
-              <option [value]="StatutPointage.ABSENT">Absent</option>
-              <option [value]="StatutPointage.EN_RETARD">En retard</option>
-              <option [value]="StatutPointage.EN_CONGE">En congé</option>
-            </select>
-          </div>
-
-          <div class="form-field full-width">
-            <label>Description</label>
-            <textarea
-              rows="3"
-              [value]="editForm().description || ''"
-              (input)="updateEditFormField('description', $any($event.target).value)"
-              placeholder="Remarques..."></textarea>
-          </div>
-
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <button class="btn-cancel" (click)="closeEditModal()">
-          Annuler
-        </button>
-        <button
-          class="btn-save"
-          (click)="modifierPointage()"
-          [disabled]="isLoading()">
-          {{ isLoading() ? 'Modification...' : 'Modifier' }}
-        </button>
-      </div>
-
-    </div>
-  </div>
-}

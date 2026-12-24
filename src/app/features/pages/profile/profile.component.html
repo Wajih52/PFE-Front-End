@@ -1,290 +1,538 @@
 <!-- src/app/features/pages/profile/profile.component.html -->
 
-<div class="profile-container">
+<div class="profile-page" [ngClass]="profileThemeClass">
+  <div class="profile-inner">
 
-  <!-- Header avec photo -->
-  <div class="profile-header">
-    <div class="avatar-section">
-      <div class="avatar-large">
-        <img *ngIf="previewImage" [src]="previewImage" alt="Photo de profil">
-        <div *ngIf="!previewImage" class="avatar-placeholder">
-          {{ getUserInitials() }}
-        </div>
-
-        <!-- Loader pendant upload -->
-        <div *ngIf="isLoadingImage" class="avatar-loader">
-          <div class="spinner"></div>
-        </div>
+    @if (isLoading && !user) {
+      <div class="loading-card">
+        <div class="spinner spinner-theme"></div>
+        <p>Chargement de votre profil...</p>
       </div>
+    } @else {
 
-      <input type="file" #fileInput (change)="onFileSelect($event)" accept="image/*" hidden>
+      <!-- ================= HEADER ADAPTATIF ================= -->
+      <header class="profile-header">
+        <div class="header-decor" aria-hidden="true"></div>
 
-      <div class="avatar-buttons">
-        <button class="btn-upload" (click)="fileInput.click()" [disabled]="isLoadingImage">
-          <span class="material-symbols-outlined  cl-dark">image</span> {{ previewImage ? 'Changer' : 'Ajouter' }} photo
-        </button>
-        <button
-          *ngIf="previewImage"
-          class="btn-delete-image"
-          (click)="deleteImage()"
-          [disabled]="isLoadingImage"
-        >
-          <span class="material-symbols-outlined  cl-white">delete</span> Supprimer
-        </button>
-      </div>
+        <div class="avatar-section">
+          <div class="avatar-large">
+            @if (previewImage && !imageLoadError) {
+              <img
+                [src]="previewImage"
+                [alt]="(user?.prenom || '') + ' ' + (user?.nom || 'Profil')"
+                (error)="onImageError()" />
+            } @else {
+              <div class="avatar-placeholder">{{ getUserInitials() }}</div>
+            }
 
+            @if (isLoadingImage) {
+              <div class="avatar-loader">
+                <div class="spinner"></div>
+              </div>
+            }
+          </div>
 
-    </div>
-
-    <div class="user-info">
-      <h1>{{ user?.prenom }} {{ user?.nom }}</h1>
-      <p class="email">{{ user?.email }}</p>
-      <p class="code">Code: {{ user?.codeUtilisateur }}</p>
-      <div class="roles">
-        <span *ngFor="let role of user?.roles" class="role-badge">{{ role }}</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Messages -->
-  <div class="alert alert-success" *ngIf="successMessage">
-    {{ successMessage }}
-  </div>
-  <div class="alert alert-error" *ngIf="errorMessage">
-    {{ errorMessage }}
-  </div>
-
-  <!-- Card Informations -->
-  <div class="card">
-    <div class="card-header">
-      <h2><span class="material-symbols-outlined  cl-dark">assignment</span> Informations personnelles</h2>
-      <button
-        class="btn-edit"
-        (click)="toggleEditProfile()"
-        *ngIf="!isEditingProfile"
-      >
-        <span class="material-symbols-outlined  cl-white">edit</span> Modifier
-      </button>
-      <button
-        class="btn-cancel"
-        (click)="toggleEditProfile(); profileForm.patchValue(user)"
-        *ngIf="isEditingProfile"
-      >
-        <span class="material-symbols-outlined  cl-white">close</span> Annuler
-      </button>
-    </div>
-
-    <form [formGroup]="profileForm" (ngSubmit)="updateProfile()">
-      <div class="form-row">
-        <div class="form-group">
-          <label>Nom <span class="required">*</span></label>
           <input
-            formControlName="nom"
-            [readonly]="!isEditingProfile"
-            [class.error]="hasError('profile', 'nom')"
-          >
-          <span class="error-text" *ngIf="hasError('profile', 'nom')">
-            Nom obligatoire (min 2 caractères)
+            type="file"
+            #fileInput
+            (change)="onFileSelect($event)"
+            accept="image/*"
+            hidden />
+
+          <div class="avatar-buttons">
+            <button
+              type="button"
+              class="btn-avatar-upload"
+              (click)="fileInput.click()"
+              [disabled]="isLoadingImage">
+              <span class="material-symbols-outlined">photo_camera</span>
+              <span>{{ previewImage && !imageLoadError ? 'Changer' : 'Ajouter' }}</span>
+            </button>
+
+            @if (previewImage && !imageLoadError) {
+              <button
+                type="button"
+                class="btn-avatar-delete"
+                (click)="deleteImage()"
+                [disabled]="isLoadingImage"
+                title="Supprimer la photo">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="user-info">
+          <div class="identity-top-row">
+            <span class="space-pill">
+              <span class="material-symbols-outlined">{{ spaceIcon }}</span>
+              <span>Profil</span>
+            </span>
+
+            @if (user?.codeUtilisateur) {
+              <span class="code-pill">{{ user.codeUtilisateur }}</span>
+            }
+
+            @if (user?.statut) {
+              <span class="statut-pill" [ngClass]="getStatutClass(user.statut)">
+                <span class="statut-dot"></span>
+                {{ getStatutLabel(user.statut) }}
+              </span>
+            }
+          </div>
+
+          <h1>{{ user?.prenom }} {{ user?.nom }}</h1>
+          <p class="space-subtitle">{{ spaceSubtitle }}</p>
+
+          <div class="meta-contacts">
+            @if (user?.pseudo) {
+              <span class="meta-item">
+                <span class="material-symbols-outlined">alternate_email</span>
+                {{ user.pseudo }}
+              </span>
+            }
+            @if (user?.email) {
+              <span class="meta-item">
+                <span class="material-symbols-outlined">mail</span>
+                {{ user.email }}
+              </span>
+            }
+            @if (user?.telephone) {
+              <span class="meta-item">
+                <span class="material-symbols-outlined">call</span>
+                {{ user.telephone }}
+              </span>
+            }
+            @if (user?.poste) {
+              <span class="meta-item">
+                <span class="material-symbols-outlined">work</span>
+                {{ user.poste }}
+              </span>
+            }
+          </div>
+
+          @if (normalizedRoles.length > 0) {
+            <div class="roles">
+              @for (role of normalizedRoles; track role) {
+                <span class="role-badge" [ngClass]="getRoleBadgeClass(role)">
+                  {{ role }}
+                </span>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn-logout-hero"
+            (click)="logout()"
+            [disabled]="isLoggingOut">
+            <span class="material-symbols-outlined">logout</span>
+            <span>{{ isLoggingOut ? 'Déconnexion...' : 'Déconnexion' }}</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ================= ALERTES ================= -->
+      @if (successMessage) {
+        <div class="alert alert-success" role="status">
+          <span class="material-symbols-outlined">check_circle</span>
+          <span class="alert-text">{{ successMessage }}</span>
+          <button type="button" class="alert-close" (click)="clearMessages()" aria-label="Fermer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      }
+
+      @if (errorMessage) {
+        <div class="alert alert-error" role="alert">
+          <span class="material-symbols-outlined">error</span>
+          <span class="alert-text">{{ errorMessage }}</span>
+          <button type="button" class="alert-close" (click)="clearMessages()" aria-label="Fermer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      }
+
+      <!-- ================= CARD 1 : INFORMATIONS PERSONNELLES ================= -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="section-icon">
+              <span class="material-symbols-outlined">person</span>
+            </span>
+            <div>
+              <h2>Informations personnelles</h2>
+              <p class="card-desc">
+                {{ isEditingProfile ? 'Modifiez vos champs puis enregistrez' : 'Consultez ou mettez à jour vos coordonnées' }}
+              </p>
+            </div>
+          </div>
+
+          @if (!isEditingProfile) {
+            <button type="button" class="btn-edit" (click)="toggleEditProfile()">
+              <span class="material-symbols-outlined">edit</span>
+              <span>Modifier</span>
+            </button>
+          } @else {
+            <button type="button" class="btn-cancel" (click)="cancelEditProfile()">
+              <span class="material-symbols-outlined">close</span>
+              <span>Annuler</span>
+            </button>
+          }
+        </div>
+
+        <form [formGroup]="profileForm" (ngSubmit)="updateProfile()">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="profile-nom">Nom <span class="required">*</span></label>
+              <input
+                id="profile-nom"
+                type="text"
+                formControlName="nom"
+                [readonly]="!isEditingProfile"
+                [class.error]="hasError('profile', 'nom')"
+                placeholder="Votre nom" />
+              @if (hasError('profile', 'nom')) {
+                <span class="error-text">Nom obligatoire (minimum 2 caractères)</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="profile-prenom">Prénom <span class="required">*</span></label>
+              <input
+                id="profile-prenom"
+                type="text"
+                formControlName="prenom"
+                [readonly]="!isEditingProfile"
+                [class.error]="hasError('profile', 'prenom')"
+                placeholder="Votre prénom" />
+              @if (hasError('profile', 'prenom')) {
+                <span class="error-text">Prénom obligatoire (minimum 2 caractères)</span>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="profile-pseudo">Pseudo <span class="required">*</span></label>
+              <input
+                id="profile-pseudo"
+                type="text"
+                formControlName="pseudo"
+                [readonly]="!isEditingProfile"
+                [class.error]="hasError('profile', 'pseudo')"
+                placeholder="Nom d'utilisateur" />
+              @if (hasError('profile', 'pseudo')) {
+                <span class="error-text">Pseudo obligatoire (minimum 3 caractères)</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="profile-email">Email <span class="required">*</span></label>
+              <input
+                id="profile-email"
+                type="email"
+                formControlName="email"
+                [readonly]="!isEditingProfile"
+                [class.error]="hasError('profile', 'email')"
+                placeholder="exemple@domaine.com" />
+              @if (hasError('profile', 'email')) {
+                <span class="error-text">Email obligatoire et valide</span>
+              }
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="profile-telephone">Téléphone <span class="required">*</span></label>
+              <input
+                id="profile-telephone"
+                type="number"
+                formControlName="telephone"
+                [readonly]="!isEditingProfile"
+                [class.error]="hasError('profile', 'telephone')"
+                placeholder="Ex: 22123456" />
+              @if (hasError('profile', 'telephone')) {
+                <span class="error-text">Téléphone obligatoire</span>
+              }
+            </div>
+
+            <div class="form-group">
+              <label for="profile-genre">Genre</label>
+              <select id="profile-genre" formControlName="genre">
+                <option value="">Non spécifié</option>
+                <option value="Homme">Homme</option>
+                <option value="Femme">Femme</option>
+                <option value="Autre">Autre</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="profile-adresse">Adresse</label>
+            <input
+              id="profile-adresse"
+              type="text"
+              formControlName="adresse"
+              [readonly]="!isEditingProfile"
+              placeholder="Votre adresse complète" />
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label for="profile-bio">Bio</label>
+              <small class="char-counter">{{ bioLength }}/500</small>
+            </div>
+            <textarea
+              id="profile-bio"
+              formControlName="bio"
+              [readonly]="!isEditingProfile"
+              rows="3"
+              placeholder="Parlez-nous brièvement de vous..."></textarea>
+          </div>
+
+          @if (isEditingProfile) {
+            <div class="form-actions">
+              <button type="button" class="btn-outline-secondary" (click)="cancelEditProfile()">
+                Annuler
+              </button>
+              <button
+                type="submit"
+                class="btn-save"
+                [disabled]="isLoadingProfile || profileForm.invalid">
+                <span class="material-symbols-outlined">
+                  {{ isLoadingProfile ? 'hourglass_top' : 'save' }}
+                </span>
+                <span>{{ isLoadingProfile ? 'Enregistrement...' : 'Enregistrer les modifications' }}</span>
+              </button>
+            </div>
+          }
+        </form>
+      </section>
+
+      <!-- ================= CARD 2 : SÉCURITÉ ================= -->
+      <section class="card">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="section-icon">
+              <span class="material-symbols-outlined">lock</span>
+            </span>
+            <div>
+              <h2>Sécurité &amp; mot de passe</h2>
+              <p class="card-desc">Protégez l'accès à votre compte avec un mot de passe robuste</p>
+            </div>
+          </div>
+
+          @if (!isEditingPassword) {
+            <button type="button" class="btn-edit" (click)="toggleEditPassword()">
+              <span class="material-symbols-outlined">key</span>
+              <span>Changer mot de passe</span>
+            </button>
+          } @else {
+            <button type="button" class="btn-cancel" (click)="cancelEditPassword()">
+              <span class="material-symbols-outlined">close</span>
+              <span>Annuler</span>
+            </button>
+          }
+        </div>
+
+        @if (isEditingPassword) {
+          <form [formGroup]="passwordForm" (ngSubmit)="changePassword()">
+            <div class="form-group">
+              <label for="old-pwd">Ancien mot de passe <span class="required">*</span></label>
+              <div class="input-password-wrap">
+                <input
+                  id="old-pwd"
+                  [type]="showOldPassword ? 'text' : 'password'"
+                  formControlName="ancienMotDePasse"
+                  placeholder="Votre mot de passe actuel"
+                  [class.error]="hasError('password', 'ancienMotDePasse')" />
+                <button
+                  type="button"
+                  class="btn-eye"
+                  (click)="showOldPassword = !showOldPassword"
+                  [attr.aria-label]="showOldPassword ? 'Masquer' : 'Afficher'">
+                  <span class="material-symbols-outlined">
+                    {{ showOldPassword ? 'visibility_off' : 'visibility' }}
+                  </span>
+                </button>
+              </div>
+              @if (hasError('password', 'ancienMotDePasse')) {
+                <span class="error-text">Ancien mot de passe obligatoire</span>
+              }
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="new-pwd">Nouveau mot de passe <span class="required">*</span></label>
+                <div class="input-password-wrap">
+                  <input
+                    id="new-pwd"
+                    [type]="showNewPassword ? 'text' : 'password'"
+                    formControlName="nouveauMotDePasse"
+                    placeholder="Minimum 8 caractères"
+                    [class.error]="hasError('password', 'nouveauMotDePasse')" />
+                  <button
+                    type="button"
+                    class="btn-eye"
+                    (click)="showNewPassword = !showNewPassword"
+                    [attr.aria-label]="showNewPassword ? 'Masquer' : 'Afficher'">
+                    <span class="material-symbols-outlined">
+                      {{ showNewPassword ? 'visibility_off' : 'visibility' }}
+                    </span>
+                  </button>
+                </div>
+                @if (getError('password', 'nouveauMotDePasse', 'required')) {
+                  <span class="error-text">Nouveau mot de passe obligatoire</span>
+                }
+                @if (getError('password', 'nouveauMotDePasse', 'minlength')) {
+                  <span class="error-text">Minimum 8 caractères requis</span>
+                }
+                @if (getError('password', 'nouveauMotDePasse', 'pattern')) {
+                  <span class="error-text">
+                    Doit contenir majuscule, minuscule, chiffre et caractère spécial
+                  </span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="confirm-pwd">Confirmer le mot de passe <span class="required">*</span></label>
+                <div class="input-password-wrap">
+                  <input
+                    id="confirm-pwd"
+                    [type]="showConfirmPassword ? 'text' : 'password'"
+                    formControlName="confirmMotDePasse"
+                    placeholder="Retapez le nouveau mot de passe"
+                    [class.error]="hasError('password', 'confirmMotDePasse')" />
+                  <button
+                    type="button"
+                    class="btn-eye"
+                    (click)="showConfirmPassword = !showConfirmPassword"
+                    [attr.aria-label]="showConfirmPassword ? 'Masquer' : 'Afficher'">
+                    <span class="material-symbols-outlined">
+                      {{ showConfirmPassword ? 'visibility_off' : 'visibility' }}
+                    </span>
+                  </button>
+                </div>
+                @if (hasError('password', 'confirmMotDePasse')) {
+                  <span class="error-text">Confirmation obligatoire</span>
+                }
+                @if (
+                  passwordForm.get('confirmMotDePasse')?.value &&
+                  !passwordChecks.matches
+                  ) {
+                  <span class="error-text">Les mots de passe ne correspondent pas</span>
+                }
+              </div>
+            </div>
+
+            <div class="password-requirements">
+              <p class="req-title">Critères de sécurité</p>
+              <ul class="req-grid">
+                <li [class.valid]="passwordChecks.minLength">
+                  <span class="material-symbols-outlined">
+                    {{ passwordChecks.minLength ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Au moins 8 caractères
+                </li>
+                <li [class.valid]="passwordChecks.hasUpper">
+                  <span class="material-symbols-outlined">
+                    {{ passwordChecks.hasUpper ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Une lettre majuscule
+                </li>
+                <li [class.valid]="passwordChecks.hasLower">
+                  <span class="material-symbols-outlined">
+                    {{ passwordChecks.hasLower ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Une lettre minuscule
+                </li>
+                <li [class.valid]="passwordChecks.hasNumber">
+                  <span class="material-symbols-outlined">
+                    {{ passwordChecks.hasNumber ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Un chiffre
+                </li>
+                <li [class.valid]="passwordChecks.hasSpecial">
+                  <span class="material-symbols-outlined">
+                    {{ passwordChecks.hasSpecial ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Un caractère spécial (&#64;$!%*?&amp;.#_-)
+                </li>
+                <li [class.valid]="passwordChecks.matches">
+                  <span class="material-symbols-outlined">
+                    {{ passwordChecks.matches ? 'check_circle' : 'radio_button_unchecked' }}
+                  </span>
+                  Confirmation identique
+                </li>
+              </ul>
+            </div>
+
+            <div class="form-actions">
+              <button type="button" class="btn-outline-secondary" (click)="cancelEditPassword()">
+                Annuler
+              </button>
+              <button
+                type="submit"
+                class="btn-save"
+                [disabled]="isLoadingPassword || passwordForm.invalid || !passwordChecks.matches">
+                <span class="material-symbols-outlined">
+                  {{ isLoadingPassword ? 'hourglass_top' : 'verified_user' }}
+                </span>
+                <span>{{ isLoadingPassword ? 'Modification...' : 'Mettre à jour le mot de passe' }}</span>
+              </button>
+            </div>
+          </form>
+        } @else {
+          <div class="info-banner">
+            <span class="material-symbols-outlined">lightbulb</span>
+            <span>
+              Changez régulièrement votre mot de passe et évitez de le réutiliser sur d'autres services.
+            </span>
+          </div>
+        }
+      </section>
+
+      <!-- ================= CARD 3 : ZONE CRITIQUE ================= -->
+      <section class="danger-zone">
+        <div class="danger-header">
+          <span class="danger-icon">
+            <span class="material-symbols-outlined">warning</span>
           </span>
+          <div>
+            <h3>Zone critique</h3>
+            <p>Ces actions nécessitent une confirmation par mot de passe et entraînent une déconnexion immédiate.</p>
+          </div>
         </div>
 
-        <div class="form-group">
-          <label>Prénom <span class="required">*</span></label>
-          <input
-            formControlName="prenom"
-            [readonly]="!isEditingProfile"
-            [class.error]="hasError('profile', 'prenom')"
-          >
-          <span class="error-text" *ngIf="hasError('profile', 'prenom')">
-            Prénom obligatoire (min 2 caractères)
-          </span>
+        <div class="danger-actions">
+          <div class="danger-row">
+            <div class="danger-row-text">
+              <strong>Désactiver mon compte</strong>
+              <span>Votre compte sera suspendu temporairement. Vous pourrez le réactiver lors de votre prochaine connexion.</span>
+            </div>
+            <button type="button" class="btn-deactivate" (click)="deactivateAccount()">
+              <span class="material-symbols-outlined">block</span>
+              <span>Désactiver</span>
+            </button>
+          </div>
+
+          <div class="danger-divider"></div>
+
+          <div class="danger-row">
+            <div class="danger-row-text">
+              <strong>Supprimer mon compte</strong>
+              <span>Votre compte sera archivé et vous ne pourrez plus vous reconnecter par la suite.</span>
+            </div>
+            <button type="button" class="btn-danger" (click)="supprimerAccount()">
+              <span class="material-symbols-outlined">delete_forever</span>
+              <span>Supprimer</span>
+            </button>
+          </div>
         </div>
-      </div>
-
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Pseudo <span class="required">*</span></label>
-          <input
-            formControlName="pseudo"
-            [readonly]="!isEditingProfile"
-            [class.error]="hasError('profile', 'pseudo')"
-          >
-          <span class="error-text" *ngIf="hasError('profile', 'pseudo')">
-      Pseudo obligatoire (min 3 caractères)
-    </span>
-        </div>
-
-        <div class="form-group">
-          <label>Email <span class="required">*</span></label>
-          <input
-            type="email"
-            formControlName="email"
-            [readonly]="!isEditingProfile"
-            [class.error]="hasError('profile', 'email')"
-          >
-          <span class="error-text" *ngIf="hasError('profile', 'email')">
-      Email obligatoire et valide
-    </span>
-        </div>
-      </div>
-      <div class="form-group">
-        <label>Genre</label>
-        <select formControlName="genre">
-          <option value="">Non spécifié</option>
-          <option value="Homme">Homme</option>
-          <option value="Femme">Femme</option>
-          <option value="Autre">Autre</option>
-        </select>
-      </div>
-
-
-      <div class="form-row">
-        <div class="form-group">
-          <label>Téléphone <span class="required">*</span></label>
-          <input
-            type="number"
-            formControlName="telephone"
-            [readonly]="!isEditingProfile"
-            [class.error]="hasError('profile', 'telephone')"
-          >
-          <span class="error-text" *ngIf="hasError('profile', 'telephone')">
-            Téléphone obligatoire
-          </span>
-        </div>
-
-        <div class="form-group">
-          <label>Adresse</label>
-          <input
-            formControlName="adresse"
-            [readonly]="!isEditingProfile"
-          >
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label>Bio</label>
-        <textarea
-          formControlName="bio"
-          [readonly]="!isEditingProfile"
-          rows="3"
-          placeholder="Parlez-nous de vous..."
-        ></textarea>
-        <small>{{ profileForm.value.bio?.length || 0 }}/500 caractères</small>
-      </div>
-
-      <button
-        *ngIf="isEditingProfile"
-        type="submit"
-        class="btn-save"
-        [disabled]="isLoadingProfile || profileForm.invalid"
-      >
-        {{ isLoadingProfile ? '💾 Enregistrement...' : ' Enregistrer' }}
-      </button>
-    </form>
+      </section>
+    }
   </div>
-
-  <!-- Card Sécurité -->
-  <div class="card">
-    <div class="card-header">
-      <h2><span class="material-symbols-outlined  cl-dark">security</span> Sécurité</h2>
-      <button
-        class="btn-edit"
-        (click)="isEditingPassword = !isEditingPassword"
-        *ngIf="!isEditingPassword"
-      >
-        <span class="material-symbols-outlined  cl-white">key</span> Changer mot de passe
-      </button>
-      <button
-        class="btn-cancel"
-        (click)="isEditingPassword = false; passwordForm.reset()"
-        *ngIf="isEditingPassword"
-      >
-        <span class="material-symbols-outlined  cl-white">close</span> Annuler
-      </button>
-    </div>
-
-    <form *ngIf="isEditingPassword" [formGroup]="passwordForm" (ngSubmit)="changePassword()">
-      <div class="form-group">
-        <label>Ancien mot de passe <span class="required">*</span></label>
-        <input
-          type="password"
-          formControlName="ancienMotDePasse"
-          placeholder="Votre mot de passe actuel"
-          [class.error]="hasError('password', 'ancienMotDePasse')"
-        >
-        <span class="error-text" *ngIf="hasError('password', 'ancienMotDePasse')">
-          Ancien mot de passe obligatoire
-        </span>
-      </div>
-
-      <div class="form-group">
-        <label>Nouveau mot de passe <span class="required">*</span></label>
-        <input
-          type="password"
-          formControlName="nouveauMotDePasse"
-          placeholder="Minimum 8 caractères"
-          [class.error]="hasError('password', 'nouveauMotDePasse')"
-        >
-        <span class="error-text" *ngIf="getError('password', 'nouveauMotDePasse','minLength')">
-          Minimum 8 caractères
-        </span>
-        <span class="error-text" *ngIf="getError('password', 'nouveauMotDePasse','pattern')">
-         Le mot de passe doit contenir: 1 majuscule, 1 minuscule, 1 chiffre, 1 caractère spécial
-        </span>
-      </div>
-
-      <div class="form-group">
-        <label>Confirmer le mot de passe <span class="required">*</span></label>
-        <input
-          type="password"
-          formControlName="confirmMotDePasse"
-          placeholder="Retapez le nouveau mot de passe"
-          [class.error]="hasError('password', 'confirmMotDePasse')"
-        >
-        <span class="error-text" *ngIf="hasError('password', 'confirmMotDePasse')">
-          Confirmation obligatoire
-        </span>
-      </div>
-
-      <div class="password-requirements">
-        <p><strong>Votre mot de passe doit contenir :</strong></p>
-        <ul>
-          <li>Au moins 8 caractères</li>
-          <li>Une lettre majuscule et une minuscule</li>
-          <li>Un chiffre et un caractère spécial</li>
-        </ul>
-      </div>
-
-      <button
-        type="submit"
-        class="btn-save"
-        [disabled]="isLoadingPassword || passwordForm.invalid"
-      >
-        {{ isLoadingPassword ? '🔄 Modification...' : 'Modifier ' }}
-      </button>
-    </form>
-
-    <p *ngIf="!isEditingPassword" class="info-text">
-      <span class="material-symbols-outlined  cl-dark">lightbulb</span> Changez régulièrement votre mot de passe pour plus de sécurité
-    </p>
-  </div>
-
-  <div class="danger-zone">
-    <h3> Zone Critique</h3>
-    <p>La désactivation de votre compte vous déconnectera immédiatement.</p>
-    <div>
-    <button class="btn-info" (click)="deactivateAccount()">
-      <span class="material-symbols-outlined  cl-white">block</span> Désactiver mon compte
-    </button>
-    </div>
-    <br>
-
-    <div>
-    <button class="btn-danger" (click)="supprimerAccount()">
-      <span class="material-symbols-outlined  cl-white">delete</span> Supprimer mon compte
-    </button>
-    </div>
-  </div>
-
 </div>

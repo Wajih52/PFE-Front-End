@@ -1,36 +1,315 @@
-<!-- src/app/features/auth/pages/first-login/first-login.component.html -->
+<div class="auth-page">
+  <!-- ==================== PANNEAU GAUCHE ==================== -->
+  <aside
+    class="visual-panel"
+    [class.is-paused]="isShowcasePaused"
+    (mousemove)="onVisualMouseMove($event)"
+    (mouseenter)="onVisualMouseEnter()"
+    (mouseleave)="onVisualMouseLeave()"
+    aria-label="Présentation visuelle Elegant Hive">
 
-<div class="first-login-container">
-  <div class="first-login-card">
-
-    <div class="logo-section">
-      <div class="logo-circle"><span class="material-symbols-outlined md-48 cl-dark">login</span></div>
-      <h1>Activation de votre compte</h1>
-      <p *ngIf="isLoading">Préparation de votre espace en cours...</p>
-      <p *ngIf="hasError" style="color: #dc3545; font-weight: bold;">Échec de l'activation</p>
+    <!-- Carrousel Ken Burns -->
+    <div class="slides-stack" aria-hidden="true">
+      @for (slide of slides; track slide.image; let i = $index) {
+        <div
+          class="visual-slide"
+          [class.active]="i === currentSlideIndex">
+          @if (!slide.imageFailed) {
+            <img
+              [src]="slide.image"
+              [alt]="slide.title"
+              class="slide-image"
+              (error)="onSlideImageError(slide)" />
+          }
+        </div>
+      }
+      <div class="visual-scrim"></div>
     </div>
 
-    <!-- Section visible pendant la vérification -->
-    <ng-container *ngIf="isLoading">
-      <div class="loading-section">
-        <div class="spinner"></div>
-        <p>Vérification de la validité du lien sécurisé...</p>
+    <!-- Couche artistique : halos, anneaux orbitaux & poussière dorée -->
+    <div class="art-layer" aria-hidden="true">
+      <div class="glow-orb orb-top"></div>
+      <div class="glow-orb orb-bottom"></div>
+
+      <div
+        class="orbital-group"
+        [style.transform]="'translate(-50%, -50%) translate3d(' + parallaxX + 'px, ' + parallaxY + 'px, 0px)'">
+        <div class="orbital-ring ring-outer"></div>
+        <div class="orbital-ring ring-inner"></div>
+        <div class="orbital-diamond"></div>
       </div>
 
-      <div class="info-section">
-        <div class="info-box">
-          <span class="icon"><span class="material-symbols-outlined cl-warning">warning</span></span>
-          <p>Veuillez patienter pendant l'authentification de votre accès.</p>
+      <div class="particles-field">
+        @for (particle of particles; track $index) {
+          <span
+            class="gold-particle"
+            [style.left.%]="particle.left"
+            [style.bottom.%]="particle.bottom"
+            [style.width.px]="particle.size"
+            [style.height.px]="particle.size"
+            [style.animation-duration.s]="particle.duration"
+            [style.animation-delay.s]="particle.delay"
+            [style.--drift]="particle.drift + 'px'">
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- Barre supérieure : Marque & retour accueil -->
+    <div class="visual-top">
+      <a routerLink="/home" class="brand-lockup">
+        <div class="brand-logo-frame">
+          @if (!logoFailed) {
+            <img
+              src="assets/images/logo-elegant-hive.jpg"
+              alt="Elegant Hive"
+              class="brand-logo-img"
+              (error)="logoFailed = true" />
+          } @else {
+            <span class="brand-monogram">EH</span>
+          }
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Elegant Hive</span>
+          <span class="brand-tagline">Événementiel &amp; Prestige</span>
+        </div>
+      </a>
+
+      <a routerLink="/home" class="back-home-chip">
+        <span class="material-symbols-outlined">arrow_back</span>
+      </a>
+    </div>
+
+    <!-- Contenu éditorial synchronisé -->
+    <div class="visual-bottom">
+      <div class="editorial-card">
+        <div class="editorial-quotes">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <div
+              class="editorial-slide"
+              [class.active]="i === currentSlideIndex"
+              [attr.aria-hidden]="i !== currentSlideIndex">
+              <span class="collection-pill">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                {{ slide.badge }}
+              </span>
+              <h2 class="editorial-title">{{ slide.title }}</h2>
+              <p class="editorial-subtitle">{{ slide.subtitle }}</p>
+            </div>
+          }
+        </div>
+
+        <div class="slide-indicators" role="tablist" aria-label="Ambiances visuelles">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <button
+              type="button"
+              class="slide-dot"
+              [class.active]="i === currentSlideIndex"
+              (click)="selectSlide(i)"
+              [attr.aria-label]="'Afficher ' + slide.badge"
+              [attr.aria-selected]="i === currentSlideIndex"
+              role="tab">
+              <span class="dot-fill"></span>
+            </button>
+          }
         </div>
       </div>
-    </ng-container>
 
-    <!-- Section visible si le token est expiré ou invalide -->
-    <div class="error-section" *ngIf="hasError">
-      <div class="error-icon"><span class="material-symbols-outlined cl-warning">error_outline</span></div>
-      <p>{{ errorMessage }}</p>
-      <button class="btn-retry" routerLink="/auth/login">Retour à la connexion</button>
+      <div class="visual-highlights">
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">verified_user</span>
+          Invitation vérifiée
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">schedule</span>
+          Lien valable 24 h
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">shield</span>
+          Accès protégé
+        </span>
+      </div>
     </div>
+  </aside>
 
-  </div>
+  <!-- ==================== PANNEAU DROIT : VÉRIFICATION D'ACTIVATION ==================== -->
+  <main class="form-panel">
+    <div class="form-panel-bg" aria-hidden="true"></div>
+
+    <div class="auth-card">
+      <div class="card-accent-line" aria-hidden="true"></div>
+
+      <!-- Navigation mobile rapide -->
+      <div class="mobile-top-row">
+        <a routerLink="/auth/login" class="mobile-back-link">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour à la connexion</span>
+        </a>
+      </div>
+
+      @if (verificationState === 'checking') {
+        <!-- ==================== ÉTAT 1 : VÉRIFICATION EN COURS ==================== -->
+        <section class="state-view" role="status" aria-live="polite">
+          <div class="checking-orbital" aria-hidden="true">
+            <span class="orbital-loader"></span>
+            <span class="material-symbols-outlined">shield</span>
+          </div>
+
+          <span class="header-eyebrow">Sécurité</span>
+          <h1>Activation de votre compte</h1>
+          <p class="state-desc">
+            Vérification de la validité de votre lien sécurisé en cours...
+          </p>
+
+          <!-- Stepper de progression -->
+          <div class="activation-stepper" aria-label="Étapes d'activation">
+            <div class="step-item active">
+              <span class="step-badge">1</span>
+              <span class="step-label">Vérification du lien</span>
+            </div>
+            <span class="step-connector" aria-hidden="true"></span>
+            <div class="step-item">
+              <span class="step-badge">2</span>
+              <span class="step-label">Mot de passe</span>
+            </div>
+          </div>
+
+          <div class="info-panel">
+            <span class="material-symbols-outlined info-icon">info</span>
+            <p>
+              Veuillez patienter quelques instants pendant l’authentification de votre
+              accès personnel.
+            </p>
+          </div>
+        </section>
+      } @else if (verificationState === 'valid') {
+        <!-- ==================== ÉTAT 2 : LIEN VALIDÉ & REDIRECTION ==================== -->
+        <section class="state-view" role="status" aria-live="polite">
+          <div class="state-emblem success-emblem" aria-hidden="true">
+            <span class="emblem-ring"></span>
+            <span class="material-symbols-outlined">verified</span>
+          </div>
+
+          <span class="header-eyebrow">Lien authentifié</span>
+          <h1>Accès validé !</h1>
+          <p class="state-desc">
+            Votre invitation est confirmée. Nous vous redirigeons vers la création de
+            votre mot de passe.
+          </p>
+
+          <!-- Stepper de progression -->
+          <div class="activation-stepper" aria-label="Étapes d'activation">
+            <div class="step-item done">
+              <span class="step-badge">
+                <span class="material-symbols-outlined">check</span>
+              </span>
+              <span class="step-label">Lien vérifié</span>
+            </div>
+            <span class="step-connector filled" aria-hidden="true"></span>
+            <div class="step-item active">
+              <span class="step-badge">2</span>
+              <span class="step-label">Mot de passe</span>
+            </div>
+          </div>
+
+          <div class="redirect-box">
+            <p>
+              Redirection automatique dans
+              <strong>{{ redirectCountdown }} s</strong>
+            </p>
+            <div class="redirect-progress">
+              <span class="redirect-fill"></span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-submit" (click)="goToCreatePassword()">
+            <span>Continuer maintenant</span>
+            <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+          </button>
+        </section>
+      } @else {
+        <!-- ==================== ÉTAT 3 : LIEN MANQUANT, EXPIRÉ OU ERREUR RÉSEAU ==================== -->
+        <section class="state-view" role="alert">
+          <div class="state-emblem warning-emblem" aria-hidden="true">
+            <span class="emblem-pulse"></span>
+            <span class="material-symbols-outlined">
+              @if (isNetworkError) { wifi_off } @else { link_off }
+            </span>
+          </div>
+
+          <span class="header-eyebrow warning-eyebrow">
+            @if (isNetworkError) {
+              Connexion impossible
+            } @else if (verificationState === 'missing') {
+              Lien manquant
+            } @else {
+              Échec de l’activation
+            }
+          </span>
+
+          <h1>
+            @if (isNetworkError) {
+              Serveur indisponible
+            } @else if (verificationState === 'missing') {
+              Lien d’activation requis
+            } @else {
+              Lien expiré ou invalide
+            }
+          </h1>
+
+          <p class="state-desc">{{ errorMessage }}</p>
+
+          <div class="hint-panel">
+            <span class="material-symbols-outlined hint-icon">
+              @if (isNetworkError) { sync_problem } @else { timer }
+            </span>
+            <p>
+              @if (isNetworkError) {
+                Assurez-vous que votre connexion internet est active, puis relancez la
+                  vérification de votre invitation.
+              } @else {
+                Pour votre sécurité, chaque lien d’invitation est à
+                <strong>usage unique</strong> et expire automatiquement après
+                <strong>24 heures</strong>. En cas d’expiration, contactez votre
+                  administrateur Elegant Hive.
+              }
+            </p>
+          </div>
+
+          <div class="state-actions">
+            @if (isNetworkError) {
+              <button type="button" class="btn-submit" (click)="retryVerification()">
+                <span>Réessayer la vérification</span>
+                <span class="material-symbols-outlined btn-arrow">refresh</span>
+              </button>
+
+              <a routerLink="/auth/login" class="btn-secondary-outline">
+                <span class="material-symbols-outlined">arrow_back</span>
+                <span>Retour à la connexion</span>
+              </a>
+            } @else {
+              <a routerLink="/auth/login" class="btn-submit">
+                <span>Retour à la connexion</span>
+                <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+              </a>
+
+              <a routerLink="/home" class="btn-secondary-outline">
+                <span class="material-symbols-outlined">home</span>
+                <span>Aller à l’accueil</span>
+              </a>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Pied de carte -->
+      <footer class="card-footer">
+        <span class="security-badge">
+          <span class="material-symbols-outlined">shield</span>
+          Activation sécurisée &amp; jeton à usage unique
+        </span>
+        <span class="copyright">© {{ currentYear }} Elegant Hive</span>
+      </footer>
+    </div>
+  </main>
 </div>

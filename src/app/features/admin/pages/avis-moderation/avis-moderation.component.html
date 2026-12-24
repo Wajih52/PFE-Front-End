@@ -1,212 +1,816 @@
 <div class="moderation-container">
-  <h1><span class="material-icons md-48"  >balance</span>
-    Modération des Avis</h1>
+  <!-- En-tête Ardoise & Or -->
+  <header class="admin-header">
+    <div class="header-main">
+      <div class="header-icon">
+        <span class="material-symbols-outlined">gavel</span>
+      </div>
+      <div class="header-text">
+        <div class="title-row">
+          <h1>Modération des avis</h1>
+          @if (compteurs().enAttente > 0) {
+            <span class="pending-pill">
+              <span class="pulse-dot"></span>
+              {{ compteurs().enAttente }} à modérer
+            </span>
+          }
+        </div>
+        <p class="subtitle">
+          Validez, masquez ou supprimez les évaluations clients publiées sur le catalogue en temps réel.
+        </p>
+      </div>
+    </div>
 
-  <!-- Filtres de statut -->
-  <div class="filters">
+    <div class="header-actions">
+      <a routerLink="/admin/avis/statistiques" class="btn-header btn-header-gold">
+        <span class="material-symbols-outlined">analytics</span>
+        <span>Statistiques avis</span>
+      </a>
+      <button
+        type="button"
+        class="btn-header btn-header-ghost"
+        (click)="actualiser()"
+        [disabled]="loading() || refreshing()">
+        <span class="material-symbols-outlined" [class.spin]="refreshing()">refresh</span>
+        <span>Actualiser</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Cartes KPI cliquables -->
+  <section class="kpi-grid" aria-label="Indicateurs de modération">
     <button
-      class="filter-btn"
-      [class.active]="filtreStatut() === 'EN_ATTENTE'"
-      (click)="filtrerPar('EN_ATTENTE')">
-      En attente ({{ compteurs().enAttente }})
-    </button>
-    <button
-      class="filter-btn"
+      type="button"
+      class="kpi-card"
       [class.active]="filtreStatut() === 'TOUS'"
-      (click)="filtrerPar('TOUS')">
-      Tous les avis ({{ compteurs().tous }})
+      (click)="filtrerParStatut('TOUS')">
+      <div class="kpi-icon icon-slate">
+        <span class="material-symbols-outlined">rate_review</span>
+      </div>
+      <div class="kpi-info">
+        <span class="kpi-label">Total des avis</span>
+        <span class="kpi-value">{{ compteurs().total }}</span>
+        <span class="kpi-hint">
+          <span class="star-mini">★</span>
+          {{ compteurs().moyenneGlobale | number:'1.1-1' }} / 5 en moyenne
+        </span>
+      </div>
     </button>
-    <button
-      class="filter-btn"
-      [class.active]="filtreStatut() === 'APPROUVE'"
-      (click)="filtrerPar('APPROUVE')">
-      Approuvés ({{ compteurs().approuves }})
-    </button>
-    <button
-      class="filter-btn"
-      [class.active]="filtreStatut() === 'REJETE'"
-      (click)="filtrerPar('REJETE')">
-      Rejetés ({{ compteurs().rejetes }})
-    </button>
-  </div>
 
-  <!-- Recherche et tri -->
-  <div class="search-filters">
-    <div class="search-group">
-      <div class="search-item">
-        <label>
-          <i class="fas fa-user"></i>
-          Rechercher par client
-        </label>
-        <input
-          type="text"
-          [(ngModel)]="rechercheClient"
-          placeholder="Nom, prénom ou email du client..."
-          class="search-input"
-        />
+    <button
+      type="button"
+      class="kpi-card kpi-attente"
+      [class.active]="filtreStatut() === StatutAvis.EN_ATTENTE"
+      [class.has-alert]="compteurs().enAttente > 0"
+      (click)="filtrerParStatut(StatutAvis.EN_ATTENTE)">
+      <div class="kpi-icon icon-amber">
+        <span class="material-symbols-outlined">schedule</span>
+      </div>
+      <div class="kpi-info">
+        <span class="kpi-label">En attente</span>
+        <span class="kpi-value">{{ compteurs().enAttente }}</span>
+        <span class="kpi-hint">Validation requise</span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="kpi-card kpi-approuve"
+      [class.active]="filtreStatut() === StatutAvis.APPROUVE"
+      (click)="filtrerParStatut(StatutAvis.APPROUVE)">
+      <div class="kpi-icon icon-emerald">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="kpi-info">
+        <span class="kpi-label">Approuvés</span>
+        <span class="kpi-value">{{ compteurs().approuves }}</span>
+        <span class="kpi-hint">{{ compteurs().visibles }} visibles au public</span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="kpi-card kpi-rejete"
+      [class.active]="filtreStatut() === StatutAvis.REJETE"
+      (click)="filtrerParStatut(StatutAvis.REJETE)">
+      <div class="kpi-icon icon-crimson">
+        <span class="material-symbols-outlined">cancel</span>
+      </div>
+      <div class="kpi-info">
+        <span class="kpi-label">Rejetés</span>
+        <span class="kpi-value">{{ compteurs().rejetes }}</span>
+        <span class="kpi-hint">Non publiés</span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="kpi-card kpi-signale"
+      [class.active]="filtreStatut() === StatutAvis.SIGNALE"
+      [class.has-alert]="compteurs().signales > 0"
+      (click)="filtrerParStatut(StatutAvis.SIGNALE)">
+      <div class="kpi-icon icon-orange">
+        <span class="material-symbols-outlined">flag</span>
+      </div>
+      <div class="kpi-info">
+        <span class="kpi-label">Signalés</span>
+        <span class="kpi-value">{{ compteurs().signales }}</span>
+        <span class="kpi-hint">À vérifier</span>
+      </div>
+    </button>
+  </section>
+
+  <!-- Barre de filtres, recherche, tri & bascule de vue -->
+  <section class="filters-panel">
+    <div class="filters-grid">
+      <div class="filter-field">
+        <label for="recherche-client">Client</label>
+        <div class="input-with-icon">
+          <span class="material-symbols-outlined">person_search</span>
+          <input
+            id="recherche-client"
+            type="text"
+            placeholder="Nom, prénom ou e-mail..."
+            [ngModel]="rechercheClient()"
+            (ngModelChange)="changerRechercheClient($event)" />
+        </div>
       </div>
 
-      <div class="search-item">
-        <label>
-          <i class="fas fa-box"></i>
-          Rechercher par produit
-        </label>
-        <input
-          type="text"
-          [(ngModel)]="rechercheProduit"
-          placeholder="Nom ou code du produit..."
-          class="search-input"
-        />
+      <div class="filter-field">
+        <label for="recherche-produit">Produit ou réservation</label>
+        <div class="input-with-icon">
+          <span class="material-symbols-outlined">inventory_2</span>
+          <input
+            id="recherche-produit"
+            type="text"
+            placeholder="Nom, code ou référence..."
+            [ngModel]="rechercheProduit()"
+            (ngModelChange)="changerRechercheProduit($event)" />
+        </div>
       </div>
 
-      <div class="search-item">
-        <label>
-          <i class="fas fa-star"></i>
-          Filtrer par note
-        </label>
-        <select [(ngModel)]="filtreNote" class="search-select">
-          <option [ngValue]="null">Toutes les notes</option>
-          <option [ngValue]="5">5 étoiles</option>
-          <option [ngValue]="4">4 étoiles</option>
-          <option [ngValue]="3">3 étoiles</option>
-          <option [ngValue]="2">2 étoiles</option>
-          <option [ngValue]="1">1 étoile</option>
+      <div class="filter-field">
+        <label for="filtre-note">Note</label>
+        <select
+          id="filtre-note"
+          [ngModel]="filtreNote() ?? ''"
+          (ngModelChange)="changerFiltreNote($event === '' ? null : +$event)">
+          <option value="">Toutes les notes</option>
+          <option value="5">5 étoiles</option>
+          <option value="4">4 étoiles</option>
+          <option value="3">3 étoiles</option>
+          <option value="2">2 étoiles</option>
+          <option value="1">1 étoile</option>
         </select>
       </div>
 
-      <div class="search-item">
-        <label>
-          <i class="fas fa-sort"></i>
-          Trier par
-        </label>
-        <select [(ngModel)]="triSelectionne" class="search-select">
-          <option value="date-desc">Date (plus récent)</option>
-          <option value="date-asc">Date (plus ancien)</option>
-          <option value="note-desc">Note (plus élevée)</option>
-          <option value="note-asc">Note (plus faible)</option>
-          <option value="client-asc">Client (A-Z)</option>
-          <option value="produit-asc">Produit (A-Z)</option>
+      <div class="filter-field">
+        <label for="filtre-visibilite">Visibilité</label>
+        <select
+          id="filtre-visibilite"
+          [ngModel]="filtreVisibilite()"
+          (ngModelChange)="changerFiltreVisibilite($event)">
+          <option value="TOUS">Toutes</option>
+          <option value="VISIBLE">Visibles</option>
+          <option value="MASQUE">Masqués</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="tri-avis">Trier par</label>
+        <select
+          id="tri-avis"
+          [ngModel]="triSelectionne()"
+          (ngModelChange)="changerTri($event)">
+          <option value="date-desc">Plus récents</option>
+          <option value="date-asc">Plus anciens</option>
+          <option value="statut">Priorité modération</option>
+          <option value="note-desc">Note décroissante</option>
+          <option value="note-asc">Note croissante</option>
         </select>
       </div>
     </div>
 
-    <button class="btn-reset" (click)="reinitialiserFiltres()">
-      <i class="fas fa-undo"></i>
-      Réinitialiser
-    </button>
-  </div>
+    <div class="filters-footer">
+      <div class="results-summary">
+        <span class="results-count">
+          <strong>{{ avisFiltres().length }}</strong>
+          avis affiché{{ avisFiltres().length > 1 ? 's' : '' }}
+          @if (avisFiltres().length !== tousLesAvis().length) {
+            <span>sur {{ tousLesAvis().length }}</span>
+          }
+        </span>
 
-  <!-- Résultats -->
+        @if (filtresActifs()) {
+          <button type="button" class="btn-reset" (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            <span>Réinitialiser</span>
+          </button>
+        }
+      </div>
+
+      <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.active]="modeAffichage() === 'cartes'"
+          (click)="changerModeAffichage('cartes')"
+          title="Affichage en cartes">
+          <span class="material-symbols-outlined">view_agenda</span>
+          <span>Cartes</span>
+        </button>
+        <button
+          type="button"
+          class="toggle-btn"
+          [class.active]="modeAffichage() === 'tableau'"
+          (click)="changerModeAffichage('tableau')"
+          title="Affichage en tableau">
+          <span class="material-symbols-outlined">table_rows</span>
+          <span>Tableau</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- États de chargement / erreur / vide -->
   @if (loading()) {
-    <div class="loading">Chargement...</div>
-  } @else if (avisAffiches().length === 0) {
-    <div class="empty-state">
-      Aucun avis ne correspond aux critères de recherche.
+    <div class="state-card">
+      <div class="spinner"></div>
+      <h3>Chargement des avis...</h3>
+      <p>Récupération des évaluations clients en cours.</p>
+    </div>
+  } @else if (errorMessage()) {
+    <div class="state-card error-state">
+      <div class="state-icon">
+        <span class="material-symbols-outlined">error</span>
+      </div>
+      <h3>Chargement interrompu</h3>
+      <p>{{ errorMessage() }}</p>
+      <button type="button" class="btn-primary-gold" (click)="chargerAvis(false)">
+        <span class="material-symbols-outlined">refresh</span>
+        Réessayer
+      </button>
+    </div>
+  } @else if (avisFiltres().length === 0) {
+    <div class="state-card empty-state">
+      <div class="state-icon">
+        <span class="material-symbols-outlined">rate_review</span>
+      </div>
+      <h3>Aucun avis trouvé</h3>
+      <p>
+        @if (filtresActifs()) {
+          Aucun avis ne correspond à vos critères actuels.
+        } @else {
+          Aucun avis client n'a encore été soumis sur la plateforme.
+        }
+      </p>
+      @if (filtresActifs()) {
+        <button type="button" class="btn-primary-gold" (click)="reinitialiserFiltres()">
+          <span class="material-symbols-outlined">filter_alt_off</span>
+          Réinitialiser les filtres
+        </button>
+      }
     </div>
   } @else {
-    <div class="results-info">
-      <span>{{ avisAffiches().length }} avis trouvé(s)</span>
-    </div>
+    <!-- VUE CARTES -->
+    @if (modeAffichage() === 'cartes') {
+      <section class="avis-list">
+        @for (avis of avisPagines(); track avis.idAvis) {
+          <article class="avis-card" [class.card-pending]="peutModerer(avis)">
+            <div class="avis-card-top">
+              <div class="client-block">
+                <div class="client-avatar">{{ getInitials(avis) }}</div>
+                <div class="client-meta">
+                  <div class="client-name">
+                    {{ avis.prenomClient }} {{ avis.nomClient }}
+                    <span class="avis-id">#{{ avis.idAvis }}</span>
+                  </div>
+                  <div class="client-sub">
+                    @if (avis.emailClient) {
+                      <span>{{ avis.emailClient }}</span>
+                      <span class="sep">•</span>
+                    }
+                    <span>{{ avis.dateAvis | date:'dd/MM/yyyy à HH:mm' }}</span>
+                  </div>
+                </div>
+              </div>
 
-    <div class="avis-list">
-      @for (avis of avisAffiches(); track avis.idAvis) {
-        <div class="avis-card-moderation">
-          <div class="avis-content">
-            <div class="avis-meta">
-              <div class="client-info">
-                <strong>{{ avis.prenomClient }} {{ avis.nomClient }}</strong>
-                <small>{{ avis.emailClient }}</small>
-              </div>
-              <div class="produit-info">
-                <span class="produit-nom">{{ avis.nomProduit }}</span>
-                <small>{{ avis.codeProduit }}</small>
-              </div>
-              <div class="date-info">
-                <small>{{ avis.dateAvis | date:'dd/MM/yyyy HH:mm' }}</small>
+              <div class="top-badges">
+                <div class="rating-pill" [attr.aria-label]="'Note ' + avis.note + ' sur 5'">
+                  <div class="stars">
+                    @for (star of etoiles; track star) {
+                      <span [class.active]="star <= avis.note">★</span>
+                    }
+                  </div>
+                  <span class="note-value">{{ avis.note }}/5</span>
+                </div>
+
+                <span class="statut-badge" [ngClass]="getStatutClass(avis.statut)">
+                  <span class="material-symbols-outlined">{{ getStatutIcon(avis.statut) }}</span>
+                  {{ getStatutLabel(avis.statut) }}
+                </span>
+
+                <span
+                  class="visibilite-badge"
+                  [class.visible]="avis.visible"
+                  [class.invisible]="!avis.visible">
+                  <span class="material-symbols-outlined">
+                    {{ avis.visible ? 'visibility' : 'visibility_off' }}
+                  </span>
+                  {{ avis.visible ? 'Visible' : 'Masqué' }}
+                </span>
               </div>
             </div>
 
-            <div class="note-section">
+            <!-- Contexte Produit & Réservation -->
+            <div class="context-chips">
+              <div class="context-chip">
+                <span class="material-symbols-outlined">inventory_2</span>
+                <span class="chip-label">{{ avis.nomProduit }}</span>
+                @if (avis.codeProduit) {
+                  <span class="chip-code">{{ avis.codeProduit }}</span>
+                }
+              </div>
+
+              @if (avis.idReservation) {
+                <a
+                  class="context-chip chip-link"
+                  [routerLink]="['/admin/reservation-details', avis.idReservation]"
+                  title="Ouvrir la réservation associée">
+                  <span class="material-symbols-outlined">receipt_long</span>
+                  <span class="chip-label">
+                    {{ avis.numeroReservation || ('Réservation #' + avis.idReservation) }}
+                  </span>
+                  @if (avis.dateDebutReservation) {
+                    <span class="chip-date">
+                      ({{ avis.dateDebutReservation | date:'dd/MM/yy' }}
+                      @if (avis.dateFinReservation) {
+                        → {{ avis.dateFinReservation | date:'dd/MM/yy' }}
+                      })
+                    </span>
+                  }
+                  <span class="material-symbols-outlined link-arrow">open_in_new</span>
+                </a>
+              } @else if (avis.numeroReservation) {
+                <div class="context-chip">
+                  <span class="material-symbols-outlined">receipt_long</span>
+                  <span class="chip-label">{{ avis.numeroReservation }}</span>
+                </div>
+              }
+            </div>
+
+            <!-- Commentaire client -->
+            <div class="avis-comment-box" [class.empty]="!avis.commentaire">
+              @if (avis.commentaire) {
+                <span class="material-symbols-outlined quote-icon">format_quote</span>
+                <p class="commentaire">{{ avis.commentaire }}</p>
+              } @else {
+                <span class="material-symbols-outlined quote-icon">chat_bubble_outline</span>
+                <p class="commentaire-vide">Aucun commentaire écrit laissé par le client.</p>
+              }
+            </div>
+
+            <!-- Note de modération existante -->
+            @if (avis.commentaireModeration) {
+              <div class="moderation-info">
+                <span class="material-symbols-outlined">admin_panel_settings</span>
+                <div class="moderation-info-text">
+                  <div class="moderation-info-header">
+                    <strong>Note de modération</strong>
+                    @if (avis.dateModeration) {
+                      <small>Modéré le {{ avis.dateModeration | date:'dd/MM/yyyy à HH:mm' }}</small>
+                    }
+                  </div>
+                  <p>{{ avis.commentaireModeration }}</p>
+                </div>
+              </div>
+            }
+
+            <!-- Zone d'actions & modération -->
+            <div class="avis-actions">
+              @if (peutModerer(avis)) {
+                <div class="moderation-form">
+                  <textarea
+                    [(ngModel)]="commentairesModeration[avis.idAvis]"
+                    placeholder="Commentaire de modération (optionnel pour approuver, conseillé pour motiver un rejet)..."
+                    rows="2"
+                    [disabled]="actionEnCoursId() === avis.idAvis"></textarea>
+
+                  <div class="quick-motifs">
+                    @for (motif of motifsRapides; track motif) {
+                      <button
+                        type="button"
+                        class="motif-chip"
+                        [disabled]="actionEnCoursId() === avis.idAvis"
+                        (click)="appliquerMotifRapide(avis.idAvis, motif)">
+                        {{ motif }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+
+              <div class="actions-bar">
+                <div class="actions-left">
+                  @if (peutModerer(avis)) {
+                    <button
+                      type="button"
+                      class="btn btn-approve"
+                      [disabled]="actionEnCoursId() === avis.idAvis"
+                      (click)="approuverAvis(avis)">
+                      <span class="material-symbols-outlined">check_circle</span>
+                      <span>Approuver</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-reject"
+                      [disabled]="actionEnCoursId() === avis.idAvis"
+                      (click)="rejeterAvis(avis)">
+                      <span class="material-symbols-outlined">cancel</span>
+                      <span>Rejeter</span>
+                    </button>
+                  }
+
+                  @if (avis.statut !== StatutAvis.EN_ATTENTE) {
+                    <button
+                      type="button"
+                      class="btn"
+                      [class.btn-hide]="avis.visible"
+                      [class.btn-show]="!avis.visible"
+                      [disabled]="actionEnCoursId() === avis.idAvis"
+                      (click)="toggleVisibilite(avis)">
+                      <span class="material-symbols-outlined">
+                        {{ avis.visible ? 'visibility_off' : 'visibility' }}
+                      </span>
+                      <span>{{ avis.visible ? 'Masquer au public' : 'Afficher au public' }}</span>
+                    </button>
+                  }
+                </div>
+
+                <button
+                  type="button"
+                  class="btn btn-delete"
+                  [disabled]="actionEnCoursId() === avis.idAvis"
+                  (click)="supprimerDefinitivement(avis)">
+                  <span class="material-symbols-outlined">delete</span>
+                  <span>Supprimer</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        }
+      </section>
+    } @else {
+      <!-- VUE TABLEAU -->
+      <section class="table-card">
+        <div class="table-wrapper">
+          <table class="avis-table">
+            <thead>
+            <tr>
+              <th>Client</th>
+              <th>Produit & Réservation</th>
+              <th>Note</th>
+              <th>Commentaire</th>
+              <th>Statut</th>
+              <th>Date</th>
+              <th class="col-actions">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (avis of avisPagines(); track avis.idAvis) {
+                <tr [class.row-pending]="peutModerer(avis)">
+                  <td>
+                    <div class="table-client">
+                      <div class="mini-avatar">{{ getInitials(avis) }}</div>
+                      <div>
+                        <div class="cell-primary">{{ avis.prenomClient }} {{ avis.nomClient }}</div>
+                        <div class="cell-secondary">{{ avis.emailClient || '—' }}</div>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="cell-primary">{{ avis.nomProduit }}</div>
+                    <div class="cell-secondary">
+                      @if (avis.codeProduit) {
+                        <span class="table-code">{{ avis.codeProduit }}</span>
+                      }
+                      @if (avis.idReservation) {
+                        <a
+                          [routerLink]="['/admin/reservation-details', avis.idReservation]"
+                          class="table-link">
+                          {{ avis.numeroReservation || ('#' + avis.idReservation) }}
+                        </a>
+                      } @else if (avis.numeroReservation) {
+                        <span>{{ avis.numeroReservation }}</span>
+                      }
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="table-rating">
+                      <span class="star-mini">★</span>
+                      <strong>{{ avis.note }}</strong><span class="muted">/5</span>
+                    </div>
+                  </td>
+
+                  <td class="col-comment">
+                    @if (avis.commentaire) {
+                      <p class="comment-clamp" [title]="avis.commentaire">{{ avis.commentaire }}</p>
+                    } @else {
+                      <span class="muted italic">Sans commentaire</span>
+                    }
+                  </td>
+
+                  <td>
+                    <div class="table-badges">
+                      <span class="statut-badge compact" [ngClass]="getStatutClass(avis.statut)">
+                        <span class="material-symbols-outlined">{{ getStatutIcon(avis.statut) }}</span>
+                        {{ getStatutLabel(avis.statut) }}
+                      </span>
+                      <span
+                        class="visibilite-mini"
+                        [class.visible]="avis.visible"
+                        [class.invisible]="!avis.visible">
+                        <span class="material-symbols-outlined">
+                          {{ avis.visible ? 'visibility' : 'visibility_off' }}
+                        </span>
+                        {{ avis.visible ? 'Visible' : 'Masqué' }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td class="nowrap">
+                    <div class="cell-primary">{{ avis.dateAvis | date:'dd/MM/yyyy' }}</div>
+                    <div class="cell-secondary">{{ avis.dateAvis | date:'HH:mm' }}</div>
+                  </td>
+
+                  <td class="col-actions">
+                    <div class="table-actions">
+                      <button
+                        type="button"
+                        class="icon-action icon-inspect"
+                        title="Voir & modérer"
+                        (click)="ouvrirModal(avis)">
+                        <span class="material-symbols-outlined">
+                          {{ peutModerer(avis) ? 'gavel' : 'open_in_full' }}
+                        </span>
+                      </button>
+
+                      @if (peutModerer(avis)) {
+                        <button
+                          type="button"
+                          class="icon-action icon-approve"
+                          title="Approuver"
+                          [disabled]="actionEnCoursId() === avis.idAvis"
+                          (click)="approuverAvis(avis)">
+                          <span class="material-symbols-outlined">check</span>
+                        </button>
+                        <button
+                          type="button"
+                          class="icon-action icon-reject"
+                          title="Rejeter"
+                          [disabled]="actionEnCoursId() === avis.idAvis"
+                          (click)="rejeterAvis(avis)">
+                          <span class="material-symbols-outlined">close</span>
+                        </button>
+                      } @else {
+                        <button
+                          type="button"
+                          class="icon-action icon-visibility"
+                          [title]="avis.visible ? 'Masquer au public' : 'Afficher au public'"
+                          [disabled]="actionEnCoursId() === avis.idAvis"
+                          (click)="toggleVisibilite(avis)">
+                          <span class="material-symbols-outlined">
+                            {{ avis.visible ? 'visibility_off' : 'visibility' }}
+                          </span>
+                        </button>
+                      }
+
+                      <button
+                        type="button"
+                        class="icon-action icon-delete"
+                        title="Supprimer définitivement"
+                        [disabled]="actionEnCoursId() === avis.idAvis"
+                        (click)="supprimerDefinitivement(avis)">
+                        <span class="material-symbols-outlined">delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- Pagination -->
+    @if (totalPages() > 1) {
+      <nav class="pagination-bar" aria-label="Pagination des avis">
+        <span class="pagination-info">
+          Affichage {{ intervalleAffichage().debut }}–{{ intervalleAffichage().fin }}
+          sur {{ intervalleAffichage().total }}
+        </span>
+
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="pageCouranteSecurisee() <= 1"
+            (click)="pagePrecedente()"
+            aria-label="Page précédente">
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+
+          @for (page of pagesVisibles(); track page) {
+            <button
+              type="button"
+              class="page-btn"
+              [class.active]="page === pageCouranteSecurisee()"
+              (click)="allerPage(page)">
+              {{ page }}
+            </button>
+          }
+
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="pageCouranteSecurisee() >= totalPages()"
+            (click)="pageSuivante()"
+            aria-label="Page suivante">
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </div>
+      </nav>
+    }
+  }
+
+  <!-- Modale de détail et modération rapide -->
+  @if (avisSelectionne(); as avis) {
+    <div class="modal-overlay" (click)="fermerModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon">
+              <span class="material-symbols-outlined">gavel</span>
+            </div>
+            <div>
+              <h2>Avis #{{ avis.idAvis }} — {{ avis.prenomClient }} {{ avis.nomClient }}</h2>
+              <p>Soumis le {{ avis.dateAvis | date:'dd/MM/yyyy à HH:mm' }}</p>
+            </div>
+          </div>
+          <button type="button" class="modal-close" (click)="fermerModal()" aria-label="Fermer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="modal-badges">
+            <div class="rating-pill">
               <div class="stars">
-                @for (star of [1, 2, 3, 4, 5]; track star) {
+                @for (star of etoiles; track star) {
                   <span [class.active]="star <= avis.note">★</span>
                 }
               </div>
               <span class="note-value">{{ avis.note }}/5</span>
             </div>
 
-            @if (avis.commentaire) {
-              <p class="commentaire">{{ avis.commentaire }}</p>
+            <span class="statut-badge" [ngClass]="getStatutClass(avis.statut)">
+              <span class="material-symbols-outlined">{{ getStatutIcon(avis.statut) }}</span>
+              {{ getStatutLabel(avis.statut) }}
+            </span>
+
+            <span
+              class="visibilite-badge"
+              [class.visible]="avis.visible"
+              [class.invisible]="!avis.visible">
+              <span class="material-symbols-outlined">
+                {{ avis.visible ? 'visibility' : 'visibility_off' }}
+              </span>
+              {{ avis.visible ? 'Visible au public' : 'Masqué' }}
+            </span>
+          </div>
+
+          <div class="context-chips">
+            <div class="context-chip">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <span class="chip-label">{{ avis.nomProduit }}</span>
+              @if (avis.codeProduit) {
+                <span class="chip-code">{{ avis.codeProduit }}</span>
+              }
+            </div>
+            @if (avis.idReservation) {
+              <a
+                class="context-chip chip-link"
+                [routerLink]="['/admin/reservation-details', avis.idReservation]"
+                (click)="fermerModal()">
+                <span class="material-symbols-outlined">receipt_long</span>
+                <span class="chip-label">
+                  {{ avis.numeroReservation || ('Réservation #' + avis.idReservation) }}
+                </span>
+                <span class="material-symbols-outlined link-arrow">open_in_new</span>
+              </a>
             }
+          </div>
 
-            <div class="status-badges">
-              <div class="statut-badge" [class]="getStatutClass(avis.statut)">
-                {{ getStatutLabel(avis.statut) }}
-              </div>
+          <div class="avis-comment-box modal-comment" [class.empty]="!avis.commentaire">
+            @if (avis.commentaire) {
+              <span class="material-symbols-outlined quote-icon">format_quote</span>
+              <p class="commentaire">{{ avis.commentaire }}</p>
+            } @else {
+              <span class="material-symbols-outlined quote-icon">chat_bubble_outline</span>
+              <p class="commentaire-vide">Aucun commentaire écrit laissé par le client.</p>
+            }
+          </div>
 
-              <div class="visibilite-badge" [class.visible]="avis.visible" [class.invisible]="!avis.visible">
-                <i [class]="avis.visible ? 'fas fa-eye' : 'fas fa-eye-slash'"></i>
-                {{ avis.visible ? 'Visible' : 'Masqué' }}
+          @if (avis.commentaireModeration) {
+            <div class="moderation-info">
+              <span class="material-symbols-outlined">admin_panel_settings</span>
+              <div class="moderation-info-text">
+                <div class="moderation-info-header">
+                  <strong>Note de modération existante</strong>
+                  @if (avis.dateModeration) {
+                    <small>{{ avis.dateModeration | date:'dd/MM/yyyy à HH:mm' }}</small>
+                  }
+                </div>
+                <p>{{ avis.commentaireModeration }}</p>
               </div>
             </div>
-          </div>
+          }
 
-          <div class="avis-actions">
-            <!-- Actions de modération pour EN_ATTENTE -->
-            @if (avis.statut === StatutAvis.EN_ATTENTE) {
-              <div class="moderation-section">
-                <textarea
-                  [(ngModel)]="commentairesModeration[avis.idAvis]"
-                  placeholder="Commentaire de modération (optionnel)"
-                  rows="2"
-                ></textarea>
+          @if (peutModerer(avis)) {
+            <div class="moderation-form">
+              <label for="modal-moderation-note">Commentaire de modération</label>
+              <textarea
+                id="modal-moderation-note"
+                [(ngModel)]="commentairesModeration[avis.idAvis]"
+                placeholder="Saisissez un motif de validation ou de rejet..."
+                rows="3"
+                [disabled]="actionEnCoursId() === avis.idAvis"></textarea>
 
-                <div class="action-buttons">
-                  <button class="btn btn-success" (click)="approuverAvis(avis)">
-                    <i class="fas fa-check"></i>
-                    Approuver
+              <div class="quick-motifs">
+                @for (motif of motifsRapides; track motif) {
+                  <button
+                    type="button"
+                    class="motif-chip"
+                    [disabled]="actionEnCoursId() === avis.idAvis"
+                    (click)="appliquerMotifRapide(avis.idAvis, motif)">
+                    {{ motif }}
                   </button>
-                  <button class="btn btn-danger" (click)="rejeterAvis(avis)">
-                    <i class="fas fa-times"></i>
-                    Rejeter
-                  </button>
-                </div>
-              </div>
-            }
-
-            <!-- Actions de visibilité (pour tous les statuts sauf EN_ATTENTE) -->
-            @if (avis.statut !== StatutAvis.EN_ATTENTE) {
-              <div class="visibility-section">
-                <button
-                  class="btn btn-visibility"
-                  [class.btn-show]="!avis.visible"
-                  [class.btn-hide]="avis.visible"
-                  (click)="toggleVisibilite(avis)">
-                  <i [class]="avis.visible ? 'fas fa-eye-slash' : 'fas fa-eye'"></i>
-                  {{ avis.visible ? 'Masquer au public' : 'Afficher au public' }}
-                </button>
-              </div>
-            }
-
-            <!-- Commentaire de modération (si existe) -->
-            @if (avis.commentaireModeration) {
-              <div class="moderation-info">
-                <strong>Note de modération :</strong>
-                <p>{{ avis.commentaireModeration }}</p>
-                @if (avis.dateModeration) {
-                  <small>Modéré le {{ avis.dateModeration | date:'dd/MM/yyyy HH:mm' }}</small>
                 }
               </div>
+            </div>
+          }
+        </div>
+
+        <div class="modal-footer">
+          <div class="actions-left">
+            @if (peutModerer(avis)) {
+              <button
+                type="button"
+                class="btn btn-approve"
+                [disabled]="actionEnCoursId() === avis.idAvis"
+                (click)="approuverAvis(avis)">
+                <span class="material-symbols-outlined">check_circle</span>
+                <span>Approuver</span>
+              </button>
+              <button
+                type="button"
+                class="btn btn-reject"
+                [disabled]="actionEnCoursId() === avis.idAvis"
+                (click)="rejeterAvis(avis)">
+                <span class="material-symbols-outlined">cancel</span>
+                <span>Rejeter</span>
+              </button>
             }
 
-            <!-- Suppression définitive -->
-            <button class="btn btn-delete" (click)="supprimerDefinitivement(avis)">
-              <i class="fas fa-trash"></i>
-              Supprimer définitivement
-            </button>
+            @if (avis.statut !== StatutAvis.EN_ATTENTE) {
+              <button
+                type="button"
+                class="btn"
+                [class.btn-hide]="avis.visible"
+                [class.btn-show]="!avis.visible"
+                [disabled]="actionEnCoursId() === avis.idAvis"
+                (click)="toggleVisibilite(avis)">
+                <span class="material-symbols-outlined">
+                  {{ avis.visible ? 'visibility_off' : 'visibility' }}
+                </span>
+                <span>{{ avis.visible ? 'Masquer' : 'Afficher' }}</span>
+              </button>
+            }
           </div>
+
+          <button
+            type="button"
+            class="btn btn-delete"
+            [disabled]="actionEnCoursId() === avis.idAvis"
+            (click)="supprimerDefinitivement(avis)">
+            <span class="material-symbols-outlined">delete</span>
+            <span>Supprimer</span>
+          </button>
         </div>
-      }
+      </div>
     </div>
   }
 </div>

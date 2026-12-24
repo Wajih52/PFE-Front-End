@@ -1,256 +1,599 @@
-<!-- nouvelle-reclamation.component.html -->
+<div class="reclamation-page" [ngClass]="themeClass">
+  <div class="reclamation-inner">
+    <!-- ==========================================
+         EN-TÊTE DYNAMIQUE (Admin/Manager / Employé / Client)
+         ========================================== -->
+    <header class="page-hero">
+      <div class="hero-decor" aria-hidden="true"></div>
 
-<div class="reclamation-container">
-  <!-- Header -->
-  <div class="page-header">
-    <div class="header-content">
-      <button class="btn-back" (click)="onCancel()">
-        <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span> <strong>Retour</strong>
-      </button>
-      <div class="header-text">
-        <h1 class="page-title"><span class="material-symbols-outlined md-48 cl-dark">{{ selectedTypeIcon }}</span> Nouvelle Réclamation</h1>
-        <p class="page-description">Décrivez votre problème, nous nous engageons à vous répondre rapidement</p>
+      <div class="hero-main">
+        <div class="hero-icon-box">
+          <span class="material-symbols-outlined">{{ selectedTypeIcon }}</span>
+        </div>
+
+        <div class="hero-text">
+          <div class="hero-meta-row">
+            <span class="space-pill">
+              <span class="material-symbols-outlined">{{ spaceIcon }}</span>
+              <span>{{ spaceLabel }}</span>
+            </span>
+
+            @if (isStaffView && selectedTypeConfig; as cfg) {
+              <span class="prio-preview-pill" [ngClass]="getPrioriteBadgeClass(cfg.prioriteAuto)">
+                <span class="material-symbols-outlined">flag</span>
+                <span>Priorité auto : {{ prioriteLabels[cfg.prioriteAuto] }}</span>
+              </span>
+            }
+          </div>
+
+          <h1>{{ heroTitle }}</h1>
+          <p class="subtitle">{{ spaceSubtitle }}</p>
+        </div>
       </div>
-    </div>
-  </div>
 
-  <!-- Messages de succès/erreur -->
-  <div class="messages-container">
+      <div class="hero-actions">
+        <button type="button" class="btn-hero-back" (click)="onCancel()">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>{{ isAdmin && !isManager && !isEmploye && !isClient ? 'Gestion des réclamations' : 'Mes réclamations' }}</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==========================================
+         BANNIÈRE DE SUCCÈS
+         ========================================== -->
     @if (submitSuccess()) {
-      <div class="alert alert-success">
-        <div class="alert-header">
-          <span class="alert-icon"><span class="material-symbols-outlined  cl-success">check_box</span></span>
-          <h3>Réclamation créée avec succès!</h3>
+      <section class="success-panel" role="status">
+        <div class="success-emblem">
+          <span class="material-symbols-outlined">check_circle</span>
         </div>
-        <div class="alert-body">
-          <p class="code-display">
-            Votre code de suivi: <strong class="code-value">{{ codeReclamation() }}</strong>
-          </p>
-          <p class="redirect-message">Vous allez être redirigé vers vos réclamations...</p>
-        </div>
-        <button class="alert-close" (click)="closeSuccess()">×</button>
-      </div>
-    }
 
-    @if (submitError()) {
-      <div class="alert alert-error">
-        <div class="alert-header">
-          <span class="alert-icon"><span class="material-symbols-outlined  cl-white">warning</span></span>
-          <h3>Erreur</h3>
-        </div>
-        <div class="alert-body">
-          <p>{{ submitError() }}</p>
-        </div>
-        <button class="alert-close" (click)="closeError()">×</button>
-      </div>
-    }
-  </div>
-
-  <!-- Formulaire -->
-  <div class="form-card">
-    <form [formGroup]="reclamationForm" (ngSubmit)="onSubmit()">
-
-      <!-- Type de réclamation -->
-      <div class="form-section">
-        <h2 class="section-title">Type de réclamation *</h2>
-        <div class="types-grid">
-          @for (type of typesReclamation; track type.value) {
-            <label class="type-card"
-                   [class.selected]="reclamationForm.get('typeReclamation')?.value === type.value"
-                   [class.invalid]="isFieldInvalid('typeReclamation')">
-              <input
-                type="radio"
-                [value]="type.value"
-                formControlName="typeReclamation"
-                class="type-radio">
-              <div class="type-content">
-                <span class="type-icon"><span class="material-symbols-outlined md-48 cl-dark">{{ type.icon }}</span></span>
-                <span class="type-label">{{ type.label }}</span>
-              </div>
-            </label>
-          }
-        </div>
-        @if (isFieldInvalid('typeReclamation')) {
-          <div class="field-error">{{ getFieldError('typeReclamation') }}</div>
-        }
-      </div>
-
-      <!-- Objet (si type = AUTRE) -->
-      @if (showObjetField) {
-        <div class="form-section objet-section">
-          <label class="form-label">
-            Objet de la réclamation *
-          </label>
-          <input
-            type="text"
-            formControlName="objet"
-            class="form-input"
-            [class.invalid]="isFieldInvalid('objet')"
-            placeholder="Précisez l'objet de votre réclamation"
-            maxlength="200">
-          @if (isFieldInvalid('objet')) {
-            <div class="field-error">{{ getFieldError('objet') }}</div>
-          }
-          <small class="field-hint">Maximum 200 caractères</small>
-        </div>
-      }
-
-      <!-- Description -->
-      <div class="form-section">
-        <label class="form-label">
-          Description détaillée *
-        </label>
-        <textarea
-          formControlName="descriptionReclamation"
-          class="form-textarea"
-          [class.invalid]="isFieldInvalid('descriptionReclamation')"
-          rows="6"
-          placeholder="Décrivez votre problème en détail (minimum 10 caractères)"
-          maxlength="1000"></textarea>
-        <div class="textarea-footer">
-          @if (isFieldInvalid('descriptionReclamation')) {
-            <div class="field-error">{{ getFieldError('descriptionReclamation') }}</div>
-          }
-          <small class="char-count">
-            {{ reclamationForm.get('descriptionReclamation')?.value?.length || 0 }} / 1000
-          </small>
-        </div>
-      </div>
-
-      <!-- Informations de contact -->
-      <div class="form-section">
-        <h2 class="section-title">Vos coordonnées</h2>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Email *</label>
-            <input
-              type="email"
-              formControlName="contactEmail"
-              class="form-input"
-              [class.invalid]="isFieldInvalid('contactEmail')"
-              placeholder="votre@email.com">
-            @if (isFieldInvalid('contactEmail')) {
-              <div class="field-error">{{ getFieldError('contactEmail') }}</div>
-            }
-          </div>
-
-          <div class="form-group">
-            <label class="form-label">Téléphone (optionnel)</label>
-            <input
-              type="tel"
-              formControlName="contactTelephone"
-              class="form-input"
-              [class.invalid]="isFieldInvalid('contactTelephone')"
-              placeholder="12345678">
-            @if (isFieldInvalid('contactTelephone')) {
-              <div class="field-error">{{ getFieldError('contactTelephone') }}</div>
-            }
-            <small class="field-hint">8 chiffres</small>
-          </div>
-        </div>
-      </div>
-
-      <!-- Lier à une réservation -->
-      <div class="form-section">
-        <h2 class="section-title">Lier à une réservation (optionnel)</h2>
-        <p class="section-description">
-          Si votre réclamation concerne une réservation spécifique, vous pouvez la sélectionner ci-dessous
+        <h2>Réclamation enregistrée avec succès</h2>
+        <p class="success-lead">
+          Votre demande a bien été transmise et un e-mail de confirmation vous a été envoyé.
         </p>
 
-        @if (isLoadingReservations()) {
-          <div class="loading-reservations">
-            <div class="spinner"></div>
-            <span>Chargement de vos réservations...</span>
-          </div>
-        } @else if (mesReservations().length > 0) {
-          <select formControlName="idReservation" class="form-select">
-            <option [value]="null">Aucune réservation (problème général)</option>
-            @for (reservation of mesReservations(); track reservation.idReservation) {
-              <option [value]="reservation.idReservation">
-                {{ reservation.referenceReservation }} - {{ reservation.dateDebut | date:'dd/MM/yyyy' }}
-                ({{ reservation.statutReservation }})
-              </option>
-            }
-          </select>
-        } @else {
-          <div class="no-reservations">
-            <span class="info-icon"><span class="material-symbols-outlined md-48 cl-secondary">info</span></span>
-            <p>Vous n'avez pas de réservations actives</p>
-          </div>
-        }
-      </div>
-
-      <div class="form-section">
-        <h2 class="section-title">Photo justificative (optionnel)</h2>
-        <p class="field-hint">Ajoutez une photo du produit ou de la situation pour accélérer le traitement (JPG, PNG - max 5 Mo).</p>
-
-        <input
-          type="file"
-          #photoInput
-          accept="image/*"
-          (change)="onFileSelected($event)"
-          hidden
-        />
-
-        @if (!previewImage()) {
-          <button
-            type="button"
-            class="btn-upload-photo"
-            (click)="photoInput.click()"
-            [disabled]="isCompressingImage()"
-          >
-            <span class="material-symbols-outlined">add_a_photo</span>
-            <span>{{ isCompressingImage() ? 'Traitement de la photo...' : 'Joindre une photo' }}</span>
-          </button>
-        } @else {
-          <div class="photo-preview-card">
-            <img [src]="previewImage()" alt="Aperçu pièce jointe" class="photo-preview-img" />
-            <div class="photo-preview-actions">
-              <button type="button" class="btn-change-photo" (click)="photoInput.click()">
-                <span class="material-symbols-outlined">sync</span> Changer
-              </button>
-              <button type="button" class="btn-remove-photo" (click)="supprimerPhoto()">
-                <span class="material-symbols-outlined">delete</span> Supprimer
+        @if (codeReclamation(); as code) {
+          <div class="tracking-code-box">
+            <span class="tracking-label">Code de suivi unique</span>
+            <div class="tracking-value-row">
+              <strong class="tracking-code">{{ code }}</strong>
+              <button
+                type="button"
+                class="btn-copy-code"
+                [class.copied]="codeCopied()"
+                (click)="copierCode()"
+              >
+                <span class="material-symbols-outlined">
+                  {{ codeCopied() ? 'done' : 'content_copy' }}
+                </span>
+                <span>{{ codeCopied() ? 'Copié' : 'Copier' }}</span>
               </button>
             </div>
           </div>
         }
 
-        @if (imageError()) {
-          <div class="field-error">{{ imageError() }}</div>
+        @if (redirectCountdown() !== null) {
+          <div class="countdown-banner">
+            <span class="material-symbols-outlined">schedule</span>
+            <span>Redirection automatique vers votre suivi dans <strong>{{ redirectCountdown() }} s</strong></span>
+            <button type="button" class="btn-link-inline" (click)="annulerRedirectionAuto()">
+              Rester ici
+            </button>
+          </div>
+        }
+
+        <div class="success-actions">
+          <button type="button" class="btn-secondary-themed" (click)="declarerNouvelle()">
+            <span class="material-symbols-outlined">add_circle</span>
+            <span>Nouvelle réclamation</span>
+          </button>
+          <button type="button" class="btn-primary-themed" (click)="allerVersMesReclamations()">
+            <span class="material-symbols-outlined">list_alt</span>
+            <span>Voir le suivi</span>
+          </button>
+        </div>
+      </section>
+    } @else {
+      <!-- ==========================================
+           ALERTE D'ERREUR
+           ========================================== -->
+      @if (submitError()) {
+        <div class="alert-error-banner" role="alert">
+          <span class="material-symbols-outlined alert-icon">warning</span>
+          <div class="alert-body">
+            <strong>Envoi impossible</strong>
+            <p>{{ submitError() }}</p>
+          </div>
+          <button type="button" class="btn-alert-close" (click)="closeError()" aria-label="Fermer l’alerte">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      }
+
+      <!-- ==========================================
+           GRILLE PRINCIPALE (FORMULAIRE + RÉSUMÉ)
+           ========================================== -->
+      <div class="content-grid">
+        <form [formGroup]="reclamationForm" (ngSubmit)="onSubmit()" class="form-card" novalidate>
+          <!-- 1. CATÉGORIE -->
+          <section class="form-section">
+            <div class="section-head">
+              <div class="section-icon-box">
+                <span class="material-symbols-outlined">category</span>
+              </div>
+              <div>
+                <h2>1. Type de réclamation <span class="req">*</span></h2>
+                <p>Sélectionnez la catégorie qui correspond le mieux à la situation.</p>
+              </div>
+            </div>
+
+            <div class="types-grid">
+              @for (type of typesReclamation; track type.value) {
+                <label
+                  class="type-card"
+                  [class.selected]="selectedTypeValue() === type.value"
+                  [class.invalid]="isFieldInvalid('typeReclamation')"
+                >
+                  <input
+                    type="radio"
+                    [value]="type.value"
+                    formControlName="typeReclamation"
+                    class="type-radio"
+                  />
+                  <span class="type-check" aria-hidden="true">
+                    <span class="material-symbols-outlined">check</span>
+                  </span>
+                  <span class="type-icon-wrap">
+                    <span class="material-symbols-outlined">{{ type.icon }}</span>
+                  </span>
+                  <span class="type-label">{{ type.label }}</span>
+                  @if (isStaffView) {
+                    <span class="type-prio-dot" [ngClass]="getPrioriteBadgeClass(type.prioriteAuto)">
+                      {{ prioriteLabels[type.prioriteAuto] }}
+                    </span>
+                  }
+                </label>
+              }
+            </div>
+
+            @if (selectedTypeConfig; as activeCfg) {
+              <div class="type-context-hint">
+                <span class="material-symbols-outlined">info</span>
+                <span>{{ activeCfg.hints[declarationTheme] }}</span>
+              </div>
+            }
+
+            @if (isFieldInvalid('typeReclamation')) {
+              <div class="field-error">{{ getFieldError('typeReclamation') }}</div>
+            }
+          </section>
+
+          <!-- 2. OBJET (conditionnel) & DESCRIPTION -->
+          <section class="form-section">
+            <div class="section-head">
+              <div class="section-icon-box">
+                <span class="material-symbols-outlined">edit_note</span>
+              </div>
+              <div>
+                <h2>2. Détails de la demande <span class="req">*</span></h2>
+                <p>
+                  @if (declarationTheme === 'employe') {
+                    Précisez le lieu, les références d’articles et les faits observés.
+                  } @else if (declarationTheme === 'admin') {
+                    Décrivez précisément l’anomalie afin d’orienter efficacement son traitement.
+                  } @else {
+                    Expliquez-nous la situation pour que notre équipe puisse vous apporter une solution adaptée.
+                  }
+                </p>
+              </div>
+            </div>
+
+            @if (showObjetField) {
+              <div class="form-group mb-gap">
+                <label for="objet" class="form-label">Objet de la réclamation <span class="req">*</span></label>
+                <input
+                  id="objet"
+                  type="text"
+                  formControlName="objet"
+                  class="form-control"
+                  [class.invalid]="isFieldInvalid('objet')"
+                  maxlength="200"
+                  placeholder="Ex : Éclairage secondaire manquant lors du montage"
+                />
+                <div class="field-meta-row">
+                  @if (isFieldInvalid('objet')) {
+                    <span class="field-error">{{ getFieldError('objet') }}</span>
+                  } @else {
+                    <span class="field-hint">3 à 200 caractères</span>
+                  }
+                  <span class="char-count">{{ reclamationForm.get('objet')?.value?.length || 0 }} / 200</span>
+                </div>
+              </div>
+            }
+
+            <div class="form-group">
+              <label for="descriptionReclamation" class="form-label">
+                Description détaillée <span class="req">*</span>
+              </label>
+              <textarea
+                id="descriptionReclamation"
+                formControlName="descriptionReclamation"
+                class="form-control form-textarea"
+                [class.invalid]="isFieldInvalid('descriptionReclamation')"
+                rows="5"
+                maxlength="1000"
+                [placeholder]="
+                  declarationTheme === 'employe'
+                    ? 'Ex : Lors du retour de la commande, 2 chaises Chiavari présentaient un pied fissuré...'
+                    : declarationTheme === 'admin'
+                      ? 'Détaillez le contexte, les impacts constatés et les actions déjà engagées...'
+                      : 'Décrivez votre problème en détail (minimum 10 caractères)...'
+                "
+              ></textarea>
+              <div class="field-meta-row">
+                @if (isFieldInvalid('descriptionReclamation')) {
+                  <span class="field-error">{{ getFieldError('descriptionReclamation') }}</span>
+                } @else {
+                  <span class="field-hint">Minimum 10 caractères</span>
+                }
+                <span class="char-count">
+                  {{ reclamationForm.get('descriptionReclamation')?.value?.length || 0 }} / 1000
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3. RÉSERVATION ASSOCIÉE -->
+          <section class="form-section">
+            <div class="section-head">
+              <div class="section-icon-box">
+                <span class="material-symbols-outlined">event_note</span>
+              </div>
+              <div>
+                <h2>3. {{ reservationSectionTitle }}</h2>
+                <p>{{ reservationSectionDescription }}</p>
+              </div>
+            </div>
+
+            @if (isLoadingReservations()) {
+              <div class="inline-loading">
+                <span class="spinner-inline"></span>
+                <span>Chargement des réservations...</span>
+              </div>
+            } @else if (reservationLoadError()) {
+              <div class="soft-warning">
+                <span class="material-symbols-outlined">cloud_off</span>
+                <span>{{ reservationLoadError() }}</span>
+              </div>
+            } @else if (mesReservations().length === 0) {
+              <div class="soft-info">
+                <span class="material-symbols-outlined">info</span>
+                <span>
+                  @if (declarationTheme === 'employe') {
+                    Aucune réservation ne vous est actuellement affectée. Vous pouvez tout de même soumettre un signalement général.
+                  } @else if (declarationTheme === 'admin') {
+                    Aucune réservation enregistrée pour le moment.
+                  } @else {
+                    Aucune réservation trouvée sur votre compte. Vous pouvez continuer sans lier de commande.
+                  }
+                </span>
+              </div>
+            } @else {
+              @if (declarationTheme === 'admin' && mesReservations().length > 5) {
+                <div class="res-search-box">
+                  <span class="material-symbols-outlined search-icon">search</span>
+                  <input
+                    type="text"
+                    class="form-control search-input"
+                    [value]="reservationSearchTerm()"
+                    (input)="onSearchReservationInput($event)"
+                    placeholder="Filtrer par référence (RES-...), client ou e-mail..."
+                  />
+                  @if (reservationSearchTerm()) {
+                    <button
+                      type="button"
+                      class="btn-clear-search"
+                      (click)="reservationSearchTerm.set('')"
+                      aria-label="Effacer le filtre"
+                    >
+                      <span class="material-symbols-outlined">close</span>
+                    </button>
+                  }
+                </div>
+              }
+
+              <select
+                id="idReservation"
+                formControlName="idReservation"
+                class="form-control form-select"
+              >
+                <option [ngValue]="null">— Aucune réservation associée —</option>
+                @for (res of reservationsFiltrees(); track res.idReservation) {
+                  <option [ngValue]="res.idReservation">
+                    {{ formatReservationOption(res) }}
+                  </option>
+                }
+              </select>
+
+              @if (declarationTheme === 'admin' && reservationSearchTerm()) {
+                <small class="field-hint">
+                  {{ reservationsFiltrees().length }} réservation(s) affichée(s) sur {{ mesReservations().length }}
+                </small>
+              }
+            }
+          </section>
+
+          <!-- 4. PIÈCE JOINTE PHOTO -->
+          <section class="form-section">
+            <div class="section-head">
+              <div class="section-icon-box">
+                <span class="material-symbols-outlined">photo_camera</span>
+              </div>
+              <div>
+                <h2>4. Preuve photo (optionnel)</h2>
+                <p>
+                  @if (declarationTheme === 'employe') {
+                    Ajoutez une photo prise sur site (matériel endommagé, bon signé, livraison).
+                  } @else {
+                    JPG, PNG ou WEBP — 5 Mo max, compression automatique.
+                  }
+                </p>
+              </div>
+            </div>
+
+            <input
+              #fileInput
+              id="pieceJointeInput"
+              type="file"
+              accept="image/*"
+              class="file-input-hidden"
+              (change)="onFileSelected($event)"
+            />
+
+            @if (!previewImage()) {
+              <label
+                for="pieceJointeInput"
+                class="dropzone"
+                [class.dragging]="isDraggingOver()"
+                [class.busy]="isCompressingImage()"
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave($event)"
+                (drop)="onDrop($event)"
+              >
+                @if (isCompressingImage()) {
+                  <span class="spinner-inline"></span>
+                  <strong>Optimisation de l’image en cours...</strong>
+                } @else {
+                  <span class="dropzone-icon">
+                    <span class="material-symbols-outlined">cloud_upload</span>
+                  </span>
+                  <strong>Cliquez pour ajouter une photo ou glissez-la ici</strong>
+                  <span>JPG, PNG, WEBP — Taille maximale : 5 Mo</span>
+                }
+              </label>
+            } @else {
+              <div class="preview-card">
+                <button
+                  type="button"
+                  class="preview-thumb-btn"
+                  (click)="ouvrirLightbox()"
+                  title="Agrandir l’image"
+                >
+                  <img [src]="previewImage()!" alt="Aperçu de la pièce jointe" />
+                  <span class="thumb-overlay">
+                    <span class="material-symbols-outlined">zoom_in</span>
+                  </span>
+                </button>
+
+                <div class="preview-info">
+                  <strong>{{ selectedFileName() || 'Photo jointe' }}</strong>
+                  <span>Image compressée et prête pour l’envoi.</span>
+                  <div class="preview-actions">
+                    <label for="pieceJointeInput" class="btn-chip">
+                      <span class="material-symbols-outlined">sync</span>
+                      <span>Remplacer</span>
+                    </label>
+                    <button type="button" class="btn-chip btn-chip-danger" (click)="removeImage()">
+                      <span class="material-symbols-outlined">delete</span>
+                      <span>Retirer</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            }
+
+            @if (imageError()) {
+              <div class="field-error">{{ imageError() }}</div>
+            }
+          </section>
+
+          <!-- 5. COORDONNÉES -->
+          <section class="form-section">
+            <div class="section-head">
+              <div class="section-icon-box">
+                <span class="material-symbols-outlined">contact_mail</span>
+              </div>
+              <div>
+                <h2>5. Coordonnées de suivi <span class="req">*</span></h2>
+                <p>L’accusé de réception et la réponse officielle seront envoyés à cette adresse.</p>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="contactEmail" class="form-label">Adresse e-mail <span class="req">*</span></label>
+                <input
+                  id="contactEmail"
+                  type="email"
+                  formControlName="contactEmail"
+                  class="form-control"
+                  [class.invalid]="isFieldInvalid('contactEmail')"
+                  placeholder="exemple@email.com"
+                />
+                @if (isFieldInvalid('contactEmail')) {
+                  <span class="field-error">{{ getFieldError('contactEmail') }}</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="contactTelephone" class="form-label">Téléphone (optionnel)</label>
+                <input
+                  id="contactTelephone"
+                  type="tel"
+                  formControlName="contactTelephone"
+                  class="form-control"
+                  [class.invalid]="isFieldInvalid('contactTelephone')"
+                  maxlength="8"
+                  placeholder="Ex : 54123456"
+                />
+                @if (isFieldInvalid('contactTelephone')) {
+                  <span class="field-error">{{ getFieldError('contactTelephone') }}</span>
+                } @else {
+                  <span class="field-hint">8 chiffres (sans indicatif)</span>
+                }
+              </div>
+            </div>
+          </section>
+
+          <!-- ACTIONS FINALES -->
+          <footer class="form-footer">
+            <button type="button" class="btn-secondary-themed" (click)="onCancel()" [disabled]="isSubmitting()">
+              Annuler
+            </button>
+            <button
+              type="submit"
+              class="btn-primary-themed"
+              [disabled]="isSubmitting() || isCompressingImage()"
+            >
+              @if (isSubmitting()) {
+                <span class="spinner-btn"></span>
+                <span>Envoi en cours...</span>
+              } @else {
+                <span class="material-symbols-outlined">send</span>
+                <span>
+                  {{ declarationTheme === 'employe' ? 'Transmettre le signalement' : 'Soumettre la réclamation' }}
+                </span>
+              }
+            </button>
+          </footer>
+
+          <div class="legal-note">
+            <span class="material-symbols-outlined">verified_user</span>
+            <p>{{ legalNoteText }}</p>
+          </div>
+        </form>
+
+        <!-- ==========================================
+             PANNEAU LATÉRAL : IDENTITÉ & RÉCAPITULATIF
+             ========================================== -->
+        <aside class="sidebar-col">
+          <div class="side-card identity-card">
+            <div class="identity-avatar">{{ currentUserInitials }}</div>
+            <div class="identity-info">
+              <span class="side-eyebrow">Déclarant</span>
+              <strong>{{ currentUserFullName }}</strong>
+              <span class="role-chip">{{ currentRoleBadge }}</span>
+            </div>
+          </div>
+
+          <div class="side-card summary-card">
+            <h3 class="side-title">
+              <span class="material-symbols-outlined">summarize</span>
+              <span>Récapitulatif en direct</span>
+            </h3>
+
+            <ul class="summary-list">
+              <li>
+                <span class="sum-label">Catégorie</span>
+                <strong class="sum-value">
+                  {{ selectedTypeConfig?.label || 'Non sélectionnée' }}
+                </strong>
+              </li>
+
+              @if (isStaffView) {
+                <li>
+                  <span class="sum-label">Priorité auto</span>
+                  @if (selectedTypeConfig; as cfg) {
+                    <span class="prio-chip" [ngClass]="getPrioriteBadgeClass(cfg.prioriteAuto)">
+                      {{ prioriteLabels[cfg.prioriteAuto] }}
+                    </span>
+                  } @else {
+                    <span class="sum-muted">Définie selon la catégorie</span>
+                  }
+                </li>
+              }
+
+              <li>
+                <span class="sum-label">Réservation</span>
+                @if (selectedReservation(); as res) {
+                  <strong class="sum-value">{{ res.referenceReservation }}</strong>
+                } @else {
+                  <span class="sum-muted">Aucune liée</span>
+                }
+              </li>
+
+              <li>
+                <span class="sum-label">Photo jointe</span>
+                <strong class="sum-value" [class.ok]="!!previewImage()">
+                  {{ previewImage() ? 'Oui (prête)' : 'Non' }}
+                </strong>
+              </li>
+
+              <li>
+                <span class="sum-label">Statut initial</span>
+                <span class="status-initial-pill">En attente</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="side-card guide-card">
+            <h3 class="side-title">
+              <span class="material-symbols-outlined">tips_and_updates</span>
+              <span>
+                @if (declarationTheme === 'employe') {
+                  Conseils terrain
+                } @else if (declarationTheme === 'admin') {
+                  Traçabilité interne
+                } @else {
+                  Comment ça marche ?
+                }
+              </span>
+            </h3>
+
+            <ol class="guide-steps">
+              @if (declarationTheme === 'employe') {
+                <li>Choisissez la nature exacte de l’incident constaté.</li>
+                <li>Liez la livraison affectée et joignez une photo nette si possible.</li>
+                <li>Un code <code>REC-...</code> est généré et envoyé au Manager / Admin.</li>
+              } @else if (declarationTheme === 'admin') {
+                <li>Rattachez le dossier à une réservation client via la recherche rapide.</li>
+                <li>La priorité initiale est attribuée selon le type choisi.</li>
+                <li>La notification temps réel est diffusée dès l’enregistrement.</li>
+              } @else {
+                <li>Un code de suivi unique (<code>REC-...</code>) vous est attribué immédiatement.</li>
+                <li>Notre équipe analyse votre dossier et vous répond sous 48h ouvrées.</li>
+                <li>Suivez chaque étape en direct depuis « Mes réclamations ».</li>
+              }
+            </ol>
+          </div>
+        </aside>
+      </div>
+    }
+  </div>
+
+  <!-- Lightbox d'aperçu photo -->
+  @if (showLightbox() && previewImage()) {
+    <div class="lightbox-overlay" (click)="fermerLightbox()" role="dialog" aria-modal="true">
+      <div class="lightbox-content" (click)="$event.stopPropagation()">
+        <button type="button" class="lightbox-close" (click)="fermerLightbox()" aria-label="Fermer l’aperçu">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+        <img [src]="previewImage()!" alt="Pièce jointe agrandie" />
+        @if (selectedFileName()) {
+          <p class="lightbox-caption">{{ selectedFileName() }}</p>
         }
       </div>
-
-      <!-- Boutons d'action -->
-      <div class="form-actions">
-        <button
-          type="button"
-          class="btn btn-secondary"
-          (click)="onCancel()"
-          [disabled]="isSubmitting()">
-          Annuler
-        </button>
-        <button
-          type="submit"
-          class="btn btn-primary"
-          [disabled]="isSubmitting() || reclamationForm.invalid">
-          @if (isSubmitting()) {
-            <span class="spinner-small"></span>
-            <span>Envoi en cours...</span>
-          } @else {
-            <span>Soumettre</span>
-          }
-        </button>
-      </div>
-
-      <!-- Note légale -->
-      <div class="legal-note">
-        <span class="note-icon"><span class="material-symbols-outlined  cl-dark">security</span></span>
-        <p>
-          Vos informations sont traitées de manière confidentielle.
-          Nous nous engageons à vous répondre dans les 48 heures ouvrées.
-        </p>
-      </div>
-    </form>
-  </div>
+    </div>
+  }
 </div>

@@ -1,425 +1,528 @@
-// src/app/shared/sidebar/sidebar.component.scss
+// Palette Elegant Hive
+$gold-primary: #C8A882;
+$gold-dark: #B8986F;
+$gold-soft: rgba(200, 168, 130, 0.14);
+$slate-900: #0f172a;
+$slate-800: #1e293b;
+$slate-600: #475569;
+$slate-500: #64748b;
+$border-color: #e2e8f0;
+$white: #ffffff;
 
-@use 'sass:color';
+$sidebar-expanded-width: 280px;
+$sidebar-collapsed-width: 70px;
+$navbar-height: 80px;
 
-// ==================== VARIABLES ====================
-$primary-gold: #C8A882;
-$dark-black: #1A1A1A;
-$white: #FFFFFF;
-$light-bg: #F8F5F0;
-$text-gray: #666666;
-$border-light: #E5E5E5;
-$hover-gold: color.adjust($primary-gold, $lightness: -10%);
-$active-gold: color.adjust($primary-gold, $lightness: -15%);
-$shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
-$transition: all 0.3s ease;
+// ==========================================
+// THÈMES DYNAMIQUES SELON LE PROFIL
+// ==========================================
+.theme-admin {
+  --sb-bg: #{$white};
+  --sb-border: #{$border-color};
+  --sb-shadow: 4px 0 20px rgba(15, 23, 42, 0.05);
+  --sb-scroll-thumb: rgba(200, 168, 130, 0.45);
+  --sb-scroll-thumb-hover: #{$gold-primary};
+  --sb-header-bg: #fcfcfd;
+  --sb-header-title: #{$slate-500};
+  --sb-dot-bg: linear-gradient(135deg, #{$gold-primary}, #{$gold-dark});
+  --sb-accent: #{$gold-primary};
+  --sb-accent-soft: #{$gold-soft};
+  --sb-text-strong: #{$slate-900};
+  --sb-toggle-bg: #{$white};
+  --sb-toggle-border: #{$border-color};
+  --sb-toggle-color: #{$slate-600};
+  --sb-pin-bg: #{$slate-900};
+  --sb-pin-border: #{$slate-900};
+  --sb-pin-color: #{$gold-primary};
+  --sb-section-color: #{$gold-dark};
+  --sb-link-color: #{$slate-600};
+  --sb-icon-color: #{$slate-500};
+  --sb-hover-icon: #{$gold-dark};
+  --sb-active-bg: linear-gradient(135deg, #{$slate-900} 0%, #{$slate-800} 100%);
+  --sb-active-text: #{$white};
+  --sb-active-icon: #{$gold-primary};
+  --sb-active-bar: #{$gold-primary};
+  --sb-active-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
+  --sb-focus: #{$gold-primary};
+  --sb-fab-bg: #{$slate-900};
+  --sb-fab-border: rgba(200, 168, 130, 0.55);
+  --sb-fab-color: #{$white};
+  --sb-fab-icon: #{$gold-primary};
+  --sb-fab-shadow: 0 10px 24px rgba(15, 23, 42, 0.28);
+  --sb-backdrop: rgba(15, 23, 42, 0.45);
+}
 
-// ==================== SIDEBAR CONTAINER ====================
+.theme-employe {
+  --sb-bg: #f8fafd;
+  --sb-border: #dbe5f1;
+  --sb-shadow: 4px 0 20px rgba(27, 48, 72, 0.07);
+  --sb-scroll-thumb: rgba(59, 130, 246, 0.45);
+  --sb-scroll-thumb-hover: #3b82f6;
+  --sb-header-bg: #f3f6fa;
+  --sb-header-title: #42566e;
+  --sb-dot-bg: linear-gradient(135deg, #3b82f6, #1d4ed8);
+  --sb-accent: #3b82f6;
+  --sb-accent-soft: rgba(59, 130, 246, 0.12);
+  --sb-text-strong: #132238;
+  --sb-toggle-bg: #{$white};
+  --sb-toggle-border: #cbd8e8;
+  --sb-toggle-color: #42566e;
+  --sb-pin-bg: #1b3048;
+  --sb-pin-border: #1b3048;
+  --sb-pin-color: #60a5fa;
+  --sb-section-color: #1d4ed8;
+  --sb-link-color: #42566e;
+  --sb-icon-color: #64748b;
+  --sb-hover-icon: #1d4ed8;
+  --sb-active-bg: linear-gradient(135deg, #1b3048 0%, #2b5077 100%);
+  --sb-active-text: #{$white};
+  --sb-active-icon: #60a5fa;
+  --sb-active-bar: #60a5fa;
+  --sb-active-shadow: 0 4px 12px rgba(27, 48, 72, 0.2);
+  --sb-focus: #3b82f6;
+  --sb-fab-bg: linear-gradient(135deg, #1b3048 0%, #2b5077 100%);
+  --sb-fab-border: rgba(96, 165, 250, 0.55);
+  --sb-fab-color: #{$white};
+  --sb-fab-icon: #60a5fa;
+  --sb-fab-shadow: 0 10px 24px rgba(27, 48, 72, 0.28);
+  --sb-backdrop: rgba(19, 34, 56, 0.45);
+}
+
+.theme-client {
+  --sb-bg: #fcfaf6;
+  --sb-border: #eadfce;
+  --sb-shadow: 4px 0 20px rgba(140, 109, 70, 0.08);
+  --sb-scroll-thumb: rgba(184, 152, 111, 0.45);
+  --sb-scroll-thumb-hover: #{$gold-dark};
+  --sb-header-bg: #faf5ec;
+  --sb-header-title: #7a6855;
+  --sb-dot-bg: linear-gradient(135deg, #{$gold-primary}, #{$gold-dark});
+  --sb-accent: #{$gold-primary};
+  --sb-accent-soft: rgba(200, 168, 130, 0.16);
+  --sb-text-strong: #1f1b16;
+  --sb-toggle-bg: #{$white};
+  --sb-toggle-border: #e5d8c5;
+  --sb-toggle-color: #5c4e3e;
+  --sb-pin-bg: #{$gold-primary};
+  --sb-pin-border: #{$gold-dark};
+  --sb-pin-color: #{$white};
+  --sb-section-color: #8c6d46;
+  --sb-link-color: #433a30;
+  --sb-icon-color: #7a6855;
+  --sb-hover-icon: #8c6d46;
+  --sb-active-bg: linear-gradient(135deg, #f3eadc 0%, #e7d4ba 100%);
+  --sb-active-text: #1f1b16;
+  --sb-active-icon: #8c6d46;
+  --sb-active-bar: #{$gold-dark};
+  --sb-active-shadow: 0 4px 12px rgba(184, 152, 111, 0.22);
+  --sb-focus: #{$gold-dark};
+  --sb-fab-bg: linear-gradient(135deg, #{$gold-primary} 0%, #{$gold-dark} 100%);
+  --sb-fab-border: rgba(255, 255, 255, 0.45);
+  --sb-fab-color: #1f1b16;
+  --sb-fab-icon: #1f1b16;
+  --sb-fab-shadow: 0 10px 24px rgba(140, 109, 70, 0.28);
+  --sb-backdrop: rgba(31, 27, 22, 0.38);
+}
+
+// ==========================================
+// CONTENEUR SIDEBAR
+// ==========================================
 .sidebar {
   position: fixed;
-  top: 80px; // Hauteur de la navbar
+  top: $navbar-height;
   left: 0;
-  height: calc(100vh - 80px);
-  width: 280px;
-  background: $white;
-  box-shadow: $shadow;
-  transition: $transition;
+  height: calc(100vh - #{$navbar-height});
+  width: $sidebar-expanded-width;
+  background: var(--sb-bg);
+  border-right: 1px solid var(--sb-border);
+  box-shadow: var(--sb-shadow);
+  transition:
+    width 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.28s ease,
+    transform 0.28s ease,
+    background-color 0.25s ease,
+    border-color 0.25s ease;
   z-index: 900;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   overflow-x: hidden;
-  padding-bottom: 2rem;
+  overflow-y: auto;
 
-  // État collapsed
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  // Barre de défilement discrète
+  &::-webkit-scrollbar {
+    width: 5px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--sb-scroll-thumb);
+    border-radius: 999px;
+
+    &:hover {
+      background: var(--sb-scroll-thumb-hover);
+    }
+  }
+
+  // ==========================================
+  // ÉTAT RÉDUIT (70px)
+  // ==========================================
   &.collapsed {
-    width: 70px;
+    width: $sidebar-collapsed-width;
 
-    .sidebar-title {
-      display: none;
+    .sidebar-header {
+      justify-content: center;
+      padding: 0.85rem 0;
     }
 
-    .menu-label,
-    .menu-badge,
-    .section-title {
-      display: none;
+    .menu-items {
+      padding: 0 0.65rem;
     }
 
     .menu-link {
       justify-content: center;
-      padding: 1rem;
-    }
+      padding: 0;
+      width: 44px;
+      height: 44px;
+      margin: 0 auto;
 
-    .menu-icon {
-      font-size: 1.5rem;
-      margin-right: 0;
-    }
-
-    // Afficher le tooltip au survol en mode collapsed
-    .sidebar-item:hover .tooltip {
-      opacity: 1;
-      visibility: visible;
-    }
-  }
-
-  // Scrollbar personnalisée
-  &::-webkit-scrollbar {
-    width: 6px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: $light-bg;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: $primary-gold;
-    border-radius: 3px;
-
-    &:hover {
-      background: $hover-gold;
+      &::before {
+        display: none;
+      }
     }
   }
 }
 
-// ==================== HEADER ====================
+// ==========================================
+// EN-TÊTE DE LA SIDEBAR
+// ==========================================
 .sidebar-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.5rem 1rem;
-  border-bottom: 2px solid $light-bg;
+  min-height: 58px;
+  padding: 0.85rem 1rem 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--sb-border);
+  background: var(--sb-header-bg);
+  flex-shrink: 0;
+  transition: background-color 0.25s ease, border-color 0.25s ease;
 
-  .logo-container {
+  .header-brand {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    flex: 1;
+    gap: 0.6rem;
+    overflow: hidden;
 
-    .sidebar-logo {
-      height: 40px;
-      width: auto;
-      border-radius: 8px;
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--sb-dot-bg);
+      box-shadow: 0 0 0 3px var(--sb-accent-soft);
+      flex-shrink: 0;
     }
 
-    .sidebar-title {
-      font-size: 1.1rem;
+    .header-title {
+      font-size: 0.8rem;
       font-weight: 700;
-      color: $primary-gold;
-      font-family: 'Georgia', serif;
-      transition: $transition;
+      text-transform: uppercase;
+      letter-spacing: 0.9px;
+      color: var(--sb-header-title);
+      white-space: nowrap;
     }
   }
 
   .toggle-btn {
-    background: transparent;
-    border: none;
-    color: $dark-black;
-    font-size: 1.2rem;
-    cursor: pointer;
-    padding: 0.5rem;
-    border-radius: 8px;
-    transition: $transition;
-    display: flex;
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--sb-toggle-border);
+    background: var(--sb-toggle-bg);
+    color: var(--sb-toggle-color);
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-
-    &:hover {
-      background: $light-bg;
-      color: $primary-gold;
-    }
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s ease;
 
     .toggle-icon {
-      display: block;
+      font-size: 19px;
+    }
+
+    &:hover {
+      border-color: var(--sb-accent);
+      background: var(--sb-accent-soft);
+      color: var(--sb-text-strong);
+    }
+
+    &.is-pinned {
+      background: var(--sb-pin-bg);
+      border-color: var(--sb-pin-border);
+      color: var(--sb-pin-color);
     }
   }
 }
 
-// ==================== NAVIGATION ====================
+// ==========================================
+// NAVIGATION & SECTIONS
+// ==========================================
 .sidebar-nav {
-  padding: 1rem 0;
+  flex: 1;
+  padding: 1rem 0 2rem;
 }
 
-// ==================== SECTIONS ====================
 .menu-section {
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.25rem;
 
-  .section-title {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.75rem 1.5rem;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: $text-gray;
-    letter-spacing: 0.05em;
-
-    .section-icon {
-      font-size: 0.9rem;
-    }
-  }
-
-  .section-separator {
-    height: 1px;
-    background: $border-light;
-    margin: 1rem 1.5rem;
+  &:last-child {
+    margin-bottom: 0;
   }
 }
 
-// ==================== MENU ITEMS ====================
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 1.25rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--sb-section-color);
+  white-space: nowrap;
+
+  .section-icon {
+    font-size: 16px;
+    color: var(--sb-section-color);
+  }
+}
+
+.collapsed-section-dot {
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--sb-border);
+  margin: 0.5rem auto 0.65rem;
+}
+
 .menu-items {
   list-style: none;
-  padding: 0;
   margin: 0;
+  padding: 0 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 .sidebar-item {
   position: relative;
-  margin: 0.25rem 0;
 
-  // Séparateur
   .separator {
     height: 1px;
-    background: $border-light;
-    margin: 0.5rem 1.5rem;
-  }
-
-  // Tooltip pour mode collapsed
-  .tooltip {
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    transform: translateY(-50%);
-    background: $dark-black;
-    color: $white;
-    padding: 0.5rem 1rem;
-    border-radius: 8px;
-    font-size: 0.9rem;
-    white-space: nowrap;
-    opacity: 0;
-    visibility: hidden;
-    transition: $transition;
-    margin-left: 1rem;
-    z-index: 1000;
-    pointer-events: none;
-
-    // Flèche du tooltip
-    &::before {
-      content: '';
-      position: absolute;
-      right: 100%;
-      top: 50%;
-      transform: translateY(-50%);
-      border: 6px solid transparent;
-      border-right-color: $dark-black;
-    }
-  }
-
-  // État actif
-  &.active .menu-link {
-    background: linear-gradient(90deg,
-      rgba($primary-gold, 0.15) 0%,
-      rgba($primary-gold, 0.05) 100%
-    );
-    color: $primary-gold;
-    border-left: 4px solid $primary-gold;
-    padding-left: calc(1.5rem - 4px);
-    font-weight: 600;
-
-    .menu-icon {
-      transform: scale(1.1);
-    }
-  }
-
-  // État désactivé
-  &.disabled .menu-link {
-    opacity: 0.5;
-    cursor: not-allowed;
-    pointer-events: none;
+    background: var(--sb-border);
+    margin: 0.45rem 0.5rem;
   }
 }
 
-// ==================== LIENS DE MENU ====================
+// ==========================================
+// LIENS DU MENU
+// ==========================================
 .menu-link {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 0.875rem 1.5rem;
-  color: $dark-black;
+  gap: 0.75rem;
+  padding: 0.68rem 0.85rem;
+  border-radius: 11px;
+  color: var(--sb-link-color);
   text-decoration: none;
-  font-size: 0.95rem;
-  font-weight: 500;
-  transition: $transition;
-  border-left: 4px solid transparent;
+  font-size: 0.9rem;
+  font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
 
-  .menu-icon {
-    font-size: 1.3rem;
-    margin-right: 1rem;
-    transition: $transition;
-    min-width: 1.3rem;
-    display: flex;
+  // Indicateur latéral lorsque le lien est actif
+  &::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3.5px;
+    border-radius: 0 4px 4px 0;
+    background: var(--sb-active-bar);
+    opacity: 0;
+    transform: scaleY(0.5);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+
+  .icon-slot {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
+
+    .menu-icon {
+      font-size: 21px;
+      color: var(--sb-icon-color);
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
   }
 
   .menu-label {
     flex: 1;
-    transition: $transition;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .menu-badge {
-    padding: 0.25rem 0.5rem;
-    border-radius: 12px;
-    font-size: 0.75rem;
+    padding: 0.16rem 0.52rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
     font-weight: 700;
-    min-width: 20px;
+    min-width: 22px;
     text-align: center;
+    flex-shrink: 0;
 
     &.badge-info {
-      background: color.adjust(#3B82F6, $lightness: 40%);
-      color: #3B82F6;
+      background: #dbeafe;
+      color: #1d4ed8;
     }
 
     &.badge-success {
-      background: color.adjust(#10B981, $lightness: 40%);
-      color: #10B981;
+      background: #d1fae5;
+      color: #065f46;
     }
 
     &.badge-warning {
-      background: color.adjust(#F59E0B, $lightness: 35%);
-      color: #F59E0B;
+      background: #fef3c7;
+      color: #92400e;
     }
 
     &.badge-danger {
-      background: color.adjust(#EF4444, $lightness: 35%);
-      color: #EF4444;
+      background: #fee2e2;
+      color: #b91c1c;
     }
   }
 
-  // Hover
-  &:hover:not(.disabled) {
-    background: $light-bg;
-    color: $primary-gold;
-    padding-left: 1.75rem;
+  // Survol
+  &:hover:not(.disabled):not(.active) {
+    background: var(--sb-accent-soft);
+    color: var(--sb-text-strong);
 
     .menu-icon {
-      transform: translateX(2px);
+      color: var(--sb-hover-icon);
+      transform: scale(1.06);
     }
   }
 
-  // Focus
-  &:focus {
-    outline: 2px solid $primary-gold;
+  // Route active
+  &.active {
+    background: var(--sb-active-bg);
+    color: var(--sb-active-text);
+    box-shadow: var(--sb-active-shadow);
+
+    &::before {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+
+    .menu-icon {
+      color: var(--sb-active-icon);
+      font-variation-settings: 'FILL' 1, 'wght' 600, 'GRAD' 0, 'opsz' 24;
+    }
+  }
+
+  &.disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--sb-focus);
     outline-offset: -2px;
   }
 }
 
-// ==================== RESPONSIVE ====================
-@media (max-width: 768px) {
-  .sidebar {
-    width: 100%;
-    max-width: 280px;
-    transform: translateX(-100%);
-    transition: transform 0.3s ease;
+.section-separator {
+  height: 1px;
+  background: var(--sb-border);
+  margin: 1rem 1.25rem 0;
+}
 
-    &.open {
+// ==========================================
+// ADAPTATION MOBILE & TABLETTE
+// ==========================================
+.mobile-sidebar-fab {
+  display: none;
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-sidebar-fab {
+    position: fixed;
+    bottom: 1.25rem;
+    left: 1.25rem;
+    z-index: 920;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.65rem 1.05rem;
+    border-radius: 999px;
+    border: 1.5px solid var(--sb-fab-border);
+    background: var(--sb-fab-bg);
+    color: var(--sb-fab-color);
+    font-size: 0.88rem;
+    font-weight: 600;
+    box-shadow: var(--sb-fab-shadow);
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+    .material-symbols-outlined {
+      font-size: 20px;
+      color: var(--sb-fab-icon);
+    }
+
+    &:hover {
+      transform: translateY(-2px);
+    }
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    top: $navbar-height;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--sb-backdrop);
+    backdrop-filter: blur(2px);
+    z-index: 930;
+  }
+
+  .sidebar {
+    width: $sidebar-expanded-width;
+    transform: translateX(-100%);
+    z-index: 940;
+    box-shadow: 12px 0 32px rgba(15, 23, 42, 0.22);
+
+    &.mobile-open {
       transform: translateX(0);
     }
-
-    &.collapsed {
-      transform: translateX(-100%);
-    }
   }
 }
-
-// ==================== ANIMATIONS ====================
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-.menu-section {
-  animation: slideIn 0.3s ease forwards;
-}
-
-// Décalage de l'animation pour chaque section
-@for $i from 1 through 10 {
-  .menu-section:nth-child(#{$i}) {
-    animation-delay: #{$i * 0.05}s;
-  }
-}
-
-
-/* Style des icônes Material dans le sidebar */
-.material-symbols-outlined {
-  font-variation-settings:
-    'FILL' 0,
-    'wght' 400,
-    'GRAD' 0,
-    'opsz' 24;
-
-  /* Alignement vertical */
-  vertical-align: middle;
-
-  /* Taille par défaut */
-  font-size: 24px;
-}
-
-/* Icône du menu */
-.menu-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 24px;
-
-  /* Espacement avec le label */
-  margin-right: 12px;
-}
-
-/* Icône de section */
-.section-icon {
-  display: inline-flex;
-  align-items: center;
-  margin-right: 8px;
-}
-
-/* Icône du bouton toggle */
-.toggle-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  transition: transform 0.3s ease;
-}
-
-/* Animation au hover des icônes */
-.menu-link:hover .menu-icon {
-  transform: scale(1.1);
-  transition: transform 0.2s ease;
-}
-
-/* État actif */
-.menu-link.active .menu-icon {
-  font-variation-settings:
-    'FILL' 1,  /* Icône remplie pour l'élément actif */
-    'wght' 600,
-    'GRAD' 0,
-    'opsz' 24;
-}
-
-/* Mode collapsed - icônes centrées */
-.sidebar.collapsed .menu-icon {
-  margin-right: 0;
-  font-size: 28px;
-}
-
-
-
-
-
-
-

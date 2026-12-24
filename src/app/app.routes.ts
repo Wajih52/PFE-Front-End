@@ -48,6 +48,7 @@ export const routes: Routes = [
 // des routes publiques pour authentification et inscription
   {
     path: 'auth',
+    data: {hideLayout: true},
     children: [
       {
         path: 'login',
@@ -103,6 +104,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/pages/service-detail/service-detail.component')
       .then(m => m.ServiceDetailComponent),
     title: 'Détails du Service - Elegant Hive'
+  },
+  {
+    path: '',
+    pathMatch: 'full',
+    data: { hideLayout: true },
+    loadComponent: () => import('./features/pages/landing/landing.component')
+      .then(m => m.LandingComponent)
+  },
+  {
+    path: 'landing',
+    data: { hideLayout: true },
+    loadComponent: () => import('./features/pages/landing/landing.component')
+      .then(m => m.LandingComponent)
   },
   // ==================== ROUTES AVEC SIDEBAR (PROTÉGÉES) ====================
   {
@@ -471,17 +485,13 @@ export const routes: Routes = [
   },
   // ==================== ROUTES UTILITAIRES ====================
   {
-    path: 'loading',
-    loadComponent: () => import('./features/pages/loading/loading.component')
-      .then(m => m.LoadingComponent)
-  },
-  {
     path: 'test-jwt',
     loadComponent: () => import('./test-jwt/test-jwt.component')
       .then(m => m.TestJwtComponent)
   },
   {
     path: 'access-denied',
+    data: { hideLayout: true },
     loadComponent: () => import('./shared/access-denied/access-denied.component')
       .then(m => m.AccessDeniedComponent)
   },
@@ -489,6 +499,7 @@ export const routes: Routes = [
   // on charge une landing page qui vérifie l'auth et redirige intelligemment
   {
     path: '**',
+    data: { hideLayout: true },
     loadComponent: () => import('./features/pages/landing/landing.component')
       .then(m => m.LandingComponent)
   },

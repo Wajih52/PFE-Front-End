@@ -1,42 +1,95 @@
-<nav class="navbar">
-  <div class="container">
+<nav class="navbar" [class.scrolled]="isScrolled">
+  <div class="navbar-container">
     <div class="navbar-content">
-      <!-- Logo -->
-      <div class="navbar-logo">
-        <img ngSrc="../../../assets/images/logo-elegant-hive.jpg" alt="Elegant Hive" class="logo-img" height="500"
-             width="500">
-        <span routerLink="/home" class="logo-text">Elegant Hive</span>
-      </div>
+      <!-- Logo & Identité -->
+      <a routerLink="/home" class="navbar-logo" (click)="closeMobileMenu()">
+        <div class="logo-frame">
+          <img
+            src="assets/images/logo-elegant-hive.jpg"
+            alt="Elegant Hive"
+            class="logo-img" />
+        </div>
+        <div class="logo-brand">
+          <span class="logo-text">Elegant Hive</span>
+          <span class="logo-tagline">Événementiel &amp; Prestige</span>
+        </div>
+      </a>
 
-      <!-- Navigation Links -->
-      <div class="navbar-links">
-        <a (click)="scrollToSection('hero')" class="nav-link">Accueil</a>
-        <a (click)="scrollToSection('services')" class="nav-link">Nos Services</a>
-<!--        <a (click)="goToCatalogue()" class="nav-link" >Catalogue</a>-->
-        <a [routerLink]="['/client/catalogue']" class="nav-link" >Catalogue</a>
-        <a (click)="scrollToSection('about')" class="nav-link">À propos</a>
-        <a (click)="scrollToSection('contact')" class="nav-link">Contact</a>
-      </div>
+      <!-- Liens de navigation principaux -->
+      <div class="navbar-links" [class.mobile-open]="isMobileMenuOpen">
+        <button type="button" (click)="scrollToSection('hero')" class="nav-link">
+          Accueil
+        </button>
 
-      <!-- Auth Buttons -->
-      <div class="navbar-actions">
-        <!--  Utiliser async pipe pour la réactivité automatique -->
-        <ng-container *ngIf="isAuthenticated$ | async; else notAuthenticated">
-          <div class="user-menu">
-            <app-profile-dropdown></app-profile-dropdown>
-            <app-notification-panel></app-notification-panel>
+        <button type="button" (click)="scrollToSection('services')" class="nav-link">
+          Nos Services
+        </button>
+
+        <a
+          [routerLink]="['/client/catalogue']"
+          routerLinkActive="active"
+          (click)="closeMobileMenu()"
+          class="nav-link">
+          Catalogue
+        </a>
+
+        <button type="button" (click)="scrollToSection('about')" class="nav-link">
+          À propos
+        </button>
+
+        <button type="button" (click)="scrollToSection('contact')" class="nav-link">
+          Contact
+        </button>
+
+        <!-- Actions Auth  -->
+        @if (!(isAuthenticated$ | async)) {
+          <div class="mobile-auth-actions">
+            <button type="button" class="btn-secondary-outline" (click)="goToLogin()">
+              Connexion
+            </button>
+            <button type="button" class="btn-primary" (click)="goToRegister()">
+              S'inscrire
+            </button>
           </div>
-        </ng-container>
-        <!-- Template pour utilisateur non connecté -->
-        <ng-template #notAuthenticated>
-          <button class="btn-secondary-outline" (click)="goToLogin()">
-            Connexion
-          </button>
-          <button class="btn-primary" (click)="goToRegister()">
-            S'inscrire
-          </button>
-        </ng-template>
+        }
+      </div>
+
+      <!-- Zone droite : Notifications, Profil / Connexion  -->
+      <div class="navbar-right">
+        <div class="navbar-actions">
+          @if (isAuthenticated$ | async) {
+            <div class="user-menu">
+              <app-notification-panel></app-notification-panel>
+              <app-profile-dropdown></app-profile-dropdown>
+            </div>
+          } @else {
+            <div class="desktop-auth-actions">
+              <button type="button" class="btn-secondary-outline" (click)="goToLogin()">
+                Connexion
+              </button>
+              <button type="button" class="btn-primary" (click)="goToRegister()">
+                S'inscrire
+              </button>
+            </div>
+          }
+        </div>
+
+        <!-- Bouton  (mobile & tablette) -->
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          (click)="toggleMobileMenu()"
+          [attr.aria-expanded]="isMobileMenuOpen"
+          aria-label="Ouvrir le menu de navigation">
+          <span class="material-symbols-outlined">
+            {{ isMobileMenuOpen ? 'close' : 'menu' }}
+          </span>
+        </button>
       </div>
     </div>
   </div>
+
+  @if (isMobileMenuOpen) {
+    <div class="mobile-backdrop" (click)="closeMobileMenu()"></div>
+  }
 </nav>

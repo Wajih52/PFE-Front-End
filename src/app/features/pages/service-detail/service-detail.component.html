@@ -1,56 +1,364 @@
-@if (service(); as s) {
-  <div class="service-view">
-    <!-- En-tête héro -->
-    <header class="service-hero" [style.background-image]="'linear-gradient(rgba(17,17,17,0.65), rgba(17,17,17,0.75)), url(' + s.imageHero + ')'">
-      <button class="btn-back" (click)="retourAccueil()">
-        ← Retour à l’accueil
-      </button>
-      <div class="hero-text fade-in-up">
-        <span class="gold-pill">Prestation Événementielle</span>
-        <h1>{{ s.titre }}</h1>
-        <p class="subtitle">{{ s.sousTitre }}</p>
-      </div>
-    </header>
+<div class="service-page">
+  <!-- Barre dorée de progression de lecture  -->
+  <div class="reading-progress" [style.width.%]="scrollProgress()" aria-hidden="true"></div>
 
-    <!-- Contenu détaillé -->
-    <main class="service-body">
-      <div class="presentation-card fade-in">
-        <h2>Description de la prestation</h2>
-        <p class="desc">{{ s.descriptionComplete }}</p>
-      </div>
-
-      <div class="grid-sections">
-        <!-- Équipements inclus -->
-        <section class="card-item fade-in-left">
-          <h3><span class="gold-icon">✦</span> Équipements & Matériel Inclus</h3>
-          <ul class="items-list">
-            @for (eq of s.equipements; track eq) {
-              <li><span class="check">✓</span> {{ eq }}</li>
-            }
-          </ul>
-        </section>
-
-        <!-- Points forts -->
-        <section class="card-item fade-in-right">
-          <h3><span class="gold-icon">★</span> Les Avantages Elegant Hive</h3>
-          <ul class="items-list">
-            @for (pf of s.pointsForts; track pf) {
-              <li><span class="check">✓</span> {{ pf }}</li>
-            }
-          </ul>
-        </section>
-      </div>
-
-      <!-- Call to Action -->
-      <div class="cta-banner">
-        <div class="cta-info">
-          <h3>Composez votre événement dès maintenant</h3>
-          <p>Sélectionnez les articles nécessaires dans notre catalogue en ligne ou contactez-nous pour un devis personnalisé.</p>
+  @for (s of activeServiceList(); track s.id) {
+    <article class="service-view">
+      <!-- ==================== 1. SCÈNE HERO CINÉMATOGRAPHIQUE & ARTISTIQUE ==================== -->
+      <header
+        class="service-hero"
+        (mousemove)="onHeroMouseMove($event)"
+        (mouseleave)="onHeroMouseLeave()">
+        <!-- Fond photographique avec effet Ken Burns -->
+        <div class="hero-media" aria-hidden="true">
+          @if (!heroImageFailed()) {
+            <img
+              [src]="s.imageHero"
+              [alt]="s.titre"
+              class="hero-bg-img"
+              (error)="onHeroImageError()" />
+          }
+          <div class="hero-scrim"></div>
         </div>
-        <a routerLink="/client/catalogue" class="btn-catalogue">
-          Explorer le Catalogue
-        </a>
+
+        <!-- écho à la scène visuelle Login -->
+        <div class="hero-art-layer" aria-hidden="true">
+          <div class="glow-orb orb-left"></div>
+          <div class="glow-orb orb-right"></div>
+
+          <div
+            class="orbital-group"
+            [style.transform]="'translate(-50%, -50%) translate3d(' + parallaxX() + 'px, ' + parallaxY() + 'px, 0px)'">
+            <div class="orbital-ring ring-outer"></div>
+            <div class="orbital-ring ring-inner"></div>
+            <div class="orbital-diamond"></div>
+          </div>
+
+          <div class="particles-field">
+            @for (p of particles; track $index) {
+              <span
+                class="gold-particle"
+                [style.left.%]="p.left"
+                [style.bottom.%]="p.bottom"
+                [style.width.px]="p.size"
+                [style.height.px]="p.size"
+                [style.animation-duration.s]="p.duration"
+                [style.animation-delay.s]="p.delay"
+                [style.--drift]="p.drift + 'px'">
+              </span>
+            }
+          </div>
+        </div>
+
+        <!-- Barre supérieure (Retour + fil d'Ariane discret) -->
+        <div class="hero-top-bar">
+          <button type="button" class="btn-back" (click)="retourAccueil()">
+            <span class="material-symbols-outlined">arrow_back</span>
+            <span>Retour à l’accueil</span>
+          </button>
+
+          <nav class="hero-breadcrumb" aria-label="Fil d'Ariane">
+            <a routerLink="/home">Accueil</a>
+            <span class="material-symbols-outlined sep">chevron_right</span>
+            <span>Nos Univers</span>
+            <span class="material-symbols-outlined sep">chevron_right</span>
+            <span class="current">{{ s.navLabel }}</span>
+          </nav>
+        </div>
+
+        <!-- Contenu éditorial du Hero -->
+        <div class="hero-content animate-rise">
+          <span class="hero-eyebrow">
+            <span class="material-symbols-outlined">{{ s.icon }}</span>
+            {{ s.badge }}
+          </span>
+
+          <h1>{{ s.titre }}</h1>
+
+          <div class="hero-divider" aria-hidden="true">
+            <span class="line"></span>
+            <span class="diamond"></span>
+            <span class="line"></span>
+          </div>
+
+          <p class="hero-subtitle">{{ s.sousTitre }}</p>
+
+          <div class="hero-actions">
+            <a routerLink="/client/catalogue" class="btn-gold">
+              <span>Explorer le catalogue</span>
+              <span class="material-symbols-outlined">arrow_outward</span>
+            </a>
+            <button type="button" class="btn-glass" (click)="contacterAgence()">
+              <span class="material-symbols-outlined">mail</span>
+              <span>Demander un devis</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sélecteur rapide des 4 univers -->
+        <div class="univers-switcher" role="tablist" aria-label="Choisir une prestation">
+          @for (item of allServices(); track item.id) {
+            <button
+              type="button"
+              role="tab"
+              class="switcher-pill"
+              [class.active]="item.id === s.id"
+              [attr.aria-selected]="item.id === s.id"
+              (click)="ouvrirService(item.id)">
+              <span class="material-symbols-outlined">{{ item.icon }}</span>
+              <span>{{ item.navLabel }}</span>
+            </button>
+          }
+        </div>
+      </header>
+
+      <!-- ==================== 2. CORPS PRINCIPAL ==================== -->
+      <main class="service-body">
+        <!-- Bandeau éditorial asymétrique -->
+        <section class="editorial-section animate-fade">
+          <div class="editorial-visual">
+            <div class="editorial-frame-accent" aria-hidden="true"></div>
+            <div class="editorial-photo-wrap">
+              <img
+                [src]="s.imageEditorial"
+                [alt]="s.motEditorial"
+                (error)="onImageError($event)" />
+              <span class="photo-tag">{{ s.ambianceTag }}</span>
+            </div>
+
+            <blockquote class="floating-quote">
+              <span class="quote-mark" aria-hidden="true">“</span>
+              <p>{{ s.citation }}</p>
+            </blockquote>
+          </div>
+
+          <div class="editorial-copy">
+            <span class="section-eyebrow">Vision &amp; Scénographie</span>
+            <h2>{{ s.motEditorial }}</h2>
+            <p class="editorial-lead">{{ s.descriptionComplete }}</p>
+
+            <!-- Indicateurs synthétiques -->
+            <div class="metrics-strip">
+              @for (m of s.metrics; track m.label) {
+                <div class="metric-item">
+                  <strong>{{ m.value }}</strong>
+                  <span>{{ m.label }}</span>
+                </div>
+              }
+            </div>
+          </div>
+        </section>
+
+        <!-- Équipements & Avantages -->
+        <section class="details-showcase">
+          <!-- Colonne Équipements -->
+          <div class="showcase-card card-equipments">
+            <div class="card-accent-top" aria-hidden="true"></div>
+            <div class="showcase-head">
+              <div class="head-icon">
+                <span class="material-symbols-outlined">inventory_2</span>
+              </div>
+              <div>
+                <span class="card-kicker">Sélection Matériel</span>
+                <h3>Équipements &amp; Scénographie Inclus</h3>
+              </div>
+            </div>
+
+            <div class="equipment-list">
+              @for (eq of s.equipements; track eq.label) {
+                <div class="equipment-item">
+                  <div class="eq-icon">
+                    <span class="material-symbols-outlined">{{ eq.icon }}</span>
+                  </div>
+                  <div class="eq-content">
+                    <strong>{{ eq.label }}</strong>
+                    <p>{{ eq.detail }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Colonne Engagements Elegant Hive -->
+          <div class="showcase-card card-advantages">
+            <div class="card-accent-top" aria-hidden="true"></div>
+            <div class="showcase-head">
+              <div class="head-icon head-icon-dark">
+                <span class="material-symbols-outlined">workspace_premium</span>
+              </div>
+              <div>
+                <span class="card-kicker">L’Exigence Elegant Hive</span>
+                <h3>Nos Engagements Clés</h3>
+              </div>
+            </div>
+
+            <div class="advantage-list">
+              @for (pf of s.pointsForts; track pf.num) {
+                <div class="advantage-item">
+                  <span class="adv-num">{{ pf.num }}</span>
+                  <div class="adv-content">
+                    <strong>{{ pf.title }}</strong>
+                    <p>{{ pf.text }}</p>
+                  </div>
+                </div>
+              }
+            </div>
+
+            <div class="signature-note">
+              <span class="material-symbols-outlined">verified</span>
+              <span>Chaque pièce est nettoyée, contrôlée et préparée avant livraison.</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Galerie / Moodboard cliquable -->
+        <section class="gallery-section">
+          <div class="section-heading">
+            <span class="section-eyebrow">Moodboard &amp; Détails</span>
+            <h2>Inspirations de cet univers</h2>
+            <p>Cliquez sur un visuel pour l’admirer en grand format.</p>
+          </div>
+
+          <div class="gallery-grid">
+            @for (img of s.gallery; track img.src; let i = $index) {
+              <button
+                type="button"
+                class="gallery-tile"
+                [class.tile-featured]="i === 0"
+                (click)="ouvrirLightbox(img)"
+                [attr.aria-label]="'Agrandir : ' + img.caption">
+                <img
+                  [src]="img.src"
+                  [alt]="img.caption"
+                  (error)="onImageError($event)" />
+                <div class="tile-overlay">
+                  <span class="tile-tag">{{ img.tag }}</span>
+                  <div class="tile-bottom">
+                    <span class="tile-caption">{{ img.caption }}</span>
+                    <span class="tile-zoom">
+                      <span class="material-symbols-outlined">zoom_in</span>
+                    </span>
+                  </div>
+                </div>
+              </button>
+            }
+          </div>
+        </section>
+
+        <!-- Parcours simplifié en 3 étapes -->
+        <section class="process-section">
+          <div class="section-heading">
+            <span class="section-eyebrow">Organisation Fluide</span>
+            <h2>De l’idée au jour J en 3 étapes</h2>
+          </div>
+
+          <div class="process-grid">
+            @for (step of processSteps; track step.num) {
+              <div class="process-card">
+                <div class="process-top">
+                  <span class="process-num">{{ step.num }}</span>
+                  <div class="process-icon">
+                    <span class="material-symbols-outlined">{{ step.icon }}</span>
+                  </div>
+                </div>
+                <h3>{{ step.title }}</h3>
+                <p>{{ step.text }}</p>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Bannière d'appel à l'action prestige -->
+        <section class="cta-banner">
+          <div class="cta-art-glow" aria-hidden="true"></div>
+          <div class="cta-content">
+            <span class="cta-eyebrow">
+              <span class="material-symbols-outlined">auto_awesome</span>
+              Composez votre événement
+            </span>
+            <h2>Prêt à imaginer votre réception « {{ s.navLabel }} » ?</h2>
+            <p>
+              Parcourez nos références disponibles selon vos dates dans le catalogue ou
+              échangez directement avec notre équipe pour un accompagnement personnalisé.
+            </p>
+          </div>
+          <div class="cta-actions">
+            <a routerLink="/client/catalogue" class="btn-gold">
+              <span>Explorer le catalogue</span>
+              <span class="material-symbols-outlined">arrow_forward</span>
+            </a>
+            <button type="button" class="btn-outline-light" (click)="contacterAgence()">
+              <span>Nous contacter</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Découvrir les autres univers -->
+        <section class="other-services-section">
+          <div class="section-heading compact">
+            <span class="section-eyebrow">Poursuivre la visite</span>
+            <h2>Découvrir nos autres univers</h2>
+          </div>
+
+          <div class="other-grid">
+            @for (other of otherServices(); track other.id) {
+              <button
+                type="button"
+                class="other-card"
+                (click)="ouvrirService(other.id)">
+                <div class="other-media">
+                  <img
+                    [src]="other.imageHero"
+                    [alt]="other.titre"
+                    (error)="onImageError($event)" />
+                  <div class="other-scrim"></div>
+                  <span class="other-icon-chip">
+                    <span class="material-symbols-outlined">{{ other.icon }}</span>
+                  </span>
+                </div>
+                <div class="other-body">
+                  <span class="other-badge">{{ other.badge }}</span>
+                  <h3>{{ other.navLabel }}</h3>
+                  <span class="other-link">
+                    Découvrir
+                    <span class="material-symbols-outlined">arrow_forward</span>
+                  </span>
+                </div>
+              </button>
+            }
+          </div>
+        </section>
+      </main>
+    </article>
+  }
+
+  <!-- Lightbox plein écran -->
+  @if (lightboxImage(); as activeImg) {
+    <div
+      class="lightbox-backdrop"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="activeImg.caption"
+      (click)="fermerLightbox()">
+      <div class="lightbox-dialog" (click)="$event.stopPropagation()">
+        <button
+          type="button"
+          class="lightbox-close"
+          (click)="fermerLightbox()"
+          aria-label="Fermer l'aperçu">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+        <img
+          [src]="activeImg.src"
+          [alt]="activeImg.caption"
+          (error)="onImageError($event)" />
+        <div class="lightbox-footer">
+          <span class="lightbox-tag">{{ activeImg.tag }}</span>
+          <p>{{ activeImg.caption }}</p>
+        </div>
       </div>
-    </main>
-  </div>
-}
+    </div>
+  }
+
+  <app-footer></app-footer>
+</div>

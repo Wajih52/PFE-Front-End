@@ -1,14 +1,25 @@
+// Palette Elegant Hive
+$gold-primary: #C8A882;
+$gold-dark: #B8986F;
+$slate-900: #0f172a;
+$slate-700: #334155;
+$slate-600: #475569;
+$slate-500: #64748b;
+$slate-400: #94a3b8;
+$slate-100: #f1f5f9;
+$border-color: #e2e8f0;
+$white: #ffffff;
+
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.6);
+  inset: 0;
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
+  padding: 1rem;
+  z-index: 10000;
   animation: fadeIn 0.2s ease-out;
 }
 
@@ -17,170 +28,262 @@
   to { opacity: 1; }
 }
 
-.modal {
-  background: white;
-  padding: 30px;
-  border-radius: 16px;
-  max-width: 450px;
-  width: 90%;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
-  animation: slideUp 0.3s ease-out;
-  text-align: center;
-
-  &.danger {
-    border-top: 5px solid #dc3545;
-  }
-
-  &.warning {
-    border-top: 5px solid #ffc107;
-  }
-
-  &.info {
-    border-top: 5px solid #C8A882;
-  }
-
-  .message-text {
-    white-space: normal;
-    line-height: 1.6;
-    margin: 1rem 0;
-    color: #666;
-
-    // styles pour le contenu HTML
-    strong {
-      color: #333;
-      font-weight: 600;
-    }
-
-    br {
-      display: block;
-      margin: 0.5rem 0;
-    }
-
-    p {
-      margin: 0.5rem 0;
-    }
-
-    ul, ol {
-      text-align: left;
-      margin: 0.5rem 0;
-      padding-left: 1.5rem;
-    }
-
-    code {
-      background: #f5f5f5;
-      padding: 0.2rem 0.4rem;
-      border-radius: 3px;
-      font-family: 'Courier New', monospace;
-    }
-  }
-}
-
-@keyframes slideUp {
+@keyframes modalPopIn {
   from {
     opacity: 0;
-    transform: translateY(30px);
+    transform: translateY(14px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.modal-icon {
-  font-size: 60px;
-  margin-bottom: 20px;
+.modal-card {
+  position: relative;
+  background: $white;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 20px;
+  max-width: 440px;
+  width: 100%;
+  padding: 2.15rem 1.85rem 1.5rem;
+  box-shadow:
+    0 24px 48px -12px rgba(15, 23, 42, 0.22),
+    0 4px 12px rgba(15, 23, 42, 0.06);
+  animation: modalPopIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  text-align: center;
+  overflow: hidden;
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  // Ligne décorative fine et dégradée en haut de carte
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2.5px;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        var(--cm-accent) 50%,
+        transparent 100%
+    );
+    opacity: 0.9;
+  }
+
+  // ==========================================
+  // VARIANTE INFO (Or Elegant Hive)
+  // ==========================================
+  &.variant-info {
+    --cm-accent: #{$gold-primary};
+    --cm-icon-ring: rgba(200, 168, 130, 0.1);
+    --cm-icon-bg: rgba(200, 168, 130, 0.14);
+    --cm-icon-border: rgba(184, 152, 111, 0.34);
+    --cm-icon-color: #9e7a4e;
+    --cm-focus-border: #{$gold-primary};
+    --cm-focus-ring: rgba(200, 168, 130, 0.18);
+
+    // Bouton doux au repos → plein contraste doré au survol
+    --cm-btn-bg: rgba(200, 168, 130, 0.11);
+    --cm-btn-border: rgba(184, 152, 111, 0.45);
+    --cm-btn-color: #7a5c38;
+    --cm-btn-hover-bg: linear-gradient(135deg, #d7ba96 0%, #{$gold-dark} 100%);
+    --cm-btn-hover-border: #{$gold-dark};
+    --cm-btn-hover-color: #{$slate-900};
+    --cm-btn-hover-shadow: 0 8px 20px -4px rgba(184, 152, 111, 0.45);
+  }
+
+  // ==========================================
+  // VARIANTE WARNING
+  // ==========================================
+  &.variant-warning {
+    --cm-accent: #f59e0b;
+    --cm-icon-ring: rgba(245, 158, 11, 0.09);
+    --cm-icon-bg: rgba(245, 158, 11, 0.13);
+    --cm-icon-border: rgba(217, 119, 6, 0.3);
+    --cm-icon-color: #b45309;
+    --cm-focus-border: #d97706;
+    --cm-focus-ring: rgba(245, 158, 11, 0.16);
+
+    // Bouton doux au repos → plein contraste ambre au survol
+    --cm-btn-bg: rgba(245, 158, 11, 0.09);
+    --cm-btn-border: rgba(217, 119, 6, 0.4);
+    --cm-btn-color: #b45309;
+    --cm-btn-hover-bg: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+    --cm-btn-hover-border: #b45309;
+    --cm-btn-hover-color: #{$white};
+    --cm-btn-hover-shadow: 0 8px 20px -4px rgba(180, 83, 9, 0.38);
+  }
+
+  // ==========================================
+  // VARIANTE DANGER
+  // ==========================================
+  &.variant-danger {
+    --cm-accent: #ef4444;
+    --cm-icon-ring: rgba(239, 68, 68, 0.08);
+    --cm-icon-bg: rgba(239, 68, 68, 0.1);
+    --cm-icon-border: rgba(220, 38, 38, 0.28);
+    --cm-icon-color: #dc2626;
+    --cm-focus-border: #ef4444;
+    --cm-focus-ring: rgba(239, 68, 68, 0.14);
+
+    // Bouton doux au repos → plein contraste rouge au survol
+    --cm-btn-bg: rgba(239, 68, 68, 0.07);
+    --cm-btn-border: rgba(220, 38, 38, 0.34);
+    --cm-btn-color: #b91c1c;
+    --cm-btn-hover-bg: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+    --cm-btn-hover-border: #b91c1c;
+    --cm-btn-hover-color: #{$white};
+    --cm-btn-hover-shadow: 0 8px 20px -4px rgba(185, 28, 28, 0.36);
+  }
 }
 
-.modal.info .modal-icon {
-  color: #C8A882;
+// Bouton fermeture haut droit
+.modal-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: $slate-400;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  .material-symbols-outlined {
+    font-size: 19px;
+  }
+
+  &:hover {
+    background: $slate-100;
+    color: $slate-900;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cm-accent);
+    outline-offset: 2px;
+  }
 }
 
-h2 {
-  margin: 0 0 15px 0;
-  color: #333;
-  font-size: 24px;
-  font-weight: 700;
-}
-
-p {
-  margin: 0 0 30px 0;
-  color: #666;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.modal-actions {
+// Icône centrale avec double halo
+.modal-icon-wrapper {
   display: flex;
-  gap: 15px;
+  justify-content: center;
+  margin-bottom: 1.15rem;
+}
+
+.modal-icon-ring {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: var(--cm-icon-ring);
+  display: flex;
+  align-items: center;
   justify-content: center;
 }
 
-.btn-cancel,
-.btn-confirm {
-  padding: 12px 30px;
-  border: none;
-  border-radius: 8px;
-  font-size: 16px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-  min-width: 120px;
-}
+.modal-icon-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--cm-icon-bg);
+  border: 1.5px solid var(--cm-icon-border);
+  color: var(--cm-icon-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
 
-.btn-cancel {
-  background: #6c757d;
-  color: white;
-
-  &:hover {
-    background: #5a6268;
-    transform: translateY(-2px);
+  .material-symbols-outlined {
+    font-size: 28px;
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
   }
 }
 
-.btn-confirm {
-  background: linear-gradient(135deg, #dc3545 0%, #c82333 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(220, 53, 69, 0.3);
+// Contenu textuel
+.modal-content {
+  margin-bottom: 1.65rem;
+}
 
-  &:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(220, 53, 69, 0.4);
+.modal-title {
+  margin: 0 0 0.6rem;
+  color: $slate-900;
+  font-size: 1.24rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+}
+
+.message-text {
+  color: $slate-600;
+  font-size: 0.93rem;
+  line-height: 1.6;
+  white-space: normal;
+
+  strong {
+    color: $slate-900;
+    font-weight: 600;
+  }
+
+  br {
+    display: block;
+    margin: 0.35rem 0;
+  }
+
+  p {
+    margin: 0.45rem 0;
+  }
+
+  ul,
+  ol {
+    text-align: left;
+    margin: 0.6rem 0;
+    padding-left: 1.35rem;
+  }
+
+  code {
+    background: $slate-100;
+    color: $slate-700;
+    padding: 0.14rem 0.42rem;
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
   }
 }
 
-.modal.warning .btn-confirm {
-  background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
-  color: #212529;
-  box-shadow: 0 4px 15px rgba(255, 193, 7, 0.3);
-}
-
-.modal.info .btn-confirm {
-  background: linear-gradient(135deg, #C8A882 0%, #b89872 100%);
-  color: white;
-  box-shadow: 0 4px 15px rgba(200, 168, 130, 0.35);
-
-  &:hover {
-    box-shadow: 0 6px 20px rgba(200, 168, 130, 0.45);
-  }
-}
-
+// Champ prompt / mot de passe
 .prompt-input-wrapper {
   position: relative;
-  margin: 16px 0 24px 0;
+  margin-top: 1.15rem;
   width: 100%;
 
   input {
-    box-sizing: border-box;
     width: 100%;
-    padding: 12px 42px 12px 14px;
-    border: 1.5px solid #d1d5db;
-    border-radius: 8px;
-    font-size: 14px;
+    padding: 0.72rem 2.6rem 0.72rem 0.95rem;
+    border: 1.5px solid $border-color;
+    border-radius: 11px;
+    font-size: 0.92rem;
+    color: $slate-900;
+    background: #f8fafc;
     outline: none;
-    transition: border-color 0.2s ease;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+
+    &::placeholder {
+      color: $slate-400;
+    }
 
     &:focus {
-      border-color: #2c3e50;
+      background: $white;
+      border-color: var(--cm-focus-border);
+      box-shadow: 0 0 0 3.5px var(--cm-focus-ring);
     }
   }
 
@@ -192,18 +295,119 @@ p {
     background: none;
     border: none;
     cursor: pointer;
-    color: #6b7280;
+    color: $slate-500;
     display: flex;
     align-items: center;
     padding: 4px;
+    border-radius: 6px;
+    transition: color 0.2s ease;
+
+    .material-symbols-outlined {
+      font-size: 20px;
+    }
 
     &:hover {
-      color: #111827;
+      color: $slate-900;
     }
   }
 }
 
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+// Actions
+.modal-actions {
+  display: flex;
+  gap: 0.7rem;
+  justify-content: center;
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(226, 232, 240, 0.75);
+
+  @media (max-width: 420px) {
+    flex-direction: column-reverse;
+  }
+}
+
+.btn-cancel,
+.btn-confirm {
+  flex: 1;
+  min-height: 42px;
+  padding: 0.68rem 1.2rem;
+  border-radius: 11px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.2s ease;
+}
+
+.btn-cancel {
+  background: $white;
+  color: $slate-600;
+  border: 1.5px solid $border-color;
+
+  &:hover {
+    background: #f8fafc;
+    color: $slate-900;
+    border-color: #cbd5e1;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $slate-400;
+    outline-offset: 2px;
+  }
+}
+
+// Bouton doux au repos → dégradé contrasté fondu en douceur au survol
+.btn-confirm {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--cm-btn-bg);
+  color: var(--cm-btn-color);
+  border: 1.5px solid var(--cm-btn-border);
+  box-shadow: none;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--cm-btn-hover-bg);
+    opacity: 0;
+    transition: opacity 0.22s ease;
+    z-index: -1;
+  }
+
+  &:hover:not(:disabled),
+  &:focus-visible:not(:disabled) {
+    border-color: var(--cm-btn-hover-border);
+    color: var(--cm-btn-hover-color);
+    box-shadow: var(--cm-btn-hover-shadow);
+    transform: translateY(-1px);
+
+    &::before {
+      opacity: 1;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--cm-accent);
+    outline-offset: 2px;
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: none;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
 }

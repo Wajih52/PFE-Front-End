@@ -1,222 +1,376 @@
-// src/app/shared/components/footer/footer.component.scss
+// Palette harmonisée Elegant Hive
+$gold-primary: #C8A882;
+$gold-light: #e4cca9;
+$gold-dark: #B8986F;
+$gold-soft: rgba(200, 168, 130, 0.14);
+$gold-border: rgba(200, 168, 130, 0.35);
 
-// ✅ Import du module color pour les fonctions modernes
-@use 'sass:color';
+$slate-950: #0b1120;
+$slate-900: #0f172a;
+$slate-800: #1e293b;
+$slate-300: #cbd5e1;
+$slate-400: #94a3b8;
+$slate-500: #64748b;
+$slate-600: #475569;
+$white: #ffffff;
 
-// ========== VARIABLES ==========
-$primary-color: #C8A882;
-$dark-color: #1A1A1A;
-$white: #FFFFFF;
-$text-light: #CCCCCC;
-$border-color: rgba(255, 255, 255, 0.1);
-$transition: all 0.3s ease;
+$border-subtle: rgba(255, 255, 255, 0.08);
+$font-display: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+$transition: all 0.25s ease;
+
+:host {
+  display: block;
+}
 
 // ========== FOOTER ==========
-
 .footer {
-  background: $dark-color;
+  position: relative;
+  background:
+    radial-gradient(ellipse 60% 55% at 10% 0%, rgba(200, 168, 130, 0.11) 0%, transparent 65%),
+    linear-gradient(180deg, $slate-900 0%, $slate-950 100%);
   color: $white;
   margin-top: auto;
+  overflow: hidden;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+.footer-accent-line {
+  height: 2px;
+  width: 100%;
+  background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(200, 168, 130, 0.25) 18%,
+      $gold-primary 50%,
+      rgba(200, 168, 130, 0.25) 82%,
+      transparent 100%
+  );
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 1240px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 24px;
 }
 
-// ========== FOOTER MAIN ==========
+// ========== SECTION PRINCIPALE ==========
 .footer-main {
-  padding: 60px 0 40px;
-  border-bottom: 1px solid $border-color;
+  padding: 64px 0 48px;
+  border-bottom: 1px solid $border-subtle;
 }
 
 .footer-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.5fr;
-  gap: 50px;
+  grid-template-columns: 1.9fr 1fr 0.95fr 1.4fr;
+  gap: 48px;
 
-  @media (max-width: 992px) {
+  @media (max-width: 1024px) {
     grid-template-columns: 1fr 1fr;
     gap: 40px;
   }
 
   @media (max-width: 576px) {
     grid-template-columns: 1fr;
-    gap: 35px;
+    gap: 34px;
   }
 }
 
-// Colonne À propos
+// ========== COLONNE MARQUE ==========
 .about-col {
-  @media (max-width: 992px) {
+  @media (max-width: 1024px) {
     grid-column: 1 / -1;
   }
 }
 
-.footer-logo {
-  margin-bottom: 15px;
+.footer-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+  margin-bottom: 20px;
+  transition: opacity 0.2s ease;
 
-  img {
-    height: 60px;
-    width: auto;
+  &:hover {
+    opacity: 0.94;
+
+    .logo-frame {
+      border-color: $gold-primary;
+      transform: scale(1.03);
+    }
   }
 }
 
+.logo-frame {
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  overflow: hidden;
+  border: 1.5px solid rgba(200, 168, 130, 0.65);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, $slate-900, $slate-800);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: $transition;
+
+  .logo-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .logo-monogram {
+    font-family: $font-display;
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: $gold-light;
+    letter-spacing: 0.08em;
+  }
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
 .footer-brand {
-  font-size: 1.8rem;
+  font-family: $font-display;
+  font-size: 1.75rem;
   font-weight: 700;
-  color: $primary-color;
-  margin-bottom: 15px;
-  font-family: 'Georgia', serif;
+  color: $white;
+  letter-spacing: 0.02em;
+}
+
+.brand-tagline {
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: $gold-primary;
+  margin-top: 3px;
 }
 
 .footer-description {
-  color: $text-light;
-  line-height: 1.8;
-  margin-bottom: 25px;
-  font-size: 0.95rem;
+  color: $slate-300;
+  line-height: 1.75;
+  margin: 0 0 26px;
+  font-size: 0.92rem;
+  max-width: 440px;
 }
 
-// Réseaux sociaux
+// ========== RÉSEAUX SOCIAUX ==========
 .social-links {
   display: flex;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .social-link {
-  width: 45px;
-  height: 45px;
-  display: flex;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 50%;
-  font-size: 1.5rem;
-  transition: $transition;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: $slate-300;
   text-decoration: none;
+  transition: $transition;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+  }
 
   &:hover {
-    background: $primary-color;
-    transform: translateY(-3px);
+    color: $slate-950;
+    background: linear-gradient(135deg, $gold-light 0%, $gold-primary 100%);
+    border-color: transparent;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(200, 168, 130, 0.28);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $gold-primary;
+    outline-offset: 2px;
   }
 }
 
-// Titres de colonnes
+// ========== TITRES DE COLONNES ==========
 .footer-title {
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: $primary-color;
-  margin-bottom: 20px;
-  position: relative;
+  font-family: $font-display;
+  font-size: 1.38rem;
+  font-weight: 700;
+  color: $gold-light;
+  letter-spacing: 0.02em;
+  margin: 0 0 20px;
   padding-bottom: 10px;
+  position: relative;
 
   &::after {
     content: '';
     position: absolute;
     left: 0;
     bottom: 0;
-    width: 40px;
+    width: 34px;
     height: 2px;
-    background: $primary-color;
+    border-radius: 2px;
+    background: linear-gradient(90deg, $gold-primary, transparent);
   }
 }
 
-// Liens du footer
+// ========== LIENS DE NAVIGATION ==========
 .footer-links {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .footer-link {
-  display: inline-block;
-  color: $text-light;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 0;
+  color: $slate-300;
   text-decoration: none;
-  font-size: 0.95rem;
-  padding: 8px 0;
+  font-size: 0.92rem;
+  font-family: inherit;
   transition: $transition;
-  position: relative;
 
-  &::before {
-    content: '›';
-    margin-right: 8px;
-    color: $primary-color;
-    font-weight: 700;
-    opacity: 0;
-    transform: translateX(-5px);
-    transition: $transition;
+  .link-chevron {
+    font-size: 18px;
+    color: $gold-primary;
+    margin-left: -6px;
+    opacity: 0.65;
+    transition: transform 0.22s ease, opacity 0.22s ease;
   }
 
   &:hover {
     color: $white;
-    padding-left: 10px;
+    transform: translateX(4px);
 
-    &::before {
+    .link-chevron {
       opacity: 1;
-      transform: translateX(0);
+      transform: translateX(2px);
     }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $gold-primary;
+    outline-offset: 3px;
+    border-radius: 4px;
   }
 }
 
-// Contact
+.footer-link-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+// ========== CONTACT ==========
 .footer-contact {
   list-style: none;
   padding: 0;
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .contact-item {
   display: flex;
-  gap: 15px;
-  margin-bottom: 20px;
-  color: $text-light;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
+  align-items: flex-start;
+  gap: 13px;
 }
 
 .contact-icon {
-  font-size: 1.5rem;
-  width: 30px;
-  height: 30px;
-  display: flex;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid $gold-border;
+  background: $gold-soft;
+  color: $gold-light;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(200, 168, 130, 0.2);
-  border-radius: 8px;
   flex-shrink: 0;
-}
 
-.contact-info {
-  flex: 1;
-
-  p {
-    margin: 0;
-    line-height: 1.6;
-    font-size: 0.95rem;
-
-    &:first-child {
-      color: $white;
-      font-weight: 500;
-    }
+  .material-symbols-outlined {
+    font-size: 19px;
+    line-height: 1;
   }
 }
 
-// ========== FOOTER BOTTOM ==========
+.contact-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.contact-primary,
+.contact-link {
+  margin: 0;
+  color: $white;
+  font-size: 0.91rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-decoration: none;
+  word-break: break-word;
+  transition: color 0.2s ease;
+}
+
+.contact-link:hover {
+  color: $gold-light;
+}
+
+.contact-secondary,
+.contact-link-muted {
+  margin: 0;
+  color: $slate-400;
+  font-size: 0.86rem;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+// ========== BARRE INFÉRIEURE ==========
 .footer-bottom {
-  padding: 25px 0;
-  background: rgba(0, 0, 0, 0.3);
+  background: rgba(0, 0, 0, 0.28);
+  padding: 22px 0;
+
+  // Dégagement sur mobile pour éviter que le bouton flottant du chatbot ne masque le bas
+  @media (max-width: 768px) {
+    padding: 24px 0 92px;
+  }
 }
 
 .footer-bottom-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 18px;
   flex-wrap: wrap;
+
+  // Réserve la zone droite pour le bouton flottant du chatbot (right: 24px, width: 58px)
+  @media (min-width: 769px) {
+    padding-right: 76px;
+  }
 
   @media (max-width: 768px) {
     flex-direction: column;
@@ -225,20 +379,30 @@ $transition: all 0.3s ease;
 }
 
 .copyright {
-  color: $text-light;
-  font-size: 0.9rem;
   margin: 0;
+  color: $slate-400;
+  font-size: 0.86rem;
+
+  strong {
+    color: $slate-300;
+    font-weight: 600;
+  }
 }
 
-// Liens légaux
 .legal-links {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 10px;
   list-style: none;
   padding: 0;
   margin: 0;
   flex-wrap: wrap;
+
+  li {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+  }
 
   @media (max-width: 768px) {
     justify-content: center;
@@ -246,43 +410,233 @@ $transition: all 0.3s ease;
 }
 
 .legal-link {
-  color: $text-light;
-  text-decoration: none;
-  font-size: 0.9rem;
-  transition: $transition;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  color: $slate-400;
+  font-family: inherit;
+  font-size: 0.84rem;
+  cursor: pointer;
+  transition: color 0.2s ease;
 
   &:hover {
-    color: $primary-color;
+    color: $gold-light;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $gold-primary;
+    outline-offset: 3px;
+    border-radius: 3px;
   }
 }
 
 .separator {
-  color: $text-light;
+  color: $slate-600;
   font-size: 0.8rem;
 }
 
-// Bouton retour en haut
 .back-to-top {
-  width: 45px;
-  height: 45px;
-  background: $primary-color;
-  border: none;
-  border-radius: 8px;
-  color: $dark-color;
-  font-size: 1.5rem;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid $gold-border;
+  background: $gold-soft;
+  color: $gold-light;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
   cursor: pointer;
   transition: $transition;
+
+  .material-symbols-outlined {
+    font-size: 18px;
+    line-height: 1;
+    transition: transform 0.2s ease;
+  }
+
+  &:hover {
+    background: linear-gradient(135deg, $gold-primary 0%, $gold-dark 100%);
+    border-color: transparent;
+    color: $slate-950;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(200, 168, 130, 0.28);
+
+    .material-symbols-outlined {
+      transform: translateY(-1px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid $gold-primary;
+    outline-offset: 2px;
+  }
+}
+
+// ========== MODALE LÉGALE ==========
+.legal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2200; // Au-dessus de la navbar (1000) et du chatbot (2000)
+  background: rgba(11, 17, 32, 0.72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 20px;
+  animation: fadeInModal 0.2s ease-out;
 
-  &:hover {
-    background: color.adjust($primary-color, $lightness: 10%);
-    transform: translateY(-3px);
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+}
+
+.legal-modal-card {
+  width: 100%;
+  max-width: 620px;
+  max-height: 85vh;
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #e9dfd1;
+  box-shadow: 0 24px 60px rgba(11, 17, 32, 0.42);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slideUpModal 0.22s ease-out;
+}
+
+.legal-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 18px;
+  background: linear-gradient(135deg, #fffdf9 0%, #f6efe3 100%);
+  border-bottom: 1px solid #e9dfd1;
+}
+
+.legal-modal-title-group {
+  .legal-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #8C6D46;
+    margin-bottom: 6px;
+
+    .material-symbols-outlined {
+      font-size: 16px;
+    }
   }
 
-  @media (max-width: 768px) {
-    margin: 0 auto;
+  h3 {
+    margin: 0;
+    font-family: $font-display;
+    font-size: 1.55rem;
+    font-weight: 700;
+    color: $slate-900;
+    line-height: 1.2;
+  }
+}
+
+.legal-modal-close {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid #e2d8c8;
+  background: $white;
+  color: $slate-600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: $transition;
+
+  .material-symbols-outlined {
+    font-size: 20px;
+  }
+
+  &:hover {
+    background: $slate-900;
+    border-color: $slate-900;
+    color: $gold-light;
+  }
+}
+
+.legal-modal-body {
+  padding: 22px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.legal-section {
+  h4 {
+    margin: 0 0 6px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: $slate-900;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: #475569;
+  }
+}
+
+.legal-modal-footer {
+  padding: 14px 24px;
+  border-top: 1px solid #f1f5f9;
+  background: #faf8f5;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn-legal-close {
+  padding: 9px 20px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, $gold-primary 0%, $gold-dark 100%);
+  color: $white;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(200, 168, 130, 0.32);
+  transition: $transition;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(200, 168, 130, 0.45);
+  }
+}
+
+@keyframes fadeInModal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUpModal {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

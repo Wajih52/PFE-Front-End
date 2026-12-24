@@ -1,165 +1,980 @@
 <!-- src/app/features/manager/gestion-equipe/gestion-equipe.component.html -->
 
-<div class="gestion-equipe">
-  <div class="page-header">
-    <h1><span class="material-symbols-outlined md-48 cl-dark">groups</span> Gestion d'Équipe</h1>
-    <p class="subtitle">Gérez votre équipe d'employés</p>
-  </div>
-
-  <!-- Statistiques Globales -->
-  <div class="stats-cards">
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">person</span></div>
-      <div class="stat-content">
-        <h3>{{ statsGlobales().total }}</h3>
-        <p>Total employés</p>
+<div class="gestion-equipe-container theme-admin">
+  <!-- En-tête Ardoise & Champagne Doré (thème Manager / Admin) -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box" aria-hidden="true">
+        <span class="material-symbols-outlined">groups</span>
+      </div>
+      <div class="header-text">
+        <div class="header-meta-row">
+          <span class="role-pill">
+            <span class="material-symbols-outlined">supervisor_account</span>
+            <span>Espace Manager</span>
+          </span>
+          <span
+            class="live-indicator"
+            [class.offline]="!realtimeConnecte()"
+            role="status"
+            [attr.title]="
+              realtimeConnecte()
+                ? 'Synchronisation temps réel active'
+                : 'Reconnexion WebSocket en cours'
+            ">
+            <span class="live-dot"></span>
+            <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
+          </span>
+          @if (lastUpdated(); as maj) {
+            <span class="updated-meta">
+              Mis à jour à {{ maj | date:'HH:mm' }}
+            </span>
+          }
+        </div>
+        <h1>Gestion d'Équipe</h1>
+        <p class="subtitle">
+          Suivi des collaborateurs, de leur assiduité et de leurs missions de livraison
+        </p>
       </div>
     </div>
 
-    <div class="stat-card highlight">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">check_box</span></div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-header btn-refresh-icon"
+        (click)="rafraichirTout()"
+        [disabled]="isLoading() || isRefreshing()"
+        title="Actualiser les données"
+        aria-label="Actualiser les données">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-header btn-ghost"
+        (click)="exporterCsv()"
+        [disabled]="isLoading() || employesFiltres().length === 0"
+        title="Exporter la liste affichée au format CSV">
+        <span class="material-symbols-outlined">download</span>
+        <span>Exporter CSV</span>
+      </button>
+
+      <a routerLink="/admin/conges" class="btn-header btn-ghost">
+        <span class="material-symbols-outlined">beach_access</span>
+        <span>Congés</span>
+      </a>
+
+      <a routerLink="/admin/pointages" class="btn-header btn-gold">
+        <span class="material-symbols-outlined">fact_check</span>
+        <span>Pointages</span>
+      </a>
+    </div>
+  </header>
+
+  <!-- Ruban KPI interactif -->
+  <section class="stats-grid" aria-label="Indicateurs de l'équipe">
+    <button
+      type="button"
+      class="stat-card"
+      [class.selected]="filtreStatut() === 'TOUS' && filtreDisponibilite() === 'TOUS'"
+      (click)="filtrerParKpi('TOUS')">
+      <div class="stat-icon icon-slate">
+        <span class="material-symbols-outlined">groups</span>
+      </div>
       <div class="stat-content">
-        <h3>{{ statsGlobales().actifs }}</h3>
-        <p>Employés actifs</p>
+        <span class="stat-value">{{ statsGlobales().total }}</span>
+        <span class="stat-label">Collaborateurs</span>
+        <span class="stat-hint">Hors comptes archivés</span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="stat-card"
+      [class.selected]="filtreStatut() === StatutCompte.ACTIVE && filtreDisponibilite() === 'TOUS'"
+      (click)="filtrerParKpi(StatutCompte.ACTIVE)">
+      <div class="stat-icon icon-emerald">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="stat-content">
+        <span class="stat-value">{{ statsGlobales().actifs }}</span>
+        <span class="stat-label">Comptes actifs</span>
+        @if (statsGlobales().desactives + statsGlobales().suspendus > 0) {
+          <span class="stat-hint warn">
+            {{ statsGlobales().desactives + statsGlobales().suspendus }} inactif(s) / suspendu(s)
+          </span>
+        } @else {
+          <span class="stat-hint">100 % actifs</span>
+        }
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="stat-card"
+      [class.selected]="filtreDisponibilite() === 'EnConge'"
+      (click)="toggleFiltreEnConge()">
+      <div class="stat-icon icon-blue">
+        <span class="material-symbols-outlined">beach_access</span>
+      </div>
+      <div class="stat-content">
+        <span class="stat-value">{{ statsGlobales().enConge }}</span>
+        <span class="stat-label">En congé</span>
+        <span class="stat-hint">Filtrer les absents</span>
+      </div>
+    </button>
+
+    <button
+      type="button"
+      class="stat-card"
+      [class.selected]="filtreDisponibilite() === 'EnMission'"
+      (click)="toggleFiltreEnMission()">
+      <div class="stat-icon icon-amber">
+        <span class="material-symbols-outlined">local_shipping</span>
+      </div>
+      <div class="stat-content">
+        <span class="stat-value">{{ statsGlobales().livraisonsEnCours }}</span>
+        <span class="stat-label">Missions actives</span>
+        <span class="stat-hint">{{ statsGlobales().totalLivraisons }} affectation(s) au total</span>
+      </div>
+    </button>
+
+    <div class="stat-card stat-highlight">
+      <div class="stat-icon icon-gold-inv">
+        <span class="material-symbols-outlined">monitoring</span>
+      </div>
+      <div class="stat-content">
+        <span class="stat-value">
+          {{ isLoadingStats() ? '...' : formatPercentage(statsGlobales().moyennePresence) }}
+        </span>
+        <span class="stat-label">Présence moyenne</span>
+        <span class="stat-hint">
+          {{ periodeLabel() }} · {{ formatHeures(statsGlobales().totalHeures) }}
+        </span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Barre de filtres, période, tri & vue -->
+  <section class="controls-card" aria-label="Filtres et options d'affichage">
+    <div class="controls-top">
+      <div class="search-field">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="text"
+          [ngModel]="filtreRecherche()"
+          (ngModelChange)="changerRecherche($event)"
+          placeholder="Rechercher par nom, email, pseudo, poste, téléphone..."
+          aria-label="Rechercher un collaborateur" />
+        @if (filtreRecherche()) {
+          <button
+            type="button"
+            class="btn-clear-search"
+            (click)="changerRecherche('')"
+            title="Effacer la recherche"
+            aria-label="Effacer la recherche">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
+      </div>
+
+      <div class="controls-right">
+        <div class="control-group">
+          <span class="control-label">Période</span>
+          <div class="segmented-control" role="group" aria-label="Période des statistiques">
+            @for (p of periodesOptions; track p.key) {
+              <button
+                type="button"
+                class="seg-btn"
+                [class.active]="periodeStats() === p.key"
+                [disabled]="isLoadingStats()"
+                (click)="changerPeriode(p.key)">
+                {{ p.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+          <button
+            type="button"
+            class="view-btn"
+            [class.active]="modeAffichage() === 'cartes'"
+            (click)="changerModeAffichage('cartes')"
+            title="Vue Cartes"
+            aria-label="Vue Cartes">
+            <span class="material-symbols-outlined">grid_view</span>
+          </button>
+          <button
+            type="button"
+            class="view-btn"
+            [class.active]="modeAffichage() === 'tableau'"
+            (click)="changerModeAffichage('tableau')"
+            title="Vue Tableau"
+            aria-label="Vue Tableau">
+            <span class="material-symbols-outlined">view_list</span>
+          </button>
+        </div>
       </div>
     </div>
 
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">local_shipping</span></div>
-      <div class="stat-content">
-        <h3>{{ statsGlobales().totalLivraisons }}</h3>
-        <p>Total livraisons</p>
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">person_raised_hand</span></div>
-      <div class="stat-content">
-        <h3>{{ formatPercentage(statsGlobales().moyennePresence) }}</h3>
-        <p>Taux présence moyen</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Filtres -->
-  <div class="filters-section">
-    <div class="filter-group">
-      <label>Statut :</label>
-      <div class="filter-buttons">
+    <div class="controls-bottom">
+      <div class="status-pills" role="group" aria-label="Filtrer par statut de compte">
         <button
-          class="filter-btn"
+          type="button"
+          class="filter-pill"
           [class.active]="filtreStatut() === 'TOUS'"
           (click)="changerStatut('TOUS')">
-          Tous
+          <span>Tous</span>
+          <span class="pill-count">{{ statsGlobales().total }}</span>
         </button>
+
         <button
-          class="filter-btn"
+          type="button"
+          class="filter-pill"
           [class.active]="filtreStatut() === StatutCompte.ACTIVE"
           (click)="changerStatut(StatutCompte.ACTIVE)">
-          Actifs
+          <span class="dot dot-emerald"></span>
+          <span>Actifs</span>
+          <span class="pill-count">{{ statsGlobales().actifs }}</span>
         </button>
+
         <button
-          class="filter-btn"
+          type="button"
+          class="filter-pill"
           [class.active]="filtreStatut() === StatutCompte.DESACTIVE"
           (click)="changerStatut(StatutCompte.DESACTIVE)">
-          Inactifs
+          <span class="dot dot-amber"></span>
+          <span>Désactivés</span>
+          <span class="pill-count">{{ statsGlobales().desactives }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="filter-pill"
+          [class.active]="filtreStatut() === StatutCompte.SUSPENDU"
+          (click)="changerStatut(StatutCompte.SUSPENDU)">
+          <span class="dot dot-red"></span>
+          <span>Suspendus</span>
+          <span class="pill-count">{{ statsGlobales().suspendus }}</span>
         </button>
       </div>
+
+      <div class="secondary-filters">
+        @if (postesDisponibles().length > 0) {
+          <select
+            class="control-select"
+            [ngModel]="filtrePoste()"
+            (ngModelChange)="changerPoste($event)"
+            aria-label="Filtrer par poste">
+            <option value="TOUS">Tous les postes</option>
+            @for (poste of postesDisponibles(); track poste) {
+              <option [value]="poste">{{ poste }}</option>
+            }
+          </select>
+        }
+
+        <select
+          class="control-select"
+          [ngModel]="triOption()"
+          (ngModelChange)="changerTri($event)"
+          aria-label="Trier les collaborateurs">
+          @for (opt of triOptions; track opt.key) {
+            <option [value]="opt.key">{{ opt.label }}</option>
+          }
+        </select>
+
+        @if (aDesFiltresActifs()) {
+          <button
+            type="button"
+            class="btn-reset"
+            (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            <span>Réinitialiser</span>
+          </button>
+        }
+      </div>
     </div>
 
-    <div class="search-box">
-      <input
-        type="text"
-        placeholder="🔍 Rechercher par nom ou email..."
-        [value]="filtreRecherche()"
-        (input)="changerRecherche($event)"
-        class="search-input">
-    </div>
-  </div>
-
-  <!-- Loading State -->
-  <div *ngIf="isLoading()" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement de l'équipe...</p>
-  </div>
-
-  <!-- Liste des Employés -->
-  <div *ngIf="!isLoading()" class="employes-grid">
-
-    <div *ngIf="employesFiltres().length === 0" class="empty-state">
-      <p><span class="material-symbols-outlined md-36 cl-dark">inbox</span> Aucun employé ne correspond à vos critères</p>
-    </div>
-
-    <div *ngFor="let employe of employesFiltres()" class="employe-card">
-
-      <!-- Header avec photo et infos principales -->
-      <div class="employe-header">
-        <img
-          [src]="getImageUrl(employe.imageProfil)"
-          [alt]="employe.prenom + ' ' + employe.nom"
-          class="employe-avatar">
-
-        <div class="employe-info-header">
-          <h3>{{ employe.prenom }} {{ employe.nom }}</h3>
-          <span class="badge" [ngClass]="getStatutBadgeClass(employe.etatCompte)">
-            {{ getStatutLabel(employe.etatCompte) }}
+    @if (!isLoading() && !hasError()) {
+      <div class="results-bar">
+        <span>
+          <strong>{{ employesFiltres().length }}</strong>
+          collaborateur{{ employesFiltres().length > 1 ? 's' : '' }} affiché{{ employesFiltres().length > 1 ? 's' : '' }}
+          @if (aDesFiltresActifs()) {
+            sur {{ statsGlobales().total }}
+          }
+        </span>
+        @if (isLoadingStats()) {
+          <span class="stats-updating">
+            <span class="material-symbols-outlined spin">sync</span>
+            Actualisation des statistiques ({{ periodeLabel() }})...
           </span>
-        </div>
+        }
       </div>
+    }
+  </section>
 
-      <!-- Coordonnées -->
-      <div class="employe-contact">
-        <div class="contact-item">
-          <span class="icon"><span class="material-symbols-outlined cl-dark">mail</span></span>
-          <a [href]="'mailto:' + employe.email">{{ employe.email }}</a>
-        </div>
-        <div class="contact-item" *ngIf="employe.telephone">
-          <span class="icon"><span class="material-symbols-outlined cl-dark">mobile</span></span>
-          <a [href]="'tel:' + employe.telephone">{{ employe.telephone }}</a>
-        </div>
-      </div>
-
-      <!-- Statistiques de performance -->
-      <div class="employe-stats">
-        <h4><span class="material-symbols-outlined cl-dark">show_chart</span> Performances</h4>
-
-        <div class="stats-row">
-          <div class="stat-item">
-            <span class="stat-label">Livraisons totales</span>
-            <span class="stat-value">{{ employe.nombreLivraisons }}</span>
-          </div>
-
-          <div class="stat-item">
-            <span class="stat-label">En cours</span>
-            <span class="stat-value highlight">{{ employe.livraisonsEnCours }}</span>
-          </div>
-        </div>
-
-        <div class="presence-bar">
-          <div class="presence-label">
-            <span>Taux de présence</span>
-            <span class="presence-value">{{ formatPercentage(employe.tauxPresence) }}</span>
-          </div>
-          <div class="progress-bar">
-            <div
-              class="progress-fill"
-              [style.width.%]="employe.tauxPresence"
-              [class.good]="employe.tauxPresence >= 80"
-              [class.medium]="employe.tauxPresence >= 60 && employe.tauxPresence < 80"
-              [class.low]="employe.tauxPresence < 60">
+  <!-- État de chargement (Skeletons) -->
+  @if (isLoading()) {
+    <div class="employes-grid" aria-busy="true" aria-label="Chargement de l'équipe">
+      @for (s of [1, 2, 3, 4, 5, 6]; track s) {
+        <div class="skeleton-card">
+          <div class="sk-header">
+            <div class="sk-circle"></div>
+            <div class="sk-lines">
+              <div class="sk-line w-70"></div>
+              <div class="sk-line w-40"></div>
             </div>
           </div>
+          <div class="sk-line w-90"></div>
+          <div class="sk-line w-60"></div>
+          <div class="sk-box"></div>
+          <div class="sk-actions">
+            <div class="sk-btn"></div>
+            <div class="sk-btn"></div>
+          </div>
         </div>
+      }
+    </div>
+  } @else if (hasError()) {
+    <!-- État d'erreur -->
+    <div class="state-card state-error">
+      <div class="state-icon">
+        <span class="material-symbols-outlined">error_outline</span>
       </div>
+      <h3>Chargement impossible</h3>
+      <p>{{ errorMessage() || "Une erreur est survenue lors du chargement de l'équipe." }}</p>
+      <button type="button" class="btn-primary-dark" (click)="chargerEquipe()">
+        <span class="material-symbols-outlined">refresh</span>
+        <span>Réessayer</span>
+      </button>
+    </div>
+  } @else if (employesStats().length === 0) {
+    <!-- Équipe vide -->
+    <div class="state-card">
+      <div class="state-icon">
+        <span class="material-symbols-outlined">group_off</span>
+      </div>
+      <h3>Aucun employé enregistré</h3>
+      <p>Aucun compte disposant du rôle EMPLOYÉ n'est actuellement actif ou suivi.</p>
+    </div>
+  } @else if (employesFiltres().length === 0) {
+    <!-- Aucun résultat pour les filtres -->
+    <div class="state-card">
+      <div class="state-icon">
+        <span class="material-symbols-outlined">person_search</span>
+      </div>
+      <h3>Aucun résultat</h3>
+      <p>Aucun collaborateur ne correspond à vos critères de recherche ou de filtre.</p>
+      <button type="button" class="btn-primary-dark" (click)="reinitialiserFiltres()">
+        <span class="material-symbols-outlined">filter_alt_off</span>
+        <span>Réinitialiser les filtres</span>
+      </button>
+    </div>
+  } @else if (modeAffichage() === 'cartes') {
+    <!-- ================= VUE CARTES ================= -->
+    <div class="employes-grid" [class.is-updating]="isLoadingStats()">
+      @for (employe of employesFiltres(); track employe.idUtilisateur) {
+        <article
+          class="employe-card"
+          [class.card-inactive]="employe.etatCompte !== StatutCompte.ACTIVE">
+          <div class="card-accent-strip" [ngClass]="getStatutBadgeClass(employe.etatCompte)"></div>
 
-      <!-- Actions -->
-      <div class="employe-actions">
-        <a
-          [routerLink]="['/admin/pointages']"
-          class="btn-action secondary">
-          Pointages
-        </a>
+          <div class="employe-header">
+            <div class="avatar-box">
+              @if (hasValidImage(employe)) {
+                <img
+                  [src]="getImageUrl(employe.imageProfil)"
+                  [alt]="employe.prenom + ' ' + employe.nom"
+                  class="employe-avatar"
+                  (error)="onImageError(employe.idUtilisateur)" />
+              } @else {
+                <div class="employe-avatar avatar-initials">
+                  {{ getInitials(employe.prenom, employe.nom) }}
+                </div>
+              }
+              <span
+                class="availability-dot"
+                [class.dot-conge]="estEnConge(employe)"
+                [class.dot-off]="employe.etatCompte !== StatutCompte.ACTIVE"
+                [title]="
+                  employe.etatCompte !== StatutCompte.ACTIVE
+                    ? getStatutLabel(employe.etatCompte)
+                    : estEnConge(employe)
+                      ? 'Actuellement en congé'
+                      : 'En travail'
+                ">
+              </span>
+            </div>
+
+            <div class="employe-identity">
+              <div class="identity-title-row">
+                <h3 [title]="employe.prenom + ' ' + employe.nom">
+                  {{ employe.prenom }} {{ employe.nom }}
+                </h3>
+              </div>
+
+              <div class="identity-sub">
+                @if (employe.pseudo) {
+                  <span class="emp-pseudo">&#64;{{ employe.pseudo }}</span>
+                }
+                @if (employe.codeUtilisateur) {
+                  <span class="code-pill mono">{{ employe.codeUtilisateur }}</span>
+                }
+              </div>
+
+              <div class="badge-row">
+                <span class="status-badge" [ngClass]="getStatutBadgeClass(employe.etatCompte)">
+                  <span class="material-symbols-outlined">{{ getStatutIcon(employe.etatCompte) }}</span>
+                  <span>{{ getStatutLabel(employe.etatCompte) }}</span>
+                </span>
+
+                @if (estEnConge(employe)) {
+                  <span class="status-badge status-conge">
+                    <span class="material-symbols-outlined">beach_access</span>
+                    <span>En congé</span>
+                  </span>
+                }
+
+                @if (employe.poste) {
+                  <span class="poste-chip">{{ employe.poste }}</span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <!-- Coordonnées -->
+          <div class="employe-contact">
+            <div class="contact-row">
+              <span class="material-symbols-outlined contact-icon">mail</span>
+              <a [href]="'mailto:' + employe.email" class="contact-link" [title]="employe.email">
+                {{ employe.email }}
+              </a>
+              <button
+                type="button"
+                class="btn-copy"
+                (click)="copierTexte(employe.email, 'email-' + employe.idUtilisateur)"
+                [title]="copiedKey() === 'email-' + employe.idUtilisateur ? 'Copié' : 'Copier l\'email'"
+                aria-label="Copier l'email">
+                <span class="material-symbols-outlined" [class.copied]="copiedKey() === 'email-' + employe.idUtilisateur">
+                  {{ copiedKey() === 'email-' + employe.idUtilisateur ? 'check' : 'content_copy' }}
+                </span>
+              </button>
+            </div>
+
+            @if (employe.telephone) {
+              <div class="contact-row">
+                <span class="material-symbols-outlined contact-icon">call</span>
+                <a [href]="'tel:' + employe.telephone" class="contact-link mono">
+                  {{ employe.telephone }}
+                </a>
+                <button
+                  type="button"
+                  class="btn-copy"
+                  (click)="copierTexte(employe.telephone, 'tel-' + employe.idUtilisateur)"
+                  [title]="copiedKey() === 'tel-' + employe.idUtilisateur ? 'Copié' : 'Copier le téléphone'"
+                  aria-label="Copier le numéro de téléphone">
+                  <span class="material-symbols-outlined" [class.copied]="copiedKey() === 'tel-' + employe.idUtilisateur">
+                    {{ copiedKey() === 'tel-' + employe.idUtilisateur ? 'check' : 'content_copy' }}
+                  </span>
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- Bloc Performances -->
+          <div class="employe-stats">
+            <div class="stats-header">
+              <span class="stats-title">
+                <span class="material-symbols-outlined">analytics</span>
+                Performances
+              </span>
+              <span class="stats-period">{{ periodeLabel() }}</span>
+            </div>
+
+            <div class="metrics-row">
+              <div class="metric-box">
+                <span class="metric-val">{{ employe.nombreLivraisons }}</span>
+                <span class="metric-lbl">Total</span>
+              </div>
+              <div class="metric-box metric-active">
+                <span class="metric-val">{{ employe.livraisonsEnCours }}</span>
+                <span class="metric-lbl">En cours</span>
+              </div>
+              <div class="metric-box">
+                <span class="metric-val">{{ formatHeures(employe.totalHeuresTravaillees) }}</span>
+                <span class="metric-lbl">Heures</span>
+              </div>
+            </div>
+
+            <div class="presence-block">
+              <div class="presence-label">
+                <span>Taux de présence</span>
+                <strong class="presence-value" [ngClass]="'lvl-' + getPresenceLevel(employe.tauxPresence)">
+                  {{ formatPercentage(employe.tauxPresence) }}
+                </strong>
+              </div>
+              <div class="progress-track">
+                <div
+                  class="progress-fill"
+                  [style.width.%]="clampPercentage(employe.tauxPresence)"
+                  [ngClass]="getPresenceLevel(employe.tauxPresence)">
+                </div>
+              </div>
+            </div>
+
+            <div class="attendance-chips" aria-label="Détail des pointages">
+              <span class="att-chip att-p" title="Jours présents">{{ employe.joursPresents }} P</span>
+              <span class="att-chip att-r" title="Retards">{{ employe.joursRetards }} R</span>
+              <span class="att-chip att-a" title="Absences">{{ employe.joursAbsents }} A</span>
+              <span class="att-chip att-c" title="Jours en congé">{{ employe.joursEnConge }} C</span>
+            </div>
+          </div>
+
+          <!-- Actions équilibrées -->
+          <div class="employe-actions">
+            <button
+              type="button"
+              class="btn-card btn-card-primary"
+              (click)="ouvrirDetails(employe)">
+              <span class="material-symbols-outlined">visibility</span>
+              <span>Fiche détaillée</span>
+            </button>
+
+            <a routerLink="/admin/pointages" class="btn-card btn-card-secondary">
+              <span class="material-symbols-outlined">fact_check</span>
+              <span>Pointages</span>
+            </a>
+          </div>
+        </article>
+      }
+    </div>
+  } @else {
+    <!-- ================= VUE TABLEAU ================= -->
+    <div class="table-card" [class.is-updating]="isLoadingStats()">
+      <div class="table-responsive">
+        <table class="team-table">
+          <thead>
+          <tr>
+            <th>
+              <button type="button" class="th-sort" (click)="trierParColonne('nom')">
+                <span>Collaborateur</span>
+                <span class="material-symbols-outlined">
+                    {{ triOption() === 'nom-desc' ? 'arrow_downward' : triOption() === 'nom-asc' ? 'arrow_upward' : 'unfold_more' }}
+                  </span>
+              </button>
+            </th>
+            <th>Contact</th>
+            <th>Statut</th>
+            <th>
+              <button type="button" class="th-sort" (click)="trierParColonne('enCours')">
+                <span>Livraisons</span>
+                <span class="material-symbols-outlined">
+                    {{ triOption() === 'en-cours-desc' || triOption() === 'livraisons-desc' ? 'arrow_downward' : 'unfold_more' }}
+                  </span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="th-sort" (click)="trierParColonne('presence')">
+                <span>Présence ({{ periodeLabel() }})</span>
+                <span class="material-symbols-outlined">
+                    {{ triOption() === 'presence-desc' ? 'arrow_downward' : triOption() === 'presence-asc' ? 'arrow_upward' : 'unfold_more' }}
+                  </span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="th-sort" (click)="trierParColonne('heures')">
+                <span>Heures</span>
+                <span class="material-symbols-outlined">
+                    {{ triOption() === 'heures-desc' ? 'arrow_downward' : 'unfold_more' }}
+                  </span>
+              </button>
+            </th>
+            <th class="col-actions">Actions</th>
+          </tr>
+          </thead>
+
+          <tbody>
+            @for (employe of employesFiltres(); track employe.idUtilisateur) {
+              <tr [class.row-inactive]="employe.etatCompte !== StatutCompte.ACTIVE">
+                <td>
+                  <div class="td-user">
+                    @if (hasValidImage(employe)) {
+                      <img
+                        [src]="getImageUrl(employe.imageProfil)"
+                        [alt]="employe.prenom + ' ' + employe.nom"
+                        class="table-avatar"
+                        (error)="onImageError(employe.idUtilisateur)" />
+                    } @else {
+                      <span class="table-avatar avatar-initials">
+                        {{ getInitials(employe.prenom, employe.nom) }}
+                      </span>
+                    }
+                    <div class="td-user-info">
+                      <strong>{{ employe.prenom }} {{ employe.nom }}</strong>
+                      <span class="td-sub">
+                        @if (employe.poste) {
+                          {{ employe.poste }}
+                        } @else if (employe.pseudo) {
+                          &#64;{{ employe.pseudo }}
+                        }
+                        @if (employe.codeUtilisateur) {
+                          · <span class="mono">{{ employe.codeUtilisateur }}</span>
+                        }
+                      </span>
+                    </div>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="td-stack">
+                    <a [href]="'mailto:' + employe.email" class="td-link">{{ employe.email }}</a>
+                    @if (employe.telephone) {
+                      <a [href]="'tel:' + employe.telephone" class="td-sub mono">{{ employe.telephone }}</a>
+                    }
+                  </div>
+                </td>
+
+                <td>
+                  <div class="td-badges">
+                    <span class="status-badge" [ngClass]="getStatutBadgeClass(employe.etatCompte)">
+                      <span class="material-symbols-outlined">{{ getStatutIcon(employe.etatCompte) }}</span>
+                      <span>{{ getStatutLabel(employe.etatCompte) }}</span>
+                    </span>
+                    @if (estEnConge(employe)) {
+                      <span class="status-badge status-conge">
+                        <span class="material-symbols-outlined">beach_access</span>
+                        <span>En congé</span>
+                      </span>
+                    }
+                  </div>
+                </td>
+
+                <td>
+                  <div class="td-stack">
+                    <span class="liv-summary">
+                      <strong class="text-gold">{{ employe.livraisonsEnCours }}</strong> active{{ employe.livraisonsEnCours > 1 ? 's' : '' }}
+                    </span>
+                    <span class="td-sub">
+                      {{ employe.nombreLivraisons }} total · {{ employe.livraisonsTerminees }} terminée{{ employe.livraisonsTerminees > 1 ? 's' : '' }}
+                    </span>
+                  </div>
+                </td>
+
+                <td>
+                  <div class="td-presence">
+                    <div class="td-presence-top">
+                      <strong [ngClass]="'lvl-' + getPresenceLevel(employe.tauxPresence)">
+                        {{ formatPercentage(employe.tauxPresence) }}
+                      </strong>
+                      <span class="td-sub">
+                        {{ employe.joursPresents }}P · {{ employe.joursRetards }}R · {{ employe.joursAbsents }}A
+                      </span>
+                    </div>
+                    <div class="progress-track compact">
+                      <div
+                        class="progress-fill"
+                        [style.width.%]="clampPercentage(employe.tauxPresence)"
+                        [ngClass]="getPresenceLevel(employe.tauxPresence)">
+                      </div>
+                    </div>
+                  </div>
+                </td>
+
+                <td>
+                  <span class="mono td-hours">{{ formatHeures(employe.totalHeuresTravaillees) }}</span>
+                </td>
+
+                <td class="col-actions">
+                  <div class="table-actions">
+                    <button
+                      type="button"
+                      class="icon-btn icon-btn-primary"
+                      (click)="ouvrirDetails(employe)"
+                      title="Voir la fiche détaillée"
+                      aria-label="Voir la fiche détaillée">
+                      <span class="material-symbols-outlined">visibility</span>
+                    </button>
+                    <a
+                      routerLink="/admin/pointages"
+                      class="icon-btn"
+                      title="Voir les pointages"
+                      aria-label="Voir les pointages">
+                      <span class="material-symbols-outlined">fact_check</span>
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
       </div>
     </div>
-  </div>
+  }
+
+  <!-- ================= MODALE FICHE COLLABORATEUR ================= -->
+  @if (selectedEmploye(); as emp) {
+    <div
+      class="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="'Fiche de ' + emp.prenom + ' ' + emp.nom"
+      (click)="fermerDetails()">
+      <div class="modal-dialog" (click)="$event.stopPropagation()">
+        <header class="modal-header">
+          <div class="modal-identity">
+            @if (hasValidImage(emp)) {
+              <img
+                [src]="getImageUrl(emp.imageProfil)"
+                [alt]="emp.prenom + ' ' + emp.nom"
+                class="modal-avatar"
+                (error)="onImageError(emp.idUtilisateur)" />
+            } @else {
+              <div class="modal-avatar avatar-initials">
+                {{ getInitials(emp.prenom, emp.nom) }}
+              </div>
+            }
+            <div class="modal-title-block">
+              <div class="modal-badges">
+                @if (emp.codeUtilisateur) {
+                  <span class="code-pill-dark mono">{{ emp.codeUtilisateur }}</span>
+                }
+                <span class="status-badge" [ngClass]="getStatutBadgeClass(emp.etatCompte)">
+                  {{ getStatutLabel(emp.etatCompte) }}
+                </span>
+                @if (estEnConge(emp)) {
+                  <span class="status-badge status-conge">En congé</span>
+                }
+              </div>
+              <h2>{{ emp.prenom }} {{ emp.nom }}</h2>
+              <p class="modal-subtitle">
+                {{ emp.poste || 'Collaborateur' }}
+                @if (emp.pseudo) {
+                  <span> · &#64;{{ emp.pseudo }}</span>
+                }
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="modal-close"
+            (click)="fermerDetails()"
+            aria-label="Fermer la fenêtre">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </header>
+
+        <div class="modal-body">
+          <!-- Informations de contact & contrat -->
+          <section class="modal-section">
+            <h3>
+              <span class="material-symbols-outlined">badge</span>
+              Informations &amp; contrat
+            </h3>
+            <div class="info-grid">
+              <div class="info-item">
+                <span class="info-label">Email</span>
+                <div class="info-value-row">
+                  <a [href]="'mailto:' + emp.email" class="info-link">{{ emp.email }}</a>
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    (click)="copierTexte(emp.email, 'modal-email')"
+                    aria-label="Copier l'email">
+                    <span class="material-symbols-outlined" [class.copied]="copiedKey() === 'modal-email'">
+                      {{ copiedKey() === 'modal-email' ? 'check' : 'content_copy' }}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="info-item">
+                <span class="info-label">Téléphone</span>
+                <div class="info-value-row">
+                  @if (emp.telephone) {
+                    <a [href]="'tel:' + emp.telephone" class="info-link mono">{{ emp.telephone }}</a>
+                  } @else {
+                    <span class="info-muted">Non renseigné</span>
+                  }
+                </div>
+              </div>
+
+              <div class="info-item">
+                <span class="info-label">Date d'embauche</span>
+                <span class="info-val mono">{{ formatDateFr(emp.dateEmbauche) }}</span>
+              </div>
+
+              <div class="info-item">
+                <span class="info-label">Fin de contrat</span>
+                <span class="info-val mono">{{ formatDateFr(emp.dateFinContrat) }}</span>
+              </div>
+
+              @if (emp.soldeConges !== undefined && emp.soldeConges !== null) {
+                <div class="info-item">
+                  <span class="info-label">Solde congés</span>
+                  <span class="info-val">{{ emp.soldeConges }} jour(s)</span>
+                </div>
+              }
+
+              @if (emp.adresse) {
+                <div class="info-item full-span">
+                  <span class="info-label">Adresse</span>
+                  <span class="info-val">{{ emp.adresse }}</span>
+                </div>
+              }
+            </div>
+
+            @if (emp.bio) {
+              <p class="modal-bio">{{ emp.bio }}</p>
+            }
+          </section>
+
+          <!-- Statistiques pointage -->
+          <section class="modal-section">
+            <div class="section-head-inline">
+              <h3>
+                <span class="material-symbols-outlined">monitoring</span>
+                Assiduité ({{ periodeLabel() }})
+              </h3>
+              <strong class="presence-pill" [ngClass]="'lvl-bg-' + getPresenceLevel(emp.tauxPresence)">
+                {{ formatPercentage(emp.tauxPresence) }} présence
+              </strong>
+            </div>
+
+            <div class="modal-stats-grid">
+              <div class="m-stat m-green">
+                <span class="m-stat-val">{{ emp.joursPresents }}</span>
+                <span class="m-stat-lbl">Présents</span>
+              </div>
+              <div class="m-stat m-amber">
+                <span class="m-stat-val">{{ emp.joursRetards }}</span>
+                <span class="m-stat-lbl">Retards</span>
+              </div>
+              <div class="m-stat m-red">
+                <span class="m-stat-val">{{ emp.joursAbsents }}</span>
+                <span class="m-stat-lbl">Absents</span>
+              </div>
+              <div class="m-stat m-blue">
+                <span class="m-stat-val">{{ emp.joursEnConge }}</span>
+                <span class="m-stat-lbl">Congés</span>
+              </div>
+              <div class="m-stat m-slate">
+                <span class="m-stat-val">{{ formatHeures(emp.totalHeuresTravaillees) }}</span>
+                <span class="m-stat-lbl">Total heures</span>
+              </div>
+              <div class="m-stat m-gold">
+                <span class="m-stat-val">{{ formatHeures(emp.moyenneHeuresParJour) }}</span>
+                <span class="m-stat-lbl">Moyenne / jour</span>
+              </div>
+            </div>
+
+            @if (emp.totalMinutesRetard > 0 || emp.tauxRetard > 0) {
+              <p class="retard-note">
+                <span class="material-symbols-outlined">schedule</span>
+                Taux de retard : <strong>{{ formatPercentage(emp.tauxRetard) }}</strong>
+                @if (emp.totalMinutesRetard > 0) {
+                  <span> · Cumul : <strong>{{ emp.totalMinutesRetard }} min</strong></span>
+                }
+              </p>
+            }
+          </section>
+
+          <!-- Missions de livraison affectées -->
+          <section class="modal-section">
+            <div class="section-head-inline">
+              <h3>
+                <span class="material-symbols-outlined">local_shipping</span>
+                Missions de livraison ({{ emp.missions.length }})
+              </h3>
+
+              <div class="mini-tabs">
+                <button
+                  type="button"
+                  [class.active]="filtreMissionsModal() === 'TOUTES'"
+                  (click)="changerFiltreMissionsModal('TOUTES')">
+                  Toutes
+                </button>
+                <button
+                  type="button"
+                  [class.active]="filtreMissionsModal() === 'ACTIVES'"
+                  (click)="changerFiltreMissionsModal('ACTIVES')">
+                  Actives ({{ emp.livraisonsEnCours }})
+                </button>
+                <button
+                  type="button"
+                  [class.active]="filtreMissionsModal() === 'TERMINEES'"
+                  (click)="changerFiltreMissionsModal('TERMINEES')">
+                  Terminées ({{ emp.livraisonsTerminees }})
+                </button>
+              </div>
+            </div>
+
+            @if (missionsModalFiltrees().length === 0) {
+              <div class="missions-empty">
+                <span class="material-symbols-outlined">inventory_2</span>
+                <span>Aucune livraison dans cette catégorie.</span>
+              </div>
+            } @else {
+              <div class="missions-list">
+                @for (m of missionsModalFiltrees(); track m.idLivraison) {
+                  <div class="mission-row">
+                    <div class="mission-main">
+                      <div class="mission-top">
+                        <strong>{{ m.titreLivraison }}</strong>
+                        <span class="liv-badge" [ngClass]="getStatutLivraisonClass(m.statutLivraison)">
+                          {{ getStatutLivraisonLabel(m.statutLivraison) }}
+                        </span>
+                      </div>
+                      <div class="mission-meta">
+                        @if (m.referenceReservation) {
+                          <span class="mono ref-chip">{{ m.referenceReservation }}</span>
+                        }
+                        @if (m.dateLivraison) {
+                          <span>
+                            {{ formatDateFr(m.dateLivraison) }}
+                            @if (m.heureLivraison) {
+                              · {{ formatHeure(m.heureLivraison) }}
+                            }
+                          </span>
+                        } @else if (m.dateAffectation) {
+                          <span>Affectée le {{ formatDateFr(m.dateAffectation) }}</span>
+                        }
+                        @if (m.clientNom) {
+                          <span>· {{ m.clientNom }}</span>
+                        }
+                      </div>
+                      @if (m.notes) {
+                        <p class="mission-notes">{{ m.notes }}</p>
+                      }
+                    </div>
+
+                    <a
+                      [routerLink]="['/admin/livraisons', m.idLivraison]"
+                      (click)="fermerDetails()"
+                      class="btn-mission-link">
+                      <span>Voir</span>
+                      <span class="material-symbols-outlined">arrow_forward</span>
+                    </a>
+                  </div>
+                }
+              </div>
+            }
+          </section>
+        </div>
+
+        <footer class="modal-footer">
+          <a routerLink="/admin/conges" (click)="fermerDetails()" class="btn-modal btn-modal-ghost">
+            <span class="material-symbols-outlined">beach_access</span>
+            <span>Gestion des Congés</span>
+          </a>
+          <a routerLink="/admin/pointages" (click)="fermerDetails()" class="btn-modal btn-modal-gold">
+            <span class="material-symbols-outlined">fact_check</span>
+            <span>Ouvrir les Pointages</span>
+          </a>
+        </footer>
+      </div>
+    </div>
+  }
 </div>

@@ -1,206 +1,323 @@
-<!-- src/app/features/calendrier/calendrier.component.html -->
-
 <div class="calendrier-container">
-  <!-- ============================================ -->
-  <!-- EN-TÊTE AVEC STATISTIQUES -->
-  <!-- ============================================ -->
-  <div class="calendrier-header">
-    <h1 class="page-title">  <span class="material-symbols-outlined md-48 cl-dark">calendar_month</span>  Calendrier des Événements</h1>
-
-    @if (statistiques(); as stats) {
-      <div class="statistiques-cards">
-        <div class="stat-card">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">event_note</span></div>
-          <div class="stat-content">
-            <span class="stat-label">Réservations</span>
-            <span class="stat-value">{{ stats.nombreReservations }}</span>
-          </div>
+  <!-- En-tête  -->
+  <header class="calendrier-header">
+    <div class="header-top">
+      <div class="header-title-group">
+        <div class="header-icon-box">
+          <span class="material-symbols-outlined">calendar_month</span>
         </div>
-
-        <div class="stat-card">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">local_shipping</span></div>
-          <div class="stat-content">
-            <span class="stat-label">Livraisons</span>
-            <span class="stat-value">{{ stats.nombreLivraisons }}</span>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">payments</span></div>
-          <div class="stat-content">
-            <span class="stat-label">Montant Total</span>
-            <span class="stat-value">{{ stats.montantTotalPeriode | number:'1.2-2' }} DT</span>
-          </div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">percent_discount</span></div>
-          <div class="stat-content">
-            <span class="stat-label">Taux Paiement</span>
-            <span class="stat-value">{{ stats.tauxPaiement | number:'1.0-0' }}%</span>
-          </div>
+        <div>
+          <h1>Calendrier Global des Événements</h1>
+          <p class="subtitle">
+            Planning centralisé des réservations, livraisons et retours de matériel
+          </p>
         </div>
       </div>
-    }
-  </div>
 
-  <!-- ============================================ -->
-  <!-- LAYOUT PRINCIPAL: FILTRES + CALENDRIER -->
-  <!-- ============================================ -->
-  <div class="calendrier-layout">
-
-    <!-- ============================================ -->
-    <!-- PANNEAU DE FILTRES (gauche) -->
-    <!-- ============================================ -->
-    <aside class="filtres-panel" [class.collapsed]="!afficherFiltres()">
-      <div class="filtres-header">
-        <h2><span class="material-symbols-outlined md-36 cl-dark">search</span> Filtres</h2>
+      <div class="header-actions">
         <button
-          class="btn-icon"
-          (click)="afficherFiltres.set(!afficherFiltres())"
-          title="Masquer les filtres">
-          {{ afficherFiltres() ? '❌' : '☰' }}
+          type="button"
+          class="btn-header-outline"
+          (click)="togglePanneauFiltres()">
+          <span class="material-symbols-outlined">
+            {{ afficherFiltres() ? 'filter_list_off' : 'filter_list' }}
+          </span>
+          <span>{{ afficherFiltres() ? 'Masquer filtres' : 'Afficher filtres' }}</span>
+          @if (getNombreFiltresActifs() > 0) {
+            <span class="filter-count-pill">{{ getNombreFiltresActifs() }}</span>
+          }
+        </button>
+
+        <button
+          type="button"
+          class="btn-header-gold"
+          (click)="chargerEvenements()"
+          [disabled]="loading()"
+          title="Actualiser le planning">
+          <span class="material-symbols-outlined" [class.spin]="loading()">refresh</span>
+          <span>Actualiser</span>
         </button>
       </div>
+    </div>
 
-      @if (afficherFiltres()) {
-        <div class="filtres-content">
-
-          <!-- Types d'événements -->
-          <div class="filtre-section">
-            <h3>Types d'événements</h3>
-            <label class="checkbox-label">
-              <input
-                type="checkbox"
-                [(ngModel)]="filtres.inclureReservations"
-                (change)="appliquerFiltres()">
-              <span><span class="material-symbols-outlined md-24  cl-dark">event_note</span> Réservations</span>
-            </label>
-            <label class="checkbox-label">
-              <input
-                type="checkbox"
-                [(ngModel)]="filtres.inclureLivraisons"
-                (change)="appliquerFiltres()">
-              <span><span class="material-symbols-outlined md-24  cl-dark">local_shipping</span> Livraisons</span>
-            </label>
+    <!-- Cartes KPI de la période -->
+    @if (statistiques(); as stats) {
+      <section class="statistiques-cards">
+        <div class="stat-card stat-reservations">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">event_available</span>
           </div>
+          <div class="stat-content">
+            <span class="stat-value">{{ stats.nombreReservations }}</span>
+            <span class="stat-label">Réservations sur la période</span>
+          </div>
+        </div>
 
-          <!-- Statuts des réservations -->
+        <div class="stat-card stat-livraisons">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">local_shipping</span>
+          </div>
+          <div class="stat-content">
+            <span class="stat-value">{{ stats.nombreLivraisons }}</span>
+            <span class="stat-label">Livraisons planifiées</span>
+          </div>
+        </div>
+
+        <div class="stat-card stat-ca">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">payments</span>
+          </div>
+          <div class="stat-content">
+            <span class="stat-value">{{ stats.montantTotalPeriode | number:'1.2-2' }} DT</span>
+            <span class="stat-label">Volume d'affaires</span>
+          </div>
+        </div>
+
+        <div class="stat-card stat-paiement">
+          <div class="stat-icon">
+            <span class="material-symbols-outlined">verified</span>
+          </div>
+          <div class="stat-content">
+            <span class="stat-value">{{ (stats.tauxPaiement) | number:'1.0-0' }}%</span>
+            <span class="stat-label">Taux de règlement</span>
+          </div>
+        </div>
+      </section>
+    }
+  </header>
+
+  <!-- Barre d'outils rapide (Type + Recherche instantanée + Légende) -->
+  <section class="quick-toolbar">
+    <div class="type-toggles">
+      <button
+        type="button"
+        class="type-pill reservation"
+        [class.active]="filtres.inclureReservations"
+        (click)="toggleFiltreType('reservations')">
+        <span class="material-symbols-outlined">event_available</span>
+        <span>Réservations</span>
+        <span class="pill-badge">{{ nombreReservationsAffichees() }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="type-pill livraison"
+        [class.active]="filtres.inclureLivraisons"
+        (click)="toggleFiltreType('livraisons')">
+        <span class="material-symbols-outlined">local_shipping</span>
+        <span>Livraisons</span>
+        <span class="pill-badge">{{ nombreLivraisonsAffichees() }}</span>
+      </button>
+    </div>
+
+    <div class="quick-search-box">
+      <span class="material-symbols-outlined search-icon">search</span>
+      <input
+        type="text"
+        [ngModel]="rechercheRapide()"
+        (ngModelChange)="onRechercheRapideChange($event)"
+        placeholder="Filtrer instantanément (référence, client, article, lieu)..." />
+      @if (rechercheRapide()) {
+        <button
+          type="button"
+          class="btn-clear-search"
+          (click)="onRechercheRapideChange('')"
+          title="Effacer la recherche">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- Disposition principale : Panneau Filtres + Calendrier -->
+  <div class="calendrier-layout" [class.full-width]="!afficherFiltres()">
+    @if (afficherFiltres()) {
+      <aside class="filtres-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span class="material-symbols-outlined">tune</span>
+            <h2>Filtres avancés</h2>
+          </div>
+          @if (getNombreFiltresActifs() > 0) {
+            <button
+              type="button"
+              class="btn-link-reset"
+              (click)="reinitialiserFiltres()">
+              Tout effacer
+            </button>
+          }
+        </div>
+
+        <div class="panel-body">
+          <!-- Statuts Réservations -->
           @if (filtres.inclureReservations) {
-            <div class="filtre-section">
-              <h3>Statuts Réservations</h3>
-              @for (statut of statutsReservationOptions; track statut.value) {
-                <label class="checkbox-label">
-                  <input
-                    type="checkbox"
-                    (change)="onStatutReservationChange(statut.value, $any($event.target).checked)">
-                  <span>{{ statut.label }}</span>
-                </label>
-              }
+            <div class="filter-group">
+              <label class="group-title">
+                <span class="material-symbols-outlined">event_note</span>
+                Statuts Réservation
+              </label>
+              <div class="checkbox-list">
+                @for (opt of statutsReservationOptions; track opt.value) {
+                  <label class="custom-checkbox">
+                    <input
+                      type="checkbox"
+                      [checked]="filtres.statutsReservation?.includes(opt.value)"
+                      (change)="onStatutReservationChange(opt.value, $any($event.target).checked)" />
+                    <span class="material-symbols-outlined opt-icon">{{ opt.icon }}</span>
+                    <span>{{ opt.label }}</span>
+                  </label>
+                }
+              </div>
             </div>
           }
 
-          <!-- Statuts des livraisons -->
+          <!-- Statuts Livraisons -->
           @if (filtres.inclureLivraisons) {
-            <div class="filtre-section">
-              <h3>Statuts Livraisons</h3>
-              @for (statut of statutsLivraisonOptions; track statut.value) {
-                <label class="checkbox-label">
-                  <input
-                    type="checkbox"
-                    (change)="onStatutLivraisonChange(statut.value, $any($event.target).checked)">
-                  <span>{{ statut.label }}</span>
-                </label>
-              }
+            <div class="filter-group">
+              <label class="group-title">
+                <span class="material-symbols-outlined">local_shipping</span>
+                Statuts Livraison
+              </label>
+              <div class="checkbox-list">
+                @for (opt of statutsLivraisonOptions; track opt.value) {
+                  <label class="custom-checkbox">
+                    <input
+                      type="checkbox"
+                      [checked]="filtres.statutsLivraison?.includes(opt.value)"
+                      (change)="onStatutLivraisonChange(opt.value, $any($event.target).checked)" />
+                    <span class="material-symbols-outlined opt-icon">{{ opt.icon }}</span>
+                    <span>{{ opt.label }}</span>
+                  </label>
+                }
+              </div>
             </div>
           }
 
-          <!-- Filtre par client -->
-          <div class="filtre-section">
-            <h3>Client</h3>
+          <!-- Client -->
+          <div class="filter-group">
+            <label class="group-title" for="select-client">
+              <span class="material-symbols-outlined">person</span>
+              Client
+            </label>
             <select
+              id="select-client"
               class="form-select"
-              [(ngModel)]="filtres.idClient"
-              (change)="appliquerFiltres()">
-              <option [value]="undefined">Tous les clients</option>
+              [(ngModel)]="filtres.idClient">
+              <option [ngValue]="undefined">Tous les clients</option>
               @for (client of clients(); track client.idUtilisateur) {
-                <option [value]="client.idUtilisateur">
+                <option [ngValue]="client.idUtilisateur">
                   {{ client.prenom }} {{ client.nom }}
                 </option>
               }
             </select>
           </div>
 
-          <!-- Filtre par employé -->
-          <div class="filtre-section">
-            <h3>Employé</h3>
+          <!-- Employé -->
+          <div class="filter-group">
+            <label class="group-title" for="select-employe">
+              <span class="material-symbols-outlined">badge</span>
+              Employé assigné
+            </label>
             <select
+              id="select-employe"
               class="form-select"
-              [(ngModel)]="filtres.idEmploye"
-              (change)="appliquerFiltres()">
-              <option [value]="undefined">Tous les employés</option>
-              @for (employe of employes(); track employe.idUtilisateur) {
-                <option [value]="employe.idUtilisateur">
-                  {{ employe.prenom }} {{ employe.nom }}
+              [(ngModel)]="filtres.idEmploye">
+              <option [ngValue]="undefined">Toute l'équipe</option>
+              @for (emp of employes(); track emp.idUtilisateur) {
+                <option [ngValue]="emp.idUtilisateur">
+                  {{ emp.prenom }} {{ emp.nom }}
                 </option>
               }
             </select>
           </div>
 
-          <!-- Filtre par produit -->
-          <div class="filtre-section">
-            <h3>Produit</h3>
+          <!-- Produit -->
+          <div class="filter-group">
+            <label class="group-title" for="select-produit">
+              <span class="material-symbols-outlined">inventory_2</span>
+              Article / Matériel
+            </label>
             <select
+              id="select-produit"
               class="form-select"
-              [(ngModel)]="filtres.idProduit"
-              (change)="appliquerFiltres()">
-              <option [value]="undefined">Tous les produits</option>
+              [(ngModel)]="filtres.idProduit">
+              <option [ngValue]="undefined">Tous les produits</option>
               @for (produit of produits(); track produit.idProduit) {
-                <option [value]="produit.idProduit">
+                <option [ngValue]="produit.idProduit">
                   {{ produit.nomProduit }}
                 </option>
               }
             </select>
           </div>
 
-          <!-- Actions -->
+          <!-- Options financières -->
+          <div class="filter-group">
+            <label class="group-title">
+              <span class="material-symbols-outlined">account_balance_wallet</span>
+              Suivi Financier
+            </label>
+            <div class="checkbox-list">
+              <label class="custom-checkbox">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="filtres.paiementCompletUniquement" />
+                <span class="material-symbols-outlined opt-icon">paid</span>
+                <span>Paiement soldé uniquement</span>
+              </label>
+
+              <label class="custom-checkbox">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="filtres.avecRetardPaiement" />
+                <span class="material-symbols-outlined opt-icon">warning</span>
+                <span>Avec solde en retard</span>
+              </label>
+            </div>
+          </div>
+
           <div class="filtres-actions">
             <button
-              class="btn btn-primary"
+              type="button"
+              class="btn-apply"
               (click)="appliquerFiltres()">
-              Appliquer
+              <span class="material-symbols-outlined">check</span>
+              <span>Appliquer les filtres</span>
             </button>
+
             <button
-              class="btn btn-secondary"
+              type="button"
+              class="btn-reset"
               (click)="reinitialiserFiltres()">
-              Réinitialiser
+              <span class="material-symbols-outlined">restart_alt</span>
+              <span>Réinitialiser</span>
             </button>
           </div>
         </div>
-      }
-    </aside>
+      </aside>
+    }
 
-    <!-- CALENDRIER PRINCIPAL -->
-
+    <!-- Zone Calendrier FullCalendar -->
     <main class="calendrier-main">
       @if (loading()) {
         <div class="loading-overlay">
           <div class="spinner"></div>
-          <p>Chargement du calendrier...</p>
+          <p>Synchronisation du planning en cours...</p>
         </div>
       }
 
       @if (error()) {
-        <div class="error-message">
-          <span class="error-icon"><span class="material-symbols-outlined  cl-dark">warning</span></span>
+        <div class="error-state">
+          <span class="material-symbols-outlined error-icon">error_outline</span>
+          <h3>Erreur de chargement</h3>
           <p>{{ error() }}</p>
-          <button class="btn btn-primary" (click)="chargerEvenements()">
-            Réessayer
+          <button type="button" class="btn-apply" (click)="chargerEvenements()">
+            <span class="material-symbols-outlined">refresh</span>
+            <span>Réessayer</span>
           </button>
         </div>
       }
 
-      @if (!loading() && !error()) {
+      @if (!error()) {
         <div class="calendar-wrapper">
           <full-calendar [options]="calendarOptions"></full-calendar>
         </div>
@@ -208,146 +325,190 @@
     </main>
   </div>
 
-
-  <!-- MODAL DÉTAILS ÉVÉNEMENT -->
-
+  <!-- Modale Détail de l'Événement -->
   @if (afficherModal() && evenementSelectionne(); as event) {
     <div class="modal-overlay" (click)="fermerModal()">
-      <div class="modal-content" (click)="$event.stopPropagation()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h2>
-            @if (event.type === 'RESERVATION'){
-              <span class="material-symbols-outlined md-48 cl-dark">event_note</span> {{ event.reference }}
-            } @else {
-              <span class="material-symbols-outlined md-48 cl-dark">local_shipping</span> {{ event.reference }}
-            }
-          </h2>
-          <button class="btn-close" (click)="fermerModal()">✕</button>
-        </div>
-
-        <div class="modal-body">
-          <!-- Informations générales -->
-          <div class="info-section">
-            <h3>Informations générales</h3>
-            <div class="info-grid">
-              <div class="info-item">
-                <span class="label">Type:</span>
-                <span class="value">
-                  {{ event.type === 'RESERVATION' ? 'Réservation' : 'Livraison' }}
-                </span>
+          <div class="modal-title-group">
+            <div
+              class="modal-icon-box"
+              [class.livraison]="event.type === 'LIVRAISON'">
+              <span class="material-symbols-outlined">
+                {{ event.type === 'RESERVATION' ? 'event_available' : 'local_shipping' }}
+              </span>
+            </div>
+            <div>
+              <div class="modal-kicker">
+                {{ event.type === 'RESERVATION' ? 'Réservation Événementielle' : 'Opération Logistique' }}
               </div>
-              <div class="info-item">
-                <span class="label">Statut:</span>
-                <span class="value badge" [style.backgroundColor]="event.couleur">
-                  {{ event.statut }}
-                </span>
-              </div>
-              <div class="info-item">
-                <span class="label">Date début:</span>
-                <span class="value">{{ event.dateDebut | date:'dd/MM/yyyy' }}</span>
-              </div>
-              <div class="info-item">
-                <span class="label">Date fin:</span>
-                <span class="value">{{ event.dateFin | date:'dd/MM/yyyy' }}</span>
-              </div>
-              @if (event.heure) {
-                <div class="info-item">
-                  <span class="label">Heure:</span>
-                  <span class="value">{{ event.heure }}</span>
-                </div>
-              }
-              @if (event.adresse) {
-                <div class="info-item full-width">
-                  <span class="label">Adresse:</span>
-                  <span class="value">{{ event.adresse }}</span>
-                </div>
-              }
+              <h2>{{ event.reference }}</h2>
             </div>
           </div>
 
-          <!-- Client -->
-          @if (event.nomClient) {
-            <div class="info-section">
-              <h3><span class="material-symbols-outlined  cl-dark">person</span> Client</h3>
-              <div class="info-grid">
-                <div class="info-item">
-                  <span class="label">Nom:</span>
-                  <span class="value">{{ event.prenomClient }} {{ event.nomClient }}</span>
+          <button
+            type="button"
+            class="btn-modal-close"
+            (click)="fermerModal()"
+            aria-label="Fermer">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Bandeau Statut & Titre -->
+          <div class="event-banner">
+            <div class="event-main-title">
+              <strong>{{ event.titre }}</strong>
+              @if (event.description) {
+                <p>{{ event.description }}</p>
+              }
+            </div>
+            <span
+              class="statut-pill"
+              [style.backgroundColor]="event.couleur">
+              <span class="material-symbols-outlined">{{ getStatutIcon(event.statut) }}</span>
+              <span>{{ getStatutLabel(event.statut) }}</span>
+            </span>
+          </div>
+
+          <!-- Grille d'informations -->
+          <div class="modal-sections-grid">
+            <!-- Planification -->
+            <div class="info-card">
+              <h3>
+                <span class="material-symbols-outlined">schedule</span>
+                Planification &amp; Lieu
+              </h3>
+              <div class="info-list">
+                <div class="info-row">
+                  <span class="label">Début</span>
+                  <strong>{{ event.dateDebut | date:'dd/MM/yyyy' }}</strong>
                 </div>
-                @if (event.emailClient) {
-                  <div class="info-item">
-                    <span class="label">Email:</span>
-                    <span class="value">{{ event.emailClient }}</span>
+                <div class="info-row">
+                  <span class="label">Fin</span>
+                  <strong>{{ event.dateFin | date:'dd/MM/yyyy' }}</strong>
+                </div>
+                @if (event.heure) {
+                  <div class="info-row">
+                    <span class="label">Créneau horaire</span>
+                    <strong>{{ event.heure.slice(0, 5) }}</strong>
+                  </div>
+                }
+                @if (event.adresse) {
+                  <div class="info-row column">
+                    <span class="label">Adresse de livraison</span>
+                    <strong>{{ event.adresse }}</strong>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <!-- Intervenants -->
+            <div class="info-card">
+              <h3>
+                <span class="material-symbols-outlined">groups</span>
+                Client &amp; Équipe
+              </h3>
+              <div class="info-list">
+                @if (event.nomClient) {
+                  <div class="info-row">
+                    <span class="label">Client</span>
+                    <strong>{{ event.prenomClient }} {{ event.nomClient }}</strong>
                   </div>
                 }
                 @if (event.telephoneClient) {
-                  <div class="info-item">
-                    <span class="label">Téléphone:</span>
-                    <span class="value">{{ event.telephoneClient }}</span>
+                  <div class="info-row">
+                    <span class="label">Téléphone</span>
+                    <a [href]="'tel:' + event.telephoneClient" class="contact-link">
+                      {{ event.telephoneClient }}
+                    </a>
+                  </div>
+                }
+                @if (event.emailClient) {
+                  <div class="info-row">
+                    <span class="label">Email</span>
+                    <a [href]="'mailto:' + event.emailClient" class="contact-link">
+                      {{ event.emailClient }}
+                    </a>
+                  </div>
+                }
+                @if (event.nomEmploye) {
+                  <div class="info-row">
+                    <span class="label">Responsable</span>
+                    <strong>{{ event.prenomEmploye }} {{ event.nomEmploye }}</strong>
                   </div>
                 }
               </div>
             </div>
-          }
 
-          <!-- Employé (livraisons) -->
-          @if (event.nomEmploye) {
-            <div class="info-section">
-              <h3><span class="material-symbols-outlined  cl-dark">person</span> Employé</h3>
-              <div class="info-grid">
-                <div class="info-item">
-                  <span class="label">Nom:</span>
-                  <span class="value">{{ event.prenomEmploye }} {{ event.nomEmploye }}</span>
+            <!-- Matériel & Règlement -->
+            @if (event.produitsResume || event.montantTotal !== undefined) {
+              <div class="info-card full-span">
+                <h3>
+                  <span class="material-symbols-outlined">inventory_2</span>
+                  Matériel &amp; Règlement
+                </h3>
+                <div class="info-list">
+                  @if (event.produitsResume) {
+                    <div class="info-row column">
+                      <span class="label">
+                        Articles concernés
+                        @if (event.nombreProduits) {
+                          ({{ event.nombreProduits }})
+                        }
+                      </span>
+                      <p class="products-summary">{{ event.produitsResume }}</p>
+                    </div>
+                  }
+
+                  @if (event.montantTotal !== undefined && event.montantTotal !== null) {
+                    <div class="finance-strip">
+                      <div class="finance-item">
+                        <span class="label">Montant Total</span>
+                        <strong>{{ event.montantTotal | number:'1.2-2' }} DT</strong>
+                      </div>
+                      @if (event.montantPaye !== undefined && event.montantPaye !== null) {
+                        <div class="finance-item">
+                          <span class="label">Montant Réglé</span>
+                          <strong>{{ event.montantPaye | number:'1.2-2' }} DT</strong>
+                        </div>
+                      }
+                      <div class="finance-item">
+                        <span class="label">État paiement</span>
+                        <span
+                          class="payment-badge"
+                          [class.paid]="event.paiementComplet">
+                          <span class="material-symbols-outlined">
+                            {{ event.paiementComplet ? 'check_circle' : 'pending' }}
+                          </span>
+                          <span>
+                            {{ event.paiementComplet ? 'Soldé' : 'Partiel / En attente' }}
+                          </span>
+                        </span>
+                      </div>
+                    </div>
+                  }
                 </div>
               </div>
-            </div>
-          }
-
-          <!-- Produits -->
-          @if (event.produitsResume) {
-            <div class="info-section">
-              <h3><span class="material-symbols-outlined cl-dark">package_2</span> Produits ({{ event.nombreProduits }})</h3>
-              <p>{{ event.produitsResume }}</p>
-            </div>
-          }
-
-          <!-- Financier (réservations) -->
-          @if (event.montantTotal) {
-            <div class="info-section">
-              <h3><span class="material-symbols-outlined  cl-dark">payments</span> Informations financières</h3>
-              <div class="info-grid">
-                <div class="info-item">
-                  <span class="label">Montant total:</span>
-                  <span class="value">{{ event.montantTotal | number:'1.2-2' }} DT</span>
-                </div>
-                @if (event.montantPaye !== undefined) {
-                  <div class="info-item">
-                    <span class="label">Montant payé:</span>
-                    <span class="value">{{ event.montantPaye | number:'1.2-2' }} DT</span>
-                  </div>
-                }
-                <div class="info-item">
-                  <span class="label">Paiement:</span>
-                  <span class="value" [class.complet]="event.paiementComplet">
-                    @if(event.paiementComplet){
-                      <span class="material-symbols-outlined  cl-success">check_box</span> Complet
-                    } @else {
-                      <span class="material-symbols-outlined cl-warning">warning</span> Incomplet
-                    }
-
-                  </span>
-                </div>
-              </div>
-            </div>
-          }
+            }
+          </div>
         </div>
 
         <div class="modal-footer">
-          <button class="btn btn-secondary" (click)="fermerModal()">
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="fermerModal()">
             Fermer
           </button>
-          <button class="btn btn-primary" (click)="ouvrirDetails()">
-            Voir les détails complets
+
+          <button
+            type="button"
+            class="btn-primary-gold"
+            (click)="ouvrirDetails()">
+            <span class="material-symbols-outlined">open_in_new</span>
+            <span>Ouvrir la fiche complète</span>
           </button>
         </div>
       </div>

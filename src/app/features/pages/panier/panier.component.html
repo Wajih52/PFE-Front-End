@@ -1,295 +1,496 @@
-<!-- src/app/features/pages/panier/panier.component.html -->
+<div class="panier-page">
+  <div class="panier-container">
+    <!-- En-tête héro champagne -->
+    <header class="panier-hero">
+      <div class="hero-top-row">
+        <div class="hero-title-block">
+          <span class="hero-eyebrow">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            Finalisation de votre sélection
+          </span>
+          <div class="titre-avec-aide">
+            <h1>Mon Panier</h1>
+            <button
+              type="button"
+              class="btn-guide-aide"
+              [class.pulse-aide]="afficherPulseGuide()"
+              (click)="relancerGuide()"
+              title="Guide du panier et du devis"
+              aria-label="Ouvrir le guide du panier"
+            >
+              <span class="material-symbols-outlined">help</span>
+            </button>
+          </div>
+          <p class="subtitle">
+            @if (estVide()) {
+              Sélectionnez votre mobilier et vos décorations depuis le catalogue pour composer votre événement.
+            } @else {
+              <strong>{{ totalArticles() }}</strong> article{{ totalArticles() > 1 ? 's' : '' }}
+              · {{ nombreProduits() }} référence{{ nombreProduits() > 1 ? 's' : '' }}
+              · <strong class="subtitle-total">{{ montantTotal() | number:'1.2-2' }} TND</strong>
+            }
+          </p>
+        </div>
 
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn-hero-outline"
+            (click)="continuerAchats()"
+            [disabled]="isActionEnCours()"
+          >
+            <span class="material-symbols-outlined">arrow_back</span>
+            <span>Continuer mes achats</span>
+          </button>
 
-<div class="panier-container">
+          @if (!estVide()) {
+            <button
+              type="button"
+              class="btn-hero-refresh"
+              (click)="verifierDisponibilitesAutomatique()"
+              [disabled]="isCheckingDispo() || isActionEnCours()"
+              title="Actualiser la disponibilité du stock"
+              aria-label="Actualiser la disponibilité"
+            >
+              <span
+                class="material-symbols-outlined"
+                [class.spin]="isCheckingDispo()"
+              >
+                refresh
+              </span>
+            </button>
 
-  <!-- ========== HEADER ========== -->
-  <div class="panier-header">
-    <div class="header-content">
-      <div class="titre-avec-aide">
-        <h1>
-          <i class="fas fa-shopping-cart"></i>
-          Mon Panier
-        </h1>
-        <button
-          type="button"
-          class="btn-guide-aide"
-          [class.pulse-aide]="afficherPulseGuide()"
-          (click)="relancerGuide()"
-          title="Guide du panier et du devis"
-          aria-label="Ouvrir le guide du panier"
-        >
-          <i class="fas fa-question"></i>
-        </button>
-      </div>
-      <p class="subtitle">
-        {{ totalArticles() }} article(s) · {{ montantTotal() | number:'1.2-2' }} TND
-      </p>
-    </div>
-
-    <!-- Actions globales -->
-    <div class="header-actions">
-      <button
-        class="btn-secondary"
-        (click)="continuerAchats()"
-        [disabled]="isCreatingCommande()||isCreatingDevis()"
-      >
-        <i class="fas fa-arrow-left"></i>
-        Continuer mes achats
-      </button>
-
-      <button
-        class="btn-danger"
-        (click)="viderPanier()"
-        [disabled]="estVide() || isCreatingCommande()||isCreatingDevis()"
-      >
-        <i class="fas fa-trash"></i>
-        Vider le panier
-      </button>
-    </div>
-  </div>
-
-  <!-- ========== PANIER VIDE ========== -->
-  @if (estVide()) {
-    <div class="panier-vide">
-      <div class="empty-icon">
-        <i class="fas fa-shopping-cart"></i>
-      </div>
-      <h2>Votre panier est vide</h2>
-      <p>Découvrez notre catalogue et ajoutez des produits pour votre événement</p>
-      <button class="btn-primary" (click)="continuerAchats()">
-        <i class="fas fa-store"></i>
-        Explorer le catalogue
-      </button>
-    </div>
-  }
-
-  <!-- ========== CONTENU DU PANIER ========== -->
-  @if (!estVide()) {
-    <div class="panier-content">
-
-      <!-- Colonne gauche : Liste des produits -->
-      <div id="tour-panier-liste" class="panier-liste">
-
-
-        <div class="lignes-container">
-          @for (ligne of lignes(); track getCleUnique(ligne)) {
-            <div class="ligne-panier" [class.indisponible]="!isLigneDisponible(ligne)">
-
-
-              <div class="ligne-image">
-                <img
-                  [src]="getImageUrl(ligne)"
-                  [alt]="ligne.nomProduit"
-                  (error)="onImageError($event)"
-                />
-
-
-                @if (!isLigneDisponible(ligne)) {
-                  <div class="badge-indisponible">
-                    <i class="fas fa-exclamation-triangle"></i>
-                    Indisponible
-                  </div>
-                }
-              </div>
-
-              <!-- Informations produit -->
-              <div class="ligne-info">
-                <h3 class="produit-nom">{{ ligne.nomProduit }}</h3>
-
-                <div class="ligne-details">
-                  <div class="detail-item">
-                    <i class="fas fa-calendar"></i>
-                    <span>{{ ligne.dateDebut }} → {{ ligne.dateFin }}</span>
-                  </div>
-
-                  <div class="detail-item">
-                    <i class="fas fa-clock"></i>
-                    <span>{{ ligne.nbJours }} jour{{ ligne.nbJours > 1 ? 's' : '' }}</span>
-                  </div>
-
-                  <div class="detail-item">
-                    <i class="fas fa-tag"></i>
-                    <span>{{ ligne.prixUnitaire | number:'1.2-2' }} TND / jour</span>
-                  </div>
-                </div>
-
-                <!--  Message d'alerte pour stock limité -->
-                @if (getDisponibiliteLigne(ligne); as dispo) {
-                  @if (dispo.disponible && dispo.quantiteMax <= 5 && dispo.quantiteMax > 0) {
-                    <div class="alerte-stock">
-                      <i class="fas fa-exclamation-circle"></i>
-                      Plus que {{ dispo.quantiteMax }} disponible(s) pour cette période
-                    </div>
-                  }
-                  @if (!dispo.disponible) {
-                    <div class="alerte-indisponible">
-                      <i class="fas fa-times-circle"></i>
-                      Ce produit n'est plus disponible pour cette période
-                    </div>
-                  }
-                }
-
-                <!-- Contrôle de quantité -->
-                <div class="quantite-control">
-                  <label>Quantité :</label>
-
-                  <div class="quantite-buttons">
-
-                    <button
-                      class="btn-quantite"
-                      (click)="decrementerQuantite(ligne)"
-                      [disabled]="ligne.quantite <= 1"
-                      title="Diminuer la quantité"
-                    >
-                      <i class="fas fa-minus"></i>
-                    </button>
-
-
-                    <input
-                      type="number"
-                      class="quantite-input"
-                      [value]="ligne.quantite"
-                      (input)="onQuantiteInputChange(ligne, $event)"
-                      (blur)="validerQuantite(ligne, $event)"
-                      [min]="1"
-                      [max]="getQuantiteMax(ligne)"
-                      title="Saisir la quantité"
-                    />
-
-
-                    <button
-                      class="btn-quantite"
-                      (click)="incrementerQuantite(ligne)"
-                      [disabled]="estQuantiteMaximale(ligne)"
-                      [title]="estQuantiteMaximale(ligne) ? 'Quantité maximale atteinte' : 'Augmenter la quantité'"
-                    >
-                      <i class="fas fa-plus"></i>
-                    </button>
-                  </div>
-
-                  <!-- Prix de la ligne -->
-                  <div class="ligne-prix">
-                    <span class="sous-total-label">Sous-total :</span>
-                    <span class="sous-total-montant">
-                      {{ ligne.sousTotal | number:'1.2-2' }} TND
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Observations (optionnel) -->
-                <div class="ligne-observations">
-                  <label for="obs-{{ ligne.idProduit }}">
-                    <i class="fas fa-comment"></i>
-                    Observations (optionnel)
-                  </label>
-                  <textarea
-                    [id]="'obs-' + ligne.idProduit"
-                    [(ngModel)]="ligne.observations"
-                    (ngModelChange)="modifierObservationsLigne(ligne, $event)"
-                    placeholder="Ajoutez des précisions..."
-                    rows="2"
-                    class="observations-input"
-                  ></textarea>
-                </div>
-
-                <!-- Bouton supprimer -->
-                <button
-                  class="btn-supprimer-ligne"
-                  (click)="retirerLigne(ligne)"
-                  title="Retirer du panier"
-                >
-                  <i class="fas fa-trash-alt"></i>
-                  Retirer
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              class="btn-hero-danger"
+              (click)="viderPanier()"
+              [disabled]="isActionEnCours()"
+            >
+              <span class="material-symbols-outlined">delete_sweep</span>
+              <span>Vider le panier</span>
+            </button>
           }
         </div>
       </div>
 
-      <!-- Colonne droite : Résumé et validation -->
-      <div class="panier-resume">
-        <div class="resume-card">
-          <h2>
-            <i class="fas fa-calculator"></i>
-            Résumé de la commande
-          </h2>
+      <!-- Stepper visuel du parcours -->
+      <nav class="checkout-stepper" aria-label="Étapes de réservation">
+        <a routerLink="/client/catalogue" class="step done">
+          <span class="step-circle">
+            <span class="material-symbols-outlined">check</span>
+          </span>
+          <span class="step-label">Catalogue</span>
+        </a>
+        <span class="step-line active" aria-hidden="true"></span>
+        <div class="step current" aria-current="step">
+          <span class="step-circle">2</span>
+          <span class="step-label">Mon panier</span>
+        </div>
+        <span class="step-line" aria-hidden="true"></span>
+        <div class="step">
+          <span class="step-circle">3</span>
+          <span class="step-label">Devis ou commande</span>
+        </div>
+      </nav>
+    </header>
 
-          <div class="resume-details">
-            <div class="resume-ligne">
-              <span>Nombre d'articles :</span>
-              <strong>{{ totalArticles() }}</strong>
-            </div>
+    <!-- État vide -->
+    @if (estVide()) {
+      <section class="panier-vide">
+        <div class="empty-icon-ring">
+          <span class="material-symbols-outlined">shopping_bag</span>
+        </div>
+        <h2>Votre panier est vide</h2>
+        <p>
+          Explorez notre collection de mobilier, décorations et équipements événementiels
+          pour imaginer une réception inoubliable.
+        </p>
+        <button
+          type="button"
+          class="btn-explore"
+          (click)="continuerAchats()"
+        >
+          <span class="material-symbols-outlined">storefront</span>
+          <span>Explorer le catalogue</span>
+        </button>
+      </section>
+    }
 
-            <div class="resume-ligne">
-              <span>Nombre de produits :</span>
-              <strong>{{ nombreProduits() }}</strong>
-            </div>
-
-            <div class="resume-separateur"></div>
-
-            <div class="resume-total">
-              <span>Montant total :</span>
-              <strong class="montant-total">{{ montantTotal() | number:'1.2-2' }} TND</strong>
-            </div>
+    <!-- Contenu du panier -->
+    @if (!estVide()) {
+      <!-- Bandeau d'alerte global si au moins une ligne est indisponible -->
+      @if (hasLignesIndisponibles()) {
+        <div class="global-alert danger" role="alert">
+          <span class="material-symbols-outlined">error</span>
+          <div class="alert-text">
+            <strong>
+              {{ nombreLignesIndisponibles() }} article{{ nombreLignesIndisponibles() > 1 ? 's' : '' }}
+              indisponible{{ nombreLignesIndisponibles() > 1 ? 's' : '' }} pour les dates choisies
+            </strong>
+            <span>
+              Retirez ou ajustez les articles signalés en rouge avant de demander un devis ou confirmer votre commande.
+            </span>
           </div>
-
-          <!-- Observations générales -->
-          <div class="observations-generales">
-            <label for="observations">
-              <i class="fas fa-comment-dots"></i>
-              Observations pour l'agence (optionnel)
-            </label>
-            <textarea
-              id="observations"
-              [(ngModel)]="observations"
-              (ngModelChange)="sauvegarderObservations()"
-              placeholder="Ajoutez des informations supplémentaires..."
-              rows="4"
-              class="observations-textarea"
-            ></textarea>
-          </div>
-
-          <!-- Actions de validation -->
-          <div class="actions-validation">
-
-            <button
-              class="btn-commander-direct"
-              (click)="commanderDirectement()"
-              [disabled]="estVide() || isCreatingCommande()"
-              title="Commander sans validation admin"
-            >
-              @if (isCreatingCommande()) {
-                <i class="fas fa-spinner fa-spin"></i>
-                Création en cours...
-              } @else {
-                <i class="fas fa-tag"></i>
-               Passer Une Commande
-              }
-            </button>
-
-            <button
-              class="btn-valider"
-              (click)="demanderDevis()"
-              [disabled]="isCreatingDevis() || estVide()"
-            >
-              @if (isCreatingDevis()) {
-                <i class="fas fa-spinner fa-spin"></i>
-                Envoi en cours...
-              } @else {
-                <i class="fas fa-file-invoice"></i>
-                Demander un devis
-              }
-            </button>
-
-            <p class="info-validation">
-              <i class="fas fa-info-circle"></i>
-              Un administrateur validera votre demande de devis
-            </p>
+          <button
+            type="button"
+            class="btn-alert-action"
+            (click)="verifierDisponibilitesAutomatique()"
+            [disabled]="isCheckingDispo()"
+          >
+            <span class="material-symbols-outlined" [class.spin]="isCheckingDispo()">refresh</span>
+            <span>Revérifier</span>
+          </button>
+        </div>
+      } @else if (isCheckingDispo()) {
+        <div class="global-alert checking" role="status">
+          <span class="material-symbols-outlined spin">progress_activity</span>
+          <div class="alert-text">
+            <strong>Vérification des disponibilités en cours...</strong>
+            <span>Nous confirmons le stock en temps réel pour chacune de vos périodes.</span>
           </div>
         </div>
+      }
+
+      <div class="panier-content">
+        <!-- Colonne gauche : Liste des articles -->
+        <section id="tour-panier-liste" class="panier-liste">
+          <div class="liste-head">
+            <div class="liste-head-title">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <h2>Vos articles sélectionnés</h2>
+            </div>
+            <span class="liste-count">
+              {{ nombreProduits() }} ligne{{ nombreProduits() > 1 ? 's' : '' }}
+            </span>
+          </div>
+
+          <div class="lignes-container">
+            @for (ligne of lignes(); track getCleUnique(ligne)) {
+              <article
+                class="ligne-panier"
+                [class.indisponible]="isLigneConfirmeeIndisponible(ligne)"
+              >
+                <!-- Visuel -->
+                <div class="ligne-image">
+                  <img
+                    [src]="getImageUrl(ligne)"
+                    [alt]="ligne.nomProduit"
+                    (error)="onImageError($event)"
+                  />
+                  @if (ligne.categorie) {
+                    <span class="badge-categorie">{{ ligne.categorie }}</span>
+                  }
+                  @if (isLigneConfirmeeIndisponible(ligne)) {
+                    <div class="overlay-indisponible">
+                      <span class="material-symbols-outlined">event_busy</span>
+                      <span>Indisponible</span>
+                    </div>
+                  }
+                </div>
+
+                <!-- Corps de la ligne -->
+                <div class="ligne-body">
+                  <div class="ligne-top">
+                    <div class="ligne-title-group">
+                      <h3 class="produit-nom">{{ ligne.nomProduit }}</h3>
+
+                      <!-- Badge disponibilité temps réel -->
+                      @if (isLigneEnVerification(ligne)) {
+                        <span class="dispo-pill checking">
+                          <span class="material-symbols-outlined spin">progress_activity</span>
+                          Vérification...
+                        </span>
+                      } @else {
+                        @if (getDisponibiliteLigne(ligne); as dispo) {
+                        @if (dispo.enErreur) {
+                          <span class="dispo-pill danger">
+                            <span class="material-symbols-outlined">wifi_off</span>
+                            Vérification impossible
+                          </span>
+                        } @else if (!dispo.disponible) {
+                          <span class="dispo-pill danger">
+                            <span class="material-symbols-outlined">cancel</span>
+                            Indisponible sur cette période
+                          </span>
+                        } @else if (dispo.quantiteMax <= 5) {
+                          <span class="dispo-pill warning">
+                            <span class="material-symbols-outlined">warning</span>
+                            Stock limité · {{ dispo.quantiteMax }} max
+                          </span>
+                        } @else {
+                          <span class="dispo-pill success">
+                            <span class="material-symbols-outlined">check_circle</span>
+                            Disponible ({{ dispo.quantiteMax }} en stock)
+                          </span>
+                        }
+                      }
+                      }
+                    </div>
+
+                    <button
+                      type="button"
+                      class="btn-supprimer-icone"
+                      (click)="retirerLigne(ligne)"
+                      [disabled]="isActionEnCours()"
+                      title="Retirer cet article du panier"
+                      [attr.aria-label]="'Retirer ' + ligne.nomProduit"
+                    >
+                      <span class="material-symbols-outlined">delete</span>
+                    </button>
+                  </div>
+
+                  <!-- Métadonnées dates / durée / tarif -->
+                  <div class="ligne-meta-row">
+                    <span class="meta-chip">
+                      <span class="material-symbols-outlined">calendar_month</span>
+                      {{ formatDateFr(ligne.dateDebut) }} → {{ formatDateFr(ligne.dateFin) }}
+                    </span>
+                    <span class="meta-chip">
+                      <span class="material-symbols-outlined">schedule</span>
+                      {{ ligne.nbJours }} jour{{ ligne.nbJours > 1 ? 's' : '' }}
+                    </span>
+                    <span class="meta-chip price-chip">
+                      <span class="material-symbols-outlined">sell</span>
+                      {{ ligne.prixUnitaire | number:'1.2-2' }} TND / jour
+                    </span>
+                  </div>
+
+                  <!-- Alerte inline si indisponible -->
+                  @if (getDisponibiliteLigne(ligne); as dispo) {
+                    @if (!dispo.disponible && !isLigneEnVerification(ligne)) {
+                      <div class="alerte-inline danger">
+                        <span class="material-symbols-outlined">info</span>
+                        <span>
+                          @if (dispo.enErreur) {
+                            Impossible de joindre le serveur de stock. Cliquez sur « Revérifier » en haut de la page.
+                          } @else {
+                            Ce produit n'est plus disponible en quantité suffisante sur cette période. Retirez la ligne ou changez les dates depuis le catalogue.
+                          }
+                        </span>
+                      </div>
+                    }
+                  }
+
+                  <!-- Barre Quantité + Sous-total -->
+                  <div class="ligne-controls-row">
+                    <div class="quantite-control">
+                      <span class="control-label">Quantité</span>
+                      <div class="quantite-stepper">
+                        <button
+                          type="button"
+                          class="btn-qty"
+                          (click)="decrementerQuantite(ligne)"
+                          [disabled]="ligne.quantite <= 1 || isActionEnCours()"
+                          title="Diminuer la quantité"
+                          aria-label="Diminuer la quantité"
+                        >
+                          <span class="material-symbols-outlined">remove</span>
+                        </button>
+                        <input
+                          type="number"
+                          class="quantite-input"
+                          [value]="ligne.quantite"
+                          (input)="onQuantiteInputChange(ligne, $event)"
+                          (blur)="validerQuantite(ligne, $event)"
+                          [min]="1"
+                          [max]="getQuantiteMax(ligne)"
+                          [disabled]="isActionEnCours() || isLigneConfirmeeIndisponible(ligne)"
+                          aria-label="Quantité souhaitée"
+                        />
+                        <button
+                          type="button"
+                          class="btn-qty"
+                          (click)="incrementerQuantite(ligne)"
+                          [disabled]="estQuantiteMaximale(ligne) || isLigneEnVerification(ligne) || isActionEnCours()"
+                          [title]="estQuantiteMaximale(ligne) ? 'Quantité maximale atteinte' : 'Augmenter la quantité'"
+                          aria-label="Augmenter la quantité"
+                        >
+                          <span class="material-symbols-outlined">add</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="ligne-prix">
+                      <span class="sous-total-calcul">
+                        {{ ligne.quantite }} × {{ ligne.prixUnitaire | number:'1.2-2' }} × {{ ligne.nbJours }} j
+                      </span>
+                      <strong class="sous-total-montant">
+                        {{ ligne.sousTotal | number:'1.2-2' }} <small>TND</small>
+                      </strong>
+                    </div>
+                  </div>
+
+                  <!-- Observation par article (repliable pour garder les cartes aérées) -->
+                  <div class="ligne-obs-wrapper">
+                    <button
+                      type="button"
+                      class="btn-toggle-obs"
+                      (click)="toggleObservationLigne(ligne)"
+                    >
+                      <span class="material-symbols-outlined">
+                        {{ isObservationOuverte(ligne) ? 'expand_less' : 'edit_note' }}
+                      </span>
+                      <span>
+                        @if (ligne.observations && ligne.observations.trim()) {
+                          Remarque ajoutée — modifier
+                        } @else if (isObservationOuverte(ligne)) {
+                          Masquer la remarque
+                        } @else {
+                          Ajouter une remarque pour cet article
+                        }
+                      </span>
+                    </button>
+
+                    @if (isObservationOuverte(ligne)) {
+                      <div class="ligne-observations">
+                        <label [for]="'obs-' + getCleUnique(ligne)" class="sr-only">
+                          Observations pour {{ ligne.nomProduit }}
+                        </label>
+                        <textarea
+                          [id]="'obs-' + getCleUnique(ligne)"
+                          [ngModel]="ligne.observations || ''"
+                          (ngModelChange)="modifierObservationsLigne(ligne, $event)"
+                          placeholder="Ex : couleur souhaitée, placement sur le lieu, détail technique..."
+                          rows="2"
+                          maxlength="300"
+                          class="observations-input"
+                        ></textarea>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+
+        <!-- Colonne droite : Résumé sticky -->
+        <aside class="panier-resume">
+          <div class="resume-card">
+            <div class="resume-head">
+              <span class="material-symbols-outlined">receipt_long</span>
+              <div>
+                <h2>Résumé</h2>
+                <p>Estimation TTC avant remise éventuelle</p>
+              </div>
+            </div>
+
+            <div class="resume-details">
+              <div class="resume-ligne">
+                <span>Articles au total</span>
+                <strong>{{ totalArticles() }}</strong>
+              </div>
+              <div class="resume-ligne">
+                <span>Références distinctes</span>
+                <strong>{{ nombreProduits() }}</strong>
+              </div>
+              <div class="resume-ligne">
+                <span>Période sélectionnée</span>
+                <strong class="periode-val">{{ resumePeriode() }}</strong>
+              </div>
+              <div class="resume-ligne">
+                <span>Statut du stock</span>
+                @if (isCheckingDispo()) {
+                  <strong class="statut-txt checking">Vérification...</strong>
+                } @else if (hasLignesIndisponibles()) {
+                  <strong class="statut-txt danger">À ajuster</strong>
+                } @else {
+                  <strong class="statut-txt success">Disponible</strong>
+                }
+              </div>
+            </div>
+
+            <!-- Bloc total sombre prestige -->
+            <div class="resume-total-box">
+              <div class="total-left">
+                <span class="total-label">Montant estimé</span>
+                <small class="total-sub">Hors remises éventuelles sur devis</small>
+              </div>
+              <strong class="montant-total">
+                {{ montantTotal() | number:'1.2-2' }} <span>TND</span>
+              </strong>
+            </div>
+
+            <!-- Observations générales -->
+            <div class="observations-generales">
+              <label for="observations">
+                <span class="material-symbols-outlined">chat</span>
+                <span>Observations pour l'agence</span>
+                <small>Optionnel</small>
+              </label>
+              <textarea
+                id="observations"
+                [ngModel]="observations()"
+                (ngModelChange)="onObservationsChange($event)"
+                placeholder="Lieu de l'événement, horaires de livraison souhaités, contraintes d'accès, thème couleur..."
+                rows="3"
+                maxlength="600"
+                class="observations-textarea"
+              ></textarea>
+              <div class="char-counter">{{ observations().length }} / 600</div>
+            </div>
+
+            <!-- Boutons de validation (classes conservées pour Driver.js) -->
+            <div class="actions-validation">
+              <button
+                type="button"
+                class="btn-valider"
+                (click)="demanderDevis()"
+                [disabled]="!peutValider()"
+              >
+                @if (isCreatingDevis()) {
+                  <span class="material-symbols-outlined spin">progress_activity</span>
+                  <span>Envoi en cours...</span>
+                } @else {
+                  <span class="material-symbols-outlined">description</span>
+                  <span>Demander un devis</span>
+                  <span class="reco-pill">Recommandé</span>
+                }
+              </button>
+
+              <p class="action-hint">
+                Un manager étudie votre demande et peut appliquer une remise personnalisée avant validation.
+              </p>
+
+              <div class="or-divider"><span>ou</span></div>
+
+              <button
+                type="button"
+                class="btn-commander-direct"
+                (click)="commanderDirectement()"
+                [disabled]="!peutValider()"
+                title="Réserver immédiatement sans attendre de devis"
+              >
+                @if (isCreatingCommande()) {
+                  <span class="material-symbols-outlined spin">progress_activity</span>
+                  <span>Création en cours...</span>
+                } @else {
+                  <span class="material-symbols-outlined">bolt</span>
+                  <span>Passer une commande directe</span>
+                }
+              </button>
+            </div>
+
+            <!-- Garanties / rassurance -->
+            <ul class="trust-list">
+              <li>
+                <span class="material-symbols-outlined">verified</span>
+                <span>Disponibilité vérifiée en temps réel</span>
+              </li>
+              <li>
+                <span class="material-symbols-outlined">workspace_premium</span>
+                <span>Devis gratuit et sans engagement</span>
+              </li>
+              <li>
+                <span class="material-symbols-outlined">lock</span>
+                <span>Paiement uniquement après confirmation</span>
+              </li>
+            </ul>
+          </div>
+        </aside>
       </div>
-    </div>
-  }
+    }
+  </div>
 </div>
+
+<app-footer></app-footer>

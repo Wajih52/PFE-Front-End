@@ -1,20 +1,34 @@
-<div class="produit-avis-container">
-
+<div class="produit-avis-container" [class.is-embedded]="embedded">
+  @if (!embedded && statistiques()) {
+    <header class="avis-page-header">
+      <span class="avis-eyebrow">Retours clients vérifiés</span>
+      <h1>{{ statistiques()!.nomProduit }}</h1>
+    </header>
+  }
 
   @if (loading()) {
-    <div class="loading">Chargement...</div>
+    <div class="avis-loading">
+      <span class="spinner-gold"></span>
+      <span>Chargement des avis...</span>
+    </div>
   } @else {
-    <!-- Statistiques -->
-    @if (statistiques()) {
+    @if (statistiques() && statistiques()!.nombreAvisApprouves > 0) {
       <div class="stats-card">
         <div class="note-globale">
           <div class="note-value">{{ statistiques()!.moyenneNotes | number:'1.1-1' }}</div>
-          <div class="stars">
+          <div class="stars" [attr.aria-label]="(statistiques()!.moyenneNotes | number:'1.1-1') + ' sur 5'">
             @for (star of [1, 2, 3, 4, 5]; track star) {
-              <span [class.active]="star <= Math.round(statistiques()!.moyenneNotes)">★</span>
+              <span
+                class="material-symbols-outlined star-icon"
+                [class.active]="star <= Math.round(statistiques()!.moyenneNotes)"
+              >
+                star
+              </span>
             }
           </div>
-          <div class="total-avis">{{ statistiques()!.nombreAvisApprouves }} avis</div>
+          <div class="total-avis">
+            {{ statistiques()!.nombreAvisApprouves }} avis publié{{ statistiques()!.nombreAvisApprouves > 1 ? 's' : '' }}
+          </div>
         </div>
 
         <div class="repartition">
@@ -22,10 +36,7 @@
             <div class="bar-row">
               <span class="etoile-label">{{ etoile }} ★</span>
               <div class="bar-container">
-                <div
-                  class="bar-fill"
-                  [style.width.%]="getPourcentage(etoile)">
-                </div>
+                <div class="bar-fill" [style.width.%]="getPourcentage(etoile)"></div>
               </div>
               <span class="count">{{ getNombre(etoile) }}</span>
             </div>
@@ -34,34 +45,41 @@
       </div>
     }
 
-    <!-- Liste des avis -->
     @if (avisList().length === 0) {
       <div class="empty-state">
-        <p>Aucun avis pour le moment. Soyez le premier à donner votre avis !</p>
+        <span class="material-symbols-outlined">rate_review</span>
+        <p>Aucun avis publié pour le moment. Soyez le premier à partager votre expérience !</p>
       </div>
     } @else {
       <div class="avis-list">
         @for (avis of avisList(); track avis.idAvis) {
-          <div class="avis-card">
+          <article class="avis-card">
             <div class="avis-header">
-              <div class="client-info">
-                <strong>{{ avis.nomClient }}.</strong>
-                <small>{{ avis.dateAvis | date:'dd MMM yyyy' }}</small>
+              <div class="client-block">
+                <span class="client-avatar">{{ getInitiales(avis) }}</span>
+                <div class="client-info">
+                  <strong>{{ getAuteurAffiche(avis) }}</strong>
+                  <small>{{ avis.dateAvis | date:'dd MMM yyyy' }}</small>
+                </div>
               </div>
               <div class="note">
-                <div class="stars">
+                <div class="stars compact">
                   @for (star of [1, 2, 3, 4, 5]; track star) {
-                    <span [class.active]="star <= avis.note">★</span>
+                    <span
+                      class="material-symbols-outlined star-icon"
+                      [class.active]="star <= avis.note"
+                    >
+                      star
+                    </span>
                   }
                 </div>
-                <span class="note-value">{{ avis.note }}/5</span>
+                <span class="note-pill">{{ avis.note }}/5</span>
               </div>
             </div>
-
             @if (avis.commentaire) {
               <p class="commentaire">{{ avis.commentaire }}</p>
             }
-          </div>
+          </article>
         }
       </div>
     }

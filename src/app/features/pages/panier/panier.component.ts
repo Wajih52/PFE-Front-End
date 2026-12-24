@@ -1,25 +1,37 @@
-// src/app/features/pages/panier/panier.component.ts
+import {
+  Component,
+  OnInit,
+  PLATFORM_ID,
+  afterNextRender,
+  computed,
+  inject,
+  signal
+} from '@angular/core';
+import { CommonModule, isPlatformBrowser } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
+import { FooterComponent } from '../../../shared/footer/footer.component';
+import { PanierService } from '../../../services/panier.service';
+import { ReservationService } from '../../../services/reservation.service';
+import { ProduitService } from '../../../services/produit.service';
+import { ConfirmationService } from '../../../core/services/confirmation.service';
+import { NotificationPersistantService } from '../../../services/notification-persistant.service';
+import { OnboardingTourService } from '../../../services/onboarding-tour.service';
+import { LignePanier } from '../../../core/models/panier.model';
+import { DevisRequestDto } from '../../../core/models/reservation.model';
+import { variables } from '../../../core/environement/variables';
 
-
-import {Component, inject, OnInit, signal} from '@angular/core';
-import {CommonModule} from '@angular/common';
-import {FormsModule} from '@angular/forms';
-import {Router} from '@angular/router';
-import {PanierService} from '../../../services/panier.service';
-import {ReservationService} from '../../../services/reservation.service';
-import {ProduitService} from '../../../services/produit.service';
-import {LignePanier} from '../../../core/models/panier.model';
-import {DevisRequestDto} from '../../../core/models/reservation.model';
-import {ToastrService} from 'ngx-toastr';
-import {ConfirmationService} from '../../../core/services/confirmation.service';
-import {NotificationPersistantService} from '../../../services/notification-persistant.service';
-import {variables} from '../../../core/environement/variables';
-import {OnboardingTourService} from '../../../services/onboarding-tour.service';
+interface DispoLigneState {
+  disponible: boolean;
+  quantiteMax: number;
+  enErreur?: boolean;
+}
 
 @Component({
   selector: 'app-panier',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, FooterComponent],
   templateUrl: './panier.component.html',
   styleUrls: ['./panier.component.scss']
 })
@@ -30,177 +42,231 @@ export class PanierComponent implements OnInit {
   private router = inject(Router);
   private toastr = inject(ToastrService);
   private confirmationService = inject(ConfirmationService);
-  private notificationPersist = inject(NotificationPersistantService)
+  private notificationPersist = inject(NotificationPersistantService);
   private onboardingTour = inject(OnboardingTourService);
+  private platformId = inject(PLATFORM_ID);
 
-  // STATE SIGNALS
+  // État réactif issu de PanierService
   lignes = this.panierService.lignes;
   totalArticles = this.panierService.totalArticles;
-  nombreProduits=this.panierService.nombreProduits;
+  nombreProduits = this.panierService.nombreProduits;
   montantTotal = this.panierService.montantTotal;
   estVide = this.panierService.estVide;
 
-  //loading states
-  isCreatingDevis = signal<boolean>(false);     // Pour "Demander devis"
-  isCreatingCommande = signal<boolean>(false);   // Pour "Commander directement"
-
-
-  // Observations client
+  // États UI locaux
+  isCreatingDevis = signal<boolean>(false);
+  isCreatingCommande = signal<boolean>(false);
   observations = signal<string>('');
-
-
-  //  Disponibilité PAR LIGNE (pas par produit global)
-  disponibilitesParLigne = signal<Map<string, { disponible: boolean; quantiteMax: number }>>(new Map());
-
   afficherPulseGuide = signal<boolean>(false);
 
+  // Disponibilité & suivi de vérification PAR LIGNE
+  disponibilitesParLigne = signal(new Map<string, DispoLigneState>());
+  verificationsEnCours = signal(new Set<string>());
+
+  // Ouverture des champs d'observation par ligne
+  observationsOuvertes = signal(new Set<string>());
+
+  // État dérivés pour les alertes et le blocage propre des CTA
+  isCheckingDispo = computed<boolean>(() => this.verificationsEnCours().size > 0);
+
+  nombreLignesIndisponibles = computed<number>(() => {
+    const dispos = this.disponibilitesParLigne();
+    return this.lignes().filter(ligne => {
+      const etat = dispos.get(this.getCleUnique(ligne));
+      return etat !== undefined && !etat.disponible;
+    }).length;
+  });
+
+  hasLignesIndisponibles = computed<boolean>(() => this.nombreLignesIndisponibles() > 0);
+
+  isActionEnCours = computed<boolean>(
+    () => this.isCreatingDevis() || this.isCreatingCommande()
+  );
+
+  peutValider = computed<boolean>(
+    () =>
+      !this.estVide() &&
+      !this.isCheckingDispo() &&
+      !this.hasLignesIndisponibles() &&
+      !this.isActionEnCours()
+  );
+
+  resumePeriode = computed<string>(() => {
+    const lignes = this.lignes();
+    if (lignes.length === 0) return '—';
+    const premiere = lignes[0];
+    const memePeriode = lignes.every(
+      l => l.dateDebut === premiere.dateDebut && l.dateFin === premiere.dateFin
+    );
+    if (!memePeriode) return 'Périodes multiples';
+    return `${this.formatDateFr(premiere.dateDebut)} → ${this.formatDateFr(premiere.dateFin)}`;
+  });
+
+  constructor() {
+    if (isPlatformBrowser(this.platformId)) {
+      afterNextRender(() => {
+        this.initialiserApresHydratation();
+      });
+    }
+  }
+
   ngOnInit(): void {
+    if (isPlatformBrowser(this.platformId)) {
+      this.afficherPulseGuide.set(!this.onboardingTour.aDejaVuGuidePanier());
+    }
+  }
+
+  private initialiserApresHydratation(): void {
     const savedObservations = this.panierService.getObservations();
     if (savedObservations) {
       this.observations.set(savedObservations);
     }
 
-    //  Vérifier automatiquement à l'init (pas de bouton nécessaire)
+    // Déplier automatiquement les remarques déjà renseignées
+    const ouvertes = new Set<string>();
+    for (const ligne of this.lignes()) {
+      if (ligne.observations && ligne.observations.trim().length > 0) {
+        ouvertes.add(this.getCleUnique(ligne));
+      }
+    }
+    this.observationsOuvertes.set(ouvertes);
+
     this.verifierDisponibilitesAutomatique();
 
-    // Attendre que PanierService charge les lignes côté navigateur
     setTimeout(() => {
       if (!this.estVide()) {
         this.onboardingTour.lancerGuidePanier(false);
         this.afficherPulseGuide.set(false);
       }
-    }, 500);
+    }, 550);
   }
 
-  /**
-   *  Vérification automatique sans bouton
-   */
-  private verifierDisponibilitesAutomatique(): void {
+  verifierDisponibilitesAutomatique(): void {
     const lignes = this.lignes();
-    if (lignes.length === 0) return;
+    if (lignes.length === 0) {
+      this.disponibilitesParLigne.set(new Map());
+      this.verificationsEnCours.set(new Set());
+      return;
+    }
 
-    lignes.forEach(ligne => {
-      this.verifierDisponibiliteLigne(ligne);
-    });
+    lignes.forEach(ligne => this.verifierDisponibiliteLigne(ligne));
   }
 
-  /**
-   *  Vérifier la disponibilité d'UNE ligne spécifique
-   */
   private verifierDisponibiliteLigne(ligne: LignePanier): void {
-    this.produitService.verifierDisponibiliteSurPeriode(
-      ligne.idProduit,
-      ligne.quantite,
-      ligne.dateDebut,
-      ligne.dateFin
-    ).subscribe({
-      next: (disponibilite) => {
-        const cle = this.getCleUnique(ligne);
-        const dispos = new Map(this.disponibilitesParLigne());
-        dispos.set(cle, {
-          disponible: disponibilite.disponible,
-          quantiteMax: disponibilite.quantiteDisponible ?? 0
-        });
-        this.disponibilitesParLigne.set(dispos);
-      },
-      error: (error) => {
-        console.error('Erreur vérification disponibilité ligne:', error);
-      }
-    });
+    const cle = this.getCleUnique(ligne);
+    const enCours = new Set(this.verificationsEnCours());
+    enCours.add(cle);
+    this.verificationsEnCours.set(enCours);
+
+    this.produitService
+      .verifierDisponibiliteSurPeriode(
+        ligne.idProduit,
+        ligne.quantite,
+        ligne.dateDebut,
+        ligne.dateFin
+      )
+      .subscribe({
+        next: disponibilite => {
+          const dispos = new Map(this.disponibilitesParLigne());
+          dispos.set(cle, {
+            disponible: disponibilite.disponible,
+            quantiteMax: disponibilite.quantiteDisponible ?? 0,
+            enErreur: false
+          });
+          this.disponibilitesParLigne.set(dispos);
+          this.retirerVerificationEnCours(cle);
+        },
+        error: error => {
+          console.error('Erreur vérification disponibilité ligne:', error);
+          const dispos = new Map(this.disponibilitesParLigne());
+          dispos.set(cle, {
+            disponible: false,
+            quantiteMax: 0,
+            enErreur: true
+          });
+          this.disponibilitesParLigne.set(dispos);
+          this.retirerVerificationEnCours(cle);
+        }
+      });
   }
 
-  /**
-   *  Générer une clé unique pour chaque ligne
-   */
+  private retirerVerificationEnCours(cle: string): void {
+    const enCours = new Set(this.verificationsEnCours());
+    enCours.delete(cle);
+    this.verificationsEnCours.set(enCours);
+  }
+
   protected getCleUnique(ligne: LignePanier): string {
     return `${ligne.idProduit}-${ligne.dateDebut}-${ligne.dateFin}`;
   }
 
-  /**
-   *  Obtenir la disponibilité d'une ligne spécifique
-   */
-  getDisponibiliteLigne(ligne: LignePanier): { disponible: boolean; quantiteMax: number } | undefined {
-    const cle = this.getCleUnique(ligne);
-    return this.disponibilitesParLigne().get(cle);
+  getDisponibiliteLigne(ligne: LignePanier): DispoLigneState | undefined {
+    return this.disponibilitesParLigne().get(this.getCleUnique(ligne));
   }
 
-  /**
-   *  Vérifier si une ligne est disponible
-   */
+  isLigneEnVerification(ligne: LignePanier): boolean {
+    return this.verificationsEnCours().has(this.getCleUnique(ligne));
+  }
+
   isLigneDisponible(ligne: LignePanier): boolean {
     const dispo = this.getDisponibiliteLigne(ligne);
-    return dispo ? dispo.disponible : true; // Optimiste par défaut
+    return dispo ? dispo.disponible : true;
   }
 
-  /**
-   *  Incrémenter la quantité avec validation
-   */
+  isLigneConfirmeeIndisponible(ligne: LignePanier): boolean {
+    const dispo = this.getDisponibiliteLigne(ligne);
+    return dispo !== undefined && !dispo.disponible;
+  }
+
   incrementerQuantite(ligne: LignePanier): void {
     const dispo = this.getDisponibiliteLigne(ligne);
-
-    if (!dispo) {
+    if (!dispo || this.isLigneEnVerification(ligne)) {
       return;
     }
 
-    //  Vérifier si on peut incrémenter
-    if (dispo && ligne.quantite >= dispo.quantiteMax) {
+    if (ligne.quantite >= dispo.quantiteMax) {
       this.toastr.warning(
         `Maximum ${dispo.quantiteMax} disponible(s) pour cette période`,
-        ' Stock limité'
+        'Stock limité'
       );
       return;
     }
 
-    const nouvelleQuantite = ligne.quantite + 1;
     this.panierService.modifierQuantite(
       ligne.idProduit,
       ligne.dateDebut,
       ligne.dateFin,
-      nouvelleQuantite
+      ligne.quantite + 1
     );
   }
 
-  /**
-   * Décrémenter la quantité
-   */
   decrementerQuantite(ligne: LignePanier): void {
     if (ligne.quantite <= 1) {
-      this.toastr.warning('La quantité minimale est 1', ' Quantité minimale');
+      this.toastr.warning('La quantité minimale est 1', 'Quantité minimale');
       return;
     }
 
-    const nouvelleQuantite = ligne.quantite - 1;
-
-    // Mettre à jour directement le panier (pas besoin de vérifier la dispo pour décrémenter)
     this.panierService.modifierQuantite(
       ligne.idProduit,
       ligne.dateDebut,
       ligne.dateFin,
-      nouvelleQuantite
+      ligne.quantite - 1
     );
   }
 
-  /**
-   * méthode utile pouur linput quantité souhaité dans le panier
-   */
-// 1- Obtenir le max
   getQuantiteMax(ligne: LignePanier): number {
     const dispo = this.getDisponibiliteLigne(ligne);
-    return dispo ? dispo.quantiteMax : 1;
+    return dispo && dispo.quantiteMax > 0 ? dispo.quantiteMax : 1;
   }
 
-// 2- Saisie en temps réel (avec validation)
   onQuantiteInputChange(ligne: LignePanier, event: Event): void {
     const input = event.target as HTMLInputElement;
-    let nouvelleQuantite = parseInt(input.value, 10);
+    const raw = parseInt(input.value, 10);
+    if (isNaN(raw)) return;
 
-    if (isNaN(nouvelleQuantite) || nouvelleQuantite < 1) {
-      nouvelleQuantite = 1;
-      input.value = '1';
-    }
-
+    let nouvelleQuantite = Math.max(1, raw);
     const quantiteMax = this.getQuantiteMax(ligne);
-    if (nouvelleQuantite > quantiteMax) {
+    if (this.getDisponibiliteLigne(ligne) && nouvelleQuantite > quantiteMax) {
       nouvelleQuantite = quantiteMax;
       input.value = quantiteMax.toString();
       this.toastr.info(
@@ -209,7 +275,6 @@ export class PanierComponent implements OnInit {
       );
     }
 
-    // Mettre à jour via le service panier pour recalculer le prix
     this.panierService.modifierQuantite(
       ligne.idProduit,
       ligne.dateDebut,
@@ -218,7 +283,6 @@ export class PanierComponent implements OnInit {
     );
   }
 
-// 3- Validation finale (quand on quitte le chamop)
   validerQuantite(ligne: LignePanier, event: Event): void {
     const input = event.target as HTMLInputElement;
     let nouvelleQuantite = parseInt(input.value, 10);
@@ -228,7 +292,7 @@ export class PanierComponent implements OnInit {
     }
 
     const quantiteMax = this.getQuantiteMax(ligne);
-    if (nouvelleQuantite > quantiteMax) {
+    if (this.getDisponibiliteLigne(ligne) && nouvelleQuantite > quantiteMax) {
       nouvelleQuantite = quantiteMax;
       this.toastr.warning(
         `Maximum ${quantiteMax} disponible(s) pour cette période`,
@@ -248,65 +312,75 @@ export class PanierComponent implements OnInit {
     }
   }
 
-  /**
-   * Vérifier si le bouton + doit être désactivé
-   */
   estQuantiteMaximale(ligne: LignePanier): boolean {
     const dispo = this.getDisponibiliteLigne(ligne);
-
-    if(!dispo){
-      return true ;
+    if (!dispo || !dispo.disponible) {
+      return true;
     }
-    return ligne.quantite >= dispo.quantiteMax ;
+    return ligne.quantite >= dispo.quantiteMax;
   }
 
-  /**
-   * Retirer une ligne du panier
-   */
- async retirerLigne(ligne: LignePanier): Promise<void> {
-
+  async retirerLigne(ligne: LignePanier): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
-      title: `Retirer "${ligne.nomProduit}" du panier ?`,
-      message: '',
+      title: `Retirer "${ligne.nomProduit}" ?`,
+      message: `Cette ligne (${this.formatDateFr(ligne.dateDebut)} → ${this.formatDateFr(ligne.dateFin)}) sera supprimée de votre panier.`,
       confirmText: 'Retirer',
+      cancelText: 'Annuler',
       type: 'danger'
     });
-    if (confirmed) {
-      this.panierService.supprimerLigne(
-        ligne.idProduit,
-        ligne.dateDebut,
-        ligne.dateFin
-      );
 
-      // Retirer de la map de disponibilité
-      const cle = this.getCleUnique(ligne);
-      const dispos = new Map(this.disponibilitesParLigne());
-      dispos.delete(cle);
-      this.disponibilitesParLigne.set(dispos);
-    }
+    if (!confirmed) return;
+
+    const cle = this.getCleUnique(ligne);
+    this.panierService.supprimerLigne(
+      ligne.idProduit,
+      ligne.dateDebut,
+      ligne.dateFin
+    );
+
+    const dispos = new Map(this.disponibilitesParLigne());
+    dispos.delete(cle);
+    this.disponibilitesParLigne.set(dispos);
+
+    const ouvertes = new Set(this.observationsOuvertes());
+    ouvertes.delete(cle);
+    this.observationsOuvertes.set(ouvertes);
   }
 
-  /**
-   * Vider complètement le panier
-   */
-  async viderPanier(): Promise <void> {
+  async viderPanier(): Promise<void> {
     const confirmed = await this.confirmationService.confirm({
-      title: 'Voulez-vous vraiment vider le Panier ?',
-      message: '',
-      confirmText: 'Vider',
+      title: 'Vider tout le panier ?',
+      message: 'Tous les articles sélectionnés ainsi que vos observations seront supprimés.',
+      confirmText: 'Vider le panier',
+      cancelText: 'Annuler',
       type: 'danger'
     });
 
-    if (confirmed) {
-      this.panierService.viderPanier();
-      this.observations.set('');
-      this.disponibilitesParLigne.set(new Map());
-    }
+    if (!confirmed) return;
+
+    this.panierService.viderPanier();
+    this.panierService.setObservations('');
+    this.observations.set('');
+    this.disponibilitesParLigne.set(new Map());
+    this.verificationsEnCours.set(new Set());
+    this.observationsOuvertes.set(new Set());
   }
 
-  /**
-   * Modifier les observations d'une ligne
-   */
+  isObservationOuverte(ligne: LignePanier): boolean {
+    return this.observationsOuvertes().has(this.getCleUnique(ligne));
+  }
+
+  toggleObservationLigne(ligne: LignePanier): void {
+    const cle = this.getCleUnique(ligne);
+    const ouvertes = new Set(this.observationsOuvertes());
+    if (ouvertes.has(cle)) {
+      ouvertes.delete(cle);
+    } else {
+      ouvertes.add(cle);
+    }
+    this.observationsOuvertes.set(ouvertes);
+  }
+
   modifierObservationsLigne(ligne: LignePanier, observations: string): void {
     this.panierService.modifierObservationsLigne(
       ligne.idProduit,
@@ -316,150 +390,158 @@ export class PanierComponent implements OnInit {
     );
   }
 
-  /**
-   * Sauvegarder les observations
-   */
-  sauvegarderObservations(): void {
-    this.panierService.setObservations(this.observations());
-   // this.toastr.info('Observations enregistrées', 'Panier');
+  onObservationsChange(value: string): void {
+    this.observations.set(value);
+    this.panierService.setObservations(value);
   }
 
-  /**
-   *  Valider le panier et créer un devis
-   */
-  demanderDevis(): void {
+  private construireRequete(validationAutomatique: boolean): DevisRequestDto {
+    return {
+      lignesReservation: this.lignes().map(ligne => ({
+        idProduit: ligne.idProduit,
+        quantite: ligne.quantite,
+        prixUnitaire: ligne.prixUnitaire,
+        dateDebut: ligne.dateDebut,
+        dateFin: ligne.dateFin,
+        observationsClient: ligne.observations
+      })),
+      observationsClient: this.observations().trim(),
+      validationAutomatique
+    };
+  }
+
+  private verifierAvantSoumission(): boolean {
     if (this.estVide()) {
       this.toastr.warning('Votre panier est vide', 'Panier vide');
-      return;
+      return false;
     }
 
-    // Vérifier que toutes les lignes sont disponibles
-    const lignes = this.lignes();
-    const toutesDisponibles = lignes.every(ligne => this.isLigneDisponible(ligne));
+    if (this.isCheckingDispo()) {
+      this.toastr.info(
+        'Vérification des disponibilités en cours, veuillez patienter un instant.',
+        'Vérification'
+      );
+      return false;
+    }
 
-    if (!toutesDisponibles) {
+    if (this.hasLignesIndisponibles()) {
       this.toastr.error(
         'Certains produits ne sont plus disponibles. Veuillez retirer les lignes indisponibles.',
         'Produits indisponibles'
       );
-      return;
+      return false;
     }
+
+    return true;
+  }
+
+  demanderDevis(): void {
+    if (!this.verifierAvantSoumission()) return;
 
     this.isCreatingDevis.set(true);
-
-    const devisRequest: DevisRequestDto = {
-      lignesReservation: lignes.map(ligne => ({
-        idProduit: ligne.idProduit,
-        quantite: ligne.quantite,
-        prixUnitaire: ligne.prixUnitaire,
-        dateDebut: ligne.dateDebut,
-        dateFin: ligne.dateFin,
-        observationsClient: ligne.observations
-      })),
-      observationsClient: this.observations(),
-      validationAutomatique: false
-    };
+    const devisRequest = this.construireRequete(false);
 
     this.reservationService.creerDevis(devisRequest).subscribe({
-      next: (reservation) => {
-        this.toastr.success('Votre demande de devis a été envoyée', 'Devis créé');
-        this.panierService.viderPanier();
-        this.notificationPersist.refreshCount();
-        this.router.navigate(['client/mes-devis']);
+      next: () => {
+        this.toastr.success(
+          'Votre demande de devis a bien été envoyée à notre équipe.',
+          'Devis créé'
+        );
+        this.reinitialiserApresSucces();
+        this.router.navigate(['/client/mes-devis']);
       },
-      error: (error) => {
+      error: error => {
         console.error('Erreur création devis:', error);
-        this.toastr.error('Impossible de créer le devis', 'Erreur');
+        this.toastr.error(
+          error.error?.message || 'Impossible de créer le devis',
+          'Erreur'
+        );
         this.isCreatingDevis.set(false);
-        // Rafraîchit automatiquement le stock max affiché si un autre client vient de réserver
         this.verifierDisponibilitesAutomatique();
       }
     });
   }
 
-  /**
-   * Valider le panier et commander directement
-   */
   commanderDirectement(): void {
-    if (this.estVide()) {
-      this.toastr.warning('Votre panier est vide', 'Panier vide');
-      return;
-    }
-
-    //  Vérifier que toutes les lignes sont disponibles
-    const lignes = this.lignes();
-    const toutesDisponibles = lignes.every(ligne => this.isLigneDisponible(ligne));
-
-    if (!toutesDisponibles) {
-      this.toastr.error(
-        'Certains produits ne sont plus disponibles. Veuillez retirer les lignes indisponibles.',
-        'Produits indisponibles'
-      );
-      return;
-    }
+    if (!this.verifierAvantSoumission()) return;
 
     this.isCreatingCommande.set(true);
-
-    const devisRequest: DevisRequestDto = {
-      lignesReservation: lignes.map(ligne => ({
-        idProduit: ligne.idProduit,
-        quantite: ligne.quantite,
-        prixUnitaire: ligne.prixUnitaire,
-        dateDebut: ligne.dateDebut,
-        dateFin: ligne.dateFin,
-        observationsClient: ligne.observations
-      })),
-      observationsClient: this.observations(),
-      validationAutomatique: true
-    };
+    const devisRequest = this.construireRequete(true);
 
     this.reservationService.creerDevis(devisRequest).subscribe({
-      next: (reservation) => {
-        this.toastr.success('Votre commande a été Crée', ' Commande créé');
-        this.panierService.viderPanier();
-        this.notificationPersist.refreshCount();
-        this.router.navigate(['client/mes-commandes']);
+      next: () => {
+        this.toastr.success(
+          'Votre commande a été confirmée avec succès.',
+          'Commande créée'
+        );
+        this.reinitialiserApresSucces();
+        this.router.navigate(['/client/mes-commandes']);
       },
-      error: (error) => {
+      error: error => {
         console.error('Erreur création Commande:', error);
-        this.toastr.error('Impossible de créer la Commande', ' Erreur');
+        this.toastr.error(
+          error.error?.message || 'Impossible de créer la commande',
+          'Erreur'
+        );
         this.isCreatingCommande.set(false);
-        // Rafraîchit automatiquement le stock max affiché si un autre client vient de réserver
         this.verifierDisponibilitesAutomatique();
       }
     });
   }
 
-
-  /**
-   * Continuer les achats
-   */
-  continuerAchats(): void {
-    this.router.navigate(['client/catalogue']);
+  private reinitialiserApresSucces(): void {
+    this.panierService.viderPanier();
+    this.panierService.setObservations('');
+    this.observations.set('');
+    this.disponibilitesParLigne.set(new Map());
+    this.observationsOuvertes.set(new Set());
+    this.notificationPersist.refreshCount();
+    this.isCreatingDevis.set(false);
+    this.isCreatingCommande.set(false);
   }
 
-  /**
-   * Obtenir l'URL complète de l'image du produit
-   */
+  continuerAchats(): void {
+    this.router.navigate(['/client/catalogue']);
+  }
+
+  formatDateFr(dateStr: string): string {
+    if (!dateStr) return '—';
+    const [year, month, day] = dateStr.split('T')[0].split('-').map(Number);
+    if (!year || !month || !day) return dateStr;
+    const date = new Date(year, month - 1, day);
+    return date.toLocaleDateString('fr-FR', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    });
+  }
+
   getImageUrl(ligne: LignePanier): string {
     if (ligne.imageProduit) {
-      // Si l'image est un chemin relatif, ajouter le base URL du serveur
-      if (ligne.imageProduit.startsWith('/') || ligne.imageProduit.startsWith('uploads/')) {
-        return `${variables.apiImg}${ligne.imageProduit.startsWith('/') ? '' : '/'}${ligne.imageProduit}`;
+      if (
+        ligne.imageProduit.startsWith('http://') ||
+        ligne.imageProduit.startsWith('https://')
+      ) {
+        return ligne.imageProduit;
       }
-      // Si c'est déjà une URL complète, la retourner telle quelle
-      return ligne.imageProduit;
+      const base = variables.apiImg.endsWith('/')
+        ? variables.apiImg.slice(0, -1)
+        : variables.apiImg;
+      const path = ligne.imageProduit.startsWith('/')
+        ? ligne.imageProduit
+        : `/${ligne.imageProduit}`;
+      return `${base}${path}`;
     }
-    // Image placeholder si pas d'image
-    return `https://placehold.co/600x400?text=${encodeURIComponent(ligne.nomProduit)}`;
+    return `https://placehold.co/600x400/f5ede0/8C6D46?text=${encodeURIComponent(
+      ligne.nomProduit
+    )}`;
   }
 
-  /**
-   *  Gestion des erreurs d'image
-   */
   onImageError(event: Event): void {
     const target = event.target as HTMLImageElement;
-    target.src = 'https://placehold.co/600x400?text=No\nImage';
+    if (target.dataset['fallbackApplied']) return;
+    target.dataset['fallbackApplied'] = 'true';
+    target.src = 'https://placehold.co/600x400/f5ede0/8C6D46?text=Elegant+Hive';
   }
 
   relancerGuide(): void {

@@ -1,0 +1,211 @@
+<main
+  class="landing-page"
+  [class.is-employe]="statusTone() === 'employe'"
+  [class.is-warning]="statusTone() === 'warning'"
+  [class.is-paused]="isPaused()"
+  [style.--px]="parallaxX() + 'px'"
+  [style.--py]="parallaxY() + 'px'"
+  (mousemove)="onMouseMove($event)"
+  (mouseleave)="onMouseLeave()"
+>
+  <!-- Fond photographique cinématographique -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    @for (slide of slides; track slide.image; let i = $index) {
+      <div class="ambient-slide" [class.active]="i === currentSlideIndex()">
+        @if (!slide.imageFailed) {
+          <img
+            [src]="slide.image"
+            [alt]="slide.alt"
+            class="ambient-img"
+            (error)="onSlideImageError(slide)"
+          />
+        }
+      </div>
+    }
+    <div class="ambient-scrim"></div>
+    <div class="ambient-halo"></div>
+  </div>
+
+  <!-- Géométrie orbitale & poussière dorée -->
+  <div class="art-layer" aria-hidden="true">
+    <div class="orbital-stage">
+      <div class="orbit-ring orbit-outer">
+        <span class="orbit-diamond"></span>
+      </div>
+      <div class="orbit-ring orbit-inner">
+        <span class="orbit-dot"></span>
+      </div>
+    </div>
+
+    <div class="particles-field">
+      @for (p of particles; track $index) {
+        <span
+          class="gold-particle"
+          [style.left.%]="p.left"
+          [style.bottom.%]="p.bottom"
+          [style.width.px]="p.size"
+          [style.height.px]="p.size"
+          [style.animation-duration.s]="p.duration"
+          [style.animation-delay.s]="p.delay"
+          [style.--drift]="p.drift + 'px'"
+        ></span>
+      }
+    </div>
+  </div>
+
+  <!-- Carte centrale -->
+  <section class="landing-card" role="status" aria-live="polite">
+    <span class="card-accent-line" aria-hidden="true"></span>
+    <span class="corner corner-tl" aria-hidden="true"></span>
+    <span class="corner corner-tr" aria-hidden="true"></span>
+    <span class="corner corner-bl" aria-hidden="true"></span>
+    <span class="corner corner-br" aria-hidden="true"></span>
+
+    <!-- Badge de statut -->
+    <div class="status-pill">
+      <span class="material-symbols-outlined">{{ badgeIcon() }}</span>
+      <span>{{ badgeLabel() }}</span>
+    </div>
+
+    <!-- Emblème + anneau de progression SVG -->
+    <div class="crest-wrapper">
+      <svg class="progress-ring" viewBox="0 0 128 128" aria-hidden="true">
+        <circle
+          class="ring-track"
+          cx="64"
+          cy="64"
+          [attr.r]="ringRadius"
+        />
+        <circle
+          class="ring-fill"
+          cx="64"
+          cy="64"
+          [attr.r]="ringRadius"
+          [class.is-indeterminate]="isChecking()"
+          [attr.stroke-dasharray]="ringCircumference"
+          [attr.stroke-dashoffset]="isChecking() ? ringCircumference * 0.72 : ringDashOffset()"
+        />
+      </svg>
+
+      <div class="logo-frame">
+        @if (!logoFailed()) {
+          <img
+            src="assets/images/logo-elegant-hive.jpg"
+            alt="Logo Elegant Hive"
+            class="logo-img"
+            (error)="onLogoError()"
+          />
+        } @else {
+          <span class="logo-monogram">EH</span>
+        }
+      </div>
+    </div>
+
+    <!-- Titre & signature -->
+    <div class="brand-heading">
+      <p class="brand-kicker">Elegant Hive · Événementiel &amp; Prestige</p>
+      <h1 class="landing-title">{{ headline() }}</h1>
+      <p class="landing-subtitle">{{ subtitle() }}</p>
+    </div>
+
+    <!-- Chemin incorrect détecté -->
+    @if (isUnknownRoute() && attemptedPath()) {
+      <div class="path-chip" title="Route demandée">
+        <span class="material-symbols-outlined">link_off</span>
+        <code>{{ attemptedPath() }}</code>
+      </div>
+    }
+
+    <!-- Étapes de vérification -->
+    <div class="diagnostic-steps" aria-hidden="true">
+      <div class="step" [ngClass]="'state-' + stepStates()[0]">
+        <span class="step-dot"></span>
+        <span>Session</span>
+      </div>
+      <span class="step-line"></span>
+      <div class="step" [ngClass]="'state-' + stepStates()[1]">
+        <span class="step-dot"></span>
+        <span>Profil</span>
+      </div>
+      <span class="step-line"></span>
+      <div class="step" [ngClass]="'state-' + stepStates()[2]">
+        <span class="step-dot"></span>
+        <span>Redirection</span>
+      </div>
+    </div>
+
+    <!-- Barre de redirection -->
+    <div class="redirect-panel">
+      <div class="redirect-meta">
+        <span class="redirect-dest">
+          <span class="material-symbols-outlined">near_me</span>
+          <span>{{ destinationLabel() }}</span>
+        </span>
+
+        @if (!isChecking()) {
+          <span class="redirect-timer">
+            @if (isPaused()) {
+              En pause
+            } @else {
+              {{ remainingSeconds() }} s
+            }
+          </span>
+        }
+      </div>
+
+      <div class="linear-progress" aria-hidden="true">
+        <div
+          class="linear-progress-fill"
+          [class.is-indeterminate]="isChecking()"
+          [style.width.%]="isChecking() ? 35 : redirectProgress()"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Actions rapides -->
+    @if (!isChecking()) {
+      <div class="actions-row">
+        <button
+          type="button"
+          class="btn-primary"
+          [disabled]="isRedirecting()"
+          (click)="triggerPrimaryAction()"
+        >
+          <span>{{ primaryActionLabel() }}</span>
+          <span class="material-symbols-outlined">{{ primaryActionIcon() }}</span>
+        </button>
+
+        @if (secondaryAction(); as sec) {
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="isRedirecting()"
+            (click)="triggerSecondaryAction()"
+          >
+            <span class="material-symbols-outlined">{{ sec.icon }}</span>
+            <span>{{ sec.label }}</span>
+          </button>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="pause-toggle"
+        [disabled]="isRedirecting()"
+        (click)="togglePause()"
+      >
+        <span class="material-symbols-outlined">
+          {{ isPaused() ? 'play_arrow' : 'pause' }}
+        </span>
+        <span>
+          {{ isPaused() ? 'Reprendre la redirection' : 'Mettre en pause' }}
+        </span>
+      </button>
+    }
+  </section>
+
+  <!-- Pied de page minimal -->
+  <footer class="landing-footer">
+    <span>© {{ currentYear }} Elegant Hive — Agence Événementielle. Tous droits réservés.</span>
+  </footer>
+</main>

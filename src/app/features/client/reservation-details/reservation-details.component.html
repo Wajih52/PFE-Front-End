@@ -1,284 +1,469 @@
-<!-- src/app/features/client/reservation-details/reservation-details.component.html -->
-<div class="reservation-details-container">
-  <!-- Loader -->
+<div
+  class="reservation-details-container"
+  [class.theme-admin]="isAdminOuManager()"
+  [class.theme-employe]="!isAdminOuManager() && peutConsulterLivraison()"
+  [class.theme-client]="!peutConsulterLivraison()"
+  [class.client-view]="!peutConsulterLivraison()"
+  [class.staff-view]="peutConsulterLivraison()"
+>
   @if (isLoading()) {
     <div class="loading-container">
       <div class="loader"></div>
-      <p>Chargement des détails...</p>
+      <p>Chargement des détails de la réservation...</p>
     </div>
   }
 
-  <!-- Messages -->
   @if (successMessage()) {
-    <div class="alert alert-success">
+    <div class="alert alert-success" role="status">
       <i class="fas fa-check-circle"></i>
-      {{ successMessage() }}
+      <span>{{ successMessage() }}</span>
     </div>
   }
 
   @if (errorMessage()) {
-    <div class="alert alert-error">
+    <div class="alert alert-error" role="alert">
       <i class="fas fa-exclamation-triangle"></i>
-      {{ errorMessage() }}
+      <span>{{ errorMessage() }}</span>
     </div>
   }
 
-  <!-- Contenu principal -->
-  @if (!isLoading() && reservation();as res) {
-    <!-- Header -->
-    <div class="details-header">
-      <button class="btn-back" (click)="retourListeCommandes()">
-        <i class="fas fa-arrow-left"></i>
-        Retour
-      </button>
+  @if (!isLoading() && reservation(); as res) {
+    <!-- EN-TÊTE ADAPTATIF (Admin/Manager, Employé, Client) -->
+    <header
+      class="details-header"
+      [class.header-slate]="isAdminOuManager()"
+      [class.header-employe]="!isAdminOuManager() && peutConsulterLivraison()"
+      [class.header-client]="!peutConsulterLivraison()"
+    >
+      <div class="header-top-bar">
+        <div class="header-top-left">
+          <button type="button" class="btn-back" (click)="retourListeCommandes()">
+            <i class="fas fa-arrow-left"></i>
+            <span>{{ peutConsulterLivraison() ? 'Retour aux réservations' : 'Retour à ma liste' }}</span>
+          </button>
 
-    <div class="header-content">
-      <div>
-        <div class="titre-avec-aide">
-          <h1>{{ res.referenceReservation }}</h1>
-          @if (isClient()) {
-            <button
-              type="button"
-              class="btn-guide-aide"
-              [class.pulse-aide]="afficherPulseGuide()"
-              (click)="relancerGuide()"
-              title="Guide des détails de réservation"
-              aria-label="Ouvrir le guide des détails de réservation"
-            >
-              <i class="fas fa-question"></i>
-            </button>
-          }
+          <span class="header-space-pill">
+            <i
+              class="fas"
+              [ngClass]="
+                isAdminOuManager()
+                  ? 'fa-shield-alt'
+                  : peutConsulterLivraison()
+                    ? 'fa-id-badge'
+                    : 'fa-gem'
+              "
+            ></i>
+            <span>
+              {{
+                isAdminOuManager()
+                  ? 'Réservations & Finances'
+                  : peutConsulterLivraison()
+                    ? 'Espace Employé'
+                    : 'Mon Espace'
+              }}
+            </span>
+          </span>
         </div>
-        <p class="date-creation">Créée le {{ formatDateTime(res.dateCreation) }}</p>
-      </div>
 
-      <div class="badges-container">
-  <span
-    class="badge"
-    [ngClass]="getStatutBadgeClass(res.statutReservation)"
-  >
-    {{ statutLabels[res.statutReservation] }}
-  </span>
-
-        @if (res.statutLivraisonRes) {
-          <span
-            class="badge badge-livraison"
-            [ngClass]="getStatutLivraisonBadgeClass(res.statutLivraisonRes)"
-            [class.badge-clickable]="peutConsulterLivraison()"
-            [attr.role]="peutConsulterLivraison() ? 'button' : null"
-            [attr.tabindex]="peutConsulterLivraison() ? 0 : null"
-            [title]="peutConsulterLivraison() ? 'Cliquer pour voir la livraison associée' : ''"
+        @if (peutConsulterLivraison()) {
+          <button
+            type="button"
+            class="btn-livraison-shortcut"
             (click)="ouvrirLivraisonLiee()"
-            (keydown.enter)="ouvrirLivraisonLiee()"
+            [title]="aLivraisonLiee() ? 'Ouvrir le bon de livraison associé' : 'Aucune livraison planifiée'"
           >
-      <i class="fas fa-truck"></i>
-            {{ statutLivraisonLabels[res.statutLivraisonRes] }}
-            @if (peutConsulterLivraison()) {
-              <i class="fas fa-arrow-up-right-from-square link-icon"></i>
-            }
-    </span>
+            <i class="fas fa-truck"></i>
+            <span>{{ aLivraisonLiee() ? 'Voir la livraison' : 'Livraison non planifiée' }}</span>
+            <i class="fas fa-external-link-alt"></i>
+          </button>
         }
       </div>
-    </div>
-    </div>
 
-    <div class="details-content">
-      <!-- Colonne gauche: Informations générales -->
-      <div class="left-column">
-        <!-- Informations client -->
-        <div class="info-card">
-          <h2>
-            <i class="fas fa-user"></i>
-            Informations client
-          </h2>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="label">Nom complet</span>
+      <div class="header-content">
+        <div class="header-identity">
+          <div class="titre-avec-aide">
+            <span class="type-pill">
+              <i class="fas" [ngClass]="res.estDevis ? 'fa-file-invoice' : 'fa-calendar-check'"></i>
+              {{ res.estDevis ? 'Devis' : 'Réservation' }}
+            </span>
+            <h1>{{ res.referenceReservation }}</h1>
+
+            @if (!peutConsulterLivraison() && isClient()) {
+              <button
+                type="button"
+                class="btn-guide-aide"
+                [class.pulse-aide]="afficherPulseGuide()"
+                (click)="relancerGuide()"
+                title="Guide des détails de réservation"
+                aria-label="Ouvrir le guide des détails de réservation"
+              >
+                <i class="fas fa-question"></i>
+              </button>
+            }
+          </div>
+
+          <div class="header-meta-line">
+            <span>
+              <i class="fas fa-calendar-alt"></i>
+              Du {{ formatDate(res.dateDebut) }} au {{ formatDate(res.dateFin) }}
+            </span>
+            <span class="meta-sep">•</span>
+            <span>
+              <i class="fas fa-clock"></i>
+              {{ res.joursLocation }} jour(s)
+            </span>
+            @if (peutConsulterLivraison()) {
+              <span class="meta-sep">•</span>
+              <span>
+                <i class="fas fa-user"></i>
+                {{ res.prenomClient }} {{ res.nomClient }}
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="badges-container">
+          <span class="badge" [ngClass]="getStatutBadgeClass(res.statutReservation)">
+            {{ statutLabels[res.statutReservation] }}
+          </span>
+
+          @if (res.statutLivraisonRes) {
+            <span
+              class="badge badge-livraison"
+              [ngClass]="getStatutLivraisonBadgeClass(res.statutLivraisonRes)"
+              [class.badge-clickable]="peutConsulterLivraison()"
+              [attr.role]="peutConsulterLivraison() ? 'button' : null"
+              [attr.tabindex]="peutConsulterLivraison() ? 0 : null"
+              [attr.title]="
+                peutConsulterLivraison()
+                  ? aLivraisonLiee()
+                    ? 'Cliquer pour ouvrir la livraison liée'
+                    : 'Aucune livraison planifiée pour cette réservation'
+                  : null
+              "
+              (click)="peutConsulterLivraison() && ouvrirLivraisonLiee()"
+              (keydown.enter)="peutConsulterLivraison() && ouvrirLivraisonLiee()"
+            >
+              <i class="fas fa-truck"></i>
+              {{ statutLivraisonLabels[res.statutLivraisonRes] }}
+            </span>
+          }
+        </div>
+      </div>
+    </header>
+
+    <!-- BANNIÈRE ANNULÉE / STEPPER CYCLE DE VIE -->
+    @if (res.statutReservation === 'ANNULE') {
+      <div class="cancelled-banner" role="alert">
+        <i class="fas fa-ban"></i>
+        <div>
+          <strong>Cette réservation a été annulée</strong>
+          <p>Les articles réservés ont été libérés du stock et aucune nouvelle modification n'est possible.</p>
+        </div>
+      </div>
+    } @else if (etapesCycleVie().length > 0) {
+      <section class="lifecycle-stepper-card" aria-label="Suivi de la réservation">
+        <div class="stepper-track">
+          @for (etape of etapesCycleVie(); track etape.label; let idx = $index; let last = $last) {
+            <div
+              class="step-item"
+              [class.step-done]="etape.state === 'done'"
+              [class.step-active]="etape.state === 'active'"
+              [class.step-pending]="etape.state === 'pending'"
+            >
+              <div class="step-circle">
+                <i class="fas" [ngClass]="etape.state === 'done' ? 'fa-check' : etape.icon"></i>
+              </div>
+              <span class="step-label">{{ etape.label }}</span>
+            </div>
+            @if (!last) {
+              <div class="step-connector" [class.connector-done]="etape.state === 'done'"></div>
+            }
+          }
+        </div>
+      </section>
+    }
+
+    <!-- GRILLE PRINCIPALE 2 COLONNES -->
+    <div class="details-grid">
+      <!-- COLONNE GAUCHE -->
+      <aside class="left-column">
+        <!-- Informations générales -->
+        <section class="info-card">
+          <div class="card-section-header">
+            <h2>
+              <i class="fas fa-info-circle"></i>
+              Informations générales
+            </h2>
+          </div>
+
+          <div class="info-list">
+            <div class="info-row">
+              <span class="label">Référence</span>
+              <span class="value">{{ res.referenceReservation }}</span>
+            </div>
+            <div class="info-row">
+              <span class="label">{{ peutConsulterLivraison() ? 'Client' : 'Réservé par' }}</span>
               <span class="value">{{ res.prenomClient }} {{ res.nomClient }}</span>
             </div>
-            <div class="info-item">
+            <div class="info-row">
               <span class="label">Email</span>
               <span class="value">{{ res.emailClient }}</span>
             </div>
-            <div class="info-item">
-              <span class="label">Téléphone</span>
-              <span class="value">{{ res.telephoneClient }}</span>
+            @if (res.telephoneClient) {
+              <div class="info-row">
+                <span class="label">Téléphone</span>
+                <span class="value">{{ res.telephoneClient }}</span>
+              </div>
+            }
+            <div class="info-row">
+              <span class="label">Date de début</span>
+              <span class="value highlight-date">{{ formatDate(res.dateDebut) }}</span>
+            </div>
+            <div class="info-row">
+              <span class="label">Date de fin</span>
+              <span class="value highlight-date">{{ formatDate(res.dateFin) }}</span>
+            </div>
+            <div class="info-row">
+              <span class="label">Durée</span>
+              <span class="duration-pill">{{ res.joursLocation }} jour(s)</span>
+            </div>
+            <div class="info-row">
+              <span class="label">Articles réservés</span>
+              <span class="value">{{ res.nombreProduits }} produit(s)</span>
+            </div>
+            <div class="info-row">
+              <span class="label">Créée le</span>
+              <span class="value">{{ formatDateTime(res.dateCreation) }}</span>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Informations de l'événement -->
-        <div class="info-card">
-          <h2>
-            <i class="fas fa-calendar-alt"></i>
-            Dates de l'événement
-          </h2>
-          <div class="event-dates">
-            <div class="date-box">
-              <span class="date-label">Début</span>
-              <span class="date-value">{{ formatDate(res.dateDebut) }}</span>
-            </div>
-            <div class="arrow">
-              <i class="fas fa-arrow-right"></i>
-            </div>
-            <div class="date-box">
-              <span class="date-label">Fin</span>
-              <span class="date-value">{{ formatDate(res.dateFin) }}</span>
-            </div>
+        <!-- Récapitulatif financier -->
+        <section class="info-card">
+          <div class="card-section-header">
+            <h2>
+              <i class="fas fa-coins"></i>
+              {{ peutConsulterLivraison() ? 'Suivi financier' : 'Votre budget' }}
+            </h2>
+            <span class="pct-pill" [class.pct-complete]="res.paiementComplet || pourcentagePaiement() >= 100">
+              {{ pourcentagePaiement() }}% réglé
+            </span>
           </div>
-          <div class="duration-badge">
-            <i class="fas fa-clock"></i>
-            {{ res.joursLocation }} jour(s) de location
-          </div>
-        </div>
 
-        <!-- Montants -->
-        <div class="info-card">
-          <h2>
-            <i class="fas fa-calculator"></i>
-            Récapitulatif financier
-          </h2>
-          <div class="montants-grid">
-            @if (res.remisePourcentage || res.remiseMontant) {
-            <div class="montant-row">
-              <span class="label">Montant avant remise</span>
-              <span class="value">{{ res.montantOriginal | number:'1.2-2' }} DT</span>
+          <div class="payment-progress-wrapper">
+            <div class="progress-bar-bg">
+              <div
+                class="progress-bar-fill"
+                [class.complete]="res.paiementComplet || pourcentagePaiement() >= 100"
+                [style.width.%]="pourcentagePaiement()"
+              ></div>
             </div>
+          </div>
+
+          <div class="montants-list">
+            @if (aUneRemiseActive() && res.montantOriginal) {
+              <div class="montant-row">
+                <span class="label">Montant initial</span>
+                <span class="value strikethrough">{{ res.montantOriginal | number:'1.2-2' }} DT</span>
+              </div>
               <div class="montant-row remise">
                 <span class="label">
-                  <i class="fas fa-tag"></i>
-                  Remise
+                  <i class="fas fa-tag"></i> Remise commerciale
                 </span>
-                <span class="value">
-                  @if (res.remisePourcentage) {
-                    -{{ res.remisePourcentage }}%
-                  }
-                  @if (res.remiseMontant) {
-                    -{{ res.remiseMontant | number:'1.2-2' }} DT
-                  }
-                </span>
+                <span class="value">-{{ getLibelleRemise() }}</span>
               </div>
             }
 
             <div class="montant-row total">
-              <span class="label">Montant Final</span>
-              <span class="value highlight">{{ res.montantTotal | number:'1.2-2' }} DT</span>
+              <span class="label">Total TTC</span>
+              <span class="value">{{ res.montantTotal | number:'1.2-2' }} DT</span>
             </div>
 
-            @if (res.montantPaye && res!.montantPaye > 0) {
-              <div class="montant-row">
-                <span class="label">Montant payé</span>
-                <span class="value success">{{ reservation()?.montantPaye | number:'1.2-2' }} DT</span>
-              </div>
+            <div class="montant-row">
+              <span class="label">Montant payé</span>
+              <span class="value success">{{ (res.montantPaye ?? 0) | number:'1.2-2' }} DT</span>
+            </div>
 
-              <div class="montant-row">
-                <span class="label">Reste à payer</span>
-                <span class="value" [class.success]="res.paiementComplet" [class.alert]="!res.paiementComplet">
-                  {{ res.montantRestant | number:'1.2-2' }} DT
-                </span>
-              </div>
-            }
+            <div class="montant-row">
+              <span class="label">Reste à régler</span>
+              <span
+                class="value"
+                [class.success]="res.paiementComplet || res.montantRestant <= 0.01"
+                [class.alert]="!res.paiementComplet && res.montantRestant > 0.01"
+              >
+                {{ (res.montantRestant || 0) | number:'1.2-2' }} DT
+              </span>
+            </div>
           </div>
 
-          @if (!res.paiementComplet) {
+          @if (res.statutReservation !== 'ANNULE' && !res.paiementComplet && res.montantRestant > 0.01) {
             <div class="payment-alert">
               <i class="fas fa-exclamation-circle"></i>
-              <span>Paiement incomplet - {{ res.montantRestant | number:'1.2-2' }} DT restant</span>
+              <span>
+                @if (peutConsulterLivraison()) {
+                  Un solde de <strong>{{ res.montantRestant | number:'1.2-2' }} DT</strong> reste à encaisser.
+                } @else {
+                  Un solde de <strong>{{ res.montantRestant | number:'1.2-2' }} DT</strong> reste à régler pour finaliser votre commande.
+                }
+              </span>
             </div>
           }
-        </div>
+        </section>
 
-        <!-- Commentaires -->
+        <!-- Observations -->
         @if (res.commentaireAdmin || res.observationsClient) {
-          <div class="info-card">
-            <h2>
-              <i class="fas fa-comment"></i>
-              Observations
-            </h2>
+          <section class="info-card observations-card">
+            <div class="card-section-header">
+              <h2>
+                <i class="fas fa-comments"></i>
+                Observations
+              </h2>
+            </div>
 
             @if (res.commentaireAdmin) {
-              <div class="commentaire admin">
+              <div class="commentaire admin" [class.expanded]="observationAdminEtendue()">
                 <div class="commentaire-header">
-                  <i class="fas fa-user-tie"></i>
-                  Message de l'agence
+                  <div class="commentaire-title">
+                    <i class="fas fa-shield-alt"></i>
+                    <span>{{ peutConsulterLivraison() ? "Observations de l'administration" : "Note de l'agence" }}</span>
+                  </div>
+                  <div class="commentaire-tools">
+                    <button
+                      type="button"
+                      class="btn-expand-obs"
+                      (click)="toggleObservationAdminEtendue()"
+                      [title]="observationAdminEtendue() ? 'Réduire la zone de texte' : 'Agrandir la zone pour voir toute l’écriture'"
+                    >
+                      <i class="fas" [ngClass]="observationAdminEtendue() ? 'fa-compress-alt' : 'fa-expand-alt'"></i>
+                      <span>{{ observationAdminEtendue() ? 'Réduire' : 'Agrandir' }}</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-expand-modal"
+                      (click)="ouvrirModalObservationAdmin()"
+                      title="Lecture grand format"
+                      aria-label="Ouvrir les observations en grand format"
+                    >
+                      <i class="fas fa-up-right-and-down-left-from-center"></i>
+                    </button>
+                  </div>
                 </div>
-                <p class="commentaire-text">{{ res.commentaireAdmin }}</p>
+                <div class="commentaire-scroll-zone" [class.is-expanded]="observationAdminEtendue()">
+                  <p class="commentaire-text">{{ res.commentaireAdmin }}</p>
+                </div>
               </div>
             }
 
             @if (res.observationsClient) {
-              <div class="commentaire client">
+              <div class="commentaire client" [class.expanded]="observationClientEtendue()">
                 <div class="commentaire-header">
-                  <i class="fas fa-user"></i>
-                   observations Client
+                  <div class="commentaire-title">
+                    <i class="fas fa-user"></i>
+                    <span>{{ peutConsulterLivraison() ? 'Observations du client' : 'Vos remarques' }}</span>
+                  </div>
+                  <div class="commentaire-tools">
+                    <button
+                      type="button"
+                      class="btn-expand-obs client-btn"
+                      (click)="toggleObservationClientEtendue()"
+                      [title]="observationClientEtendue() ? 'Réduire la zone de texte' : 'Agrandir la zone pour voir toute l’écriture'"
+                    >
+                      <i class="fas" [ngClass]="observationClientEtendue() ? 'fa-compress-alt' : 'fa-expand-alt'"></i>
+                      <span>{{ observationClientEtendue() ? 'Réduire' : 'Agrandir' }}</span>
+                    </button>
+                  </div>
                 </div>
-                <p class="commentaire-text">{{ res.observationsClient }}</p>
+                <div class="commentaire-scroll-zone" [class.is-expanded]="observationClientEtendue()">
+                  <p class="commentaire-text">{{ res.observationsClient }}</p>
+                </div>
               </div>
             }
-          </div>
+          </section>
         }
 
-        <!-- Actions -->
-        <div class="actions-card">
-          @if (peutModifier()) {
-            <button class="btn btn-primary" (click)="ouvrirModalDecalage()">
-              <i class="fas fa-calendar-plus"></i>
-              Décaler toutes les dates
-            </button>
-          }
+        <!-- Actions principales (masquées pour un EMPLOYE seul) -->
+        @if (
+          (isAdminOuManager() || !peutConsulterLivraison()) &&
+          (
+            peutModifier() ||
+            peutAnnuler() ||
+            (
+              res.statutReservation !== 'ANNULE' &&
+              !res.paiementComplet &&
+              res.montantRestant > 0.01
+            )
+          )
+          ) {
+          <section class="actions-card">
+            @if (
+              res.statutReservation !== 'ANNULE' &&
+              !res.paiementComplet &&
+              res.montantRestant > 0.01
+              ) {
+              <div class="paiement-action">
+                <button
+                  type="button"
+                  class="btn-paiement"
+                  [routerLink]="['/reservations', res.idReservation, 'ajouter-paiement']"
+                >
+                  <i class="fas fa-credit-card"></i>
+                  <span>{{ isAdminOuManager() ? 'Enregistrer un paiement' : 'Effectuer un paiement' }}</span>
+                </button>
+              </div>
+            }
 
-          @if (peutAnnuler()) {
-            <button class="btn btn-danger" (click)="ouvrirModalAnnuler()">
-              <i class="fas fa-times-circle"></i>
-              Annuler la réservation
-            </button>
-          }
-          <!-- Bouton pour effectuer un paiement -->
-          @if (res.montantTotal-(res.montantPaye??0) > 0) {
-            <div class="paiement-action">
-              <button class="btn-paiement"
-                [routerLink]="['/reservations', reservation()?.idReservation,'ajouter-paiement']">
-                <i class="fas fa-credit-card"></i>
-                Effectuer un paiement
+            @if (peutModifier()) {
+              <button type="button" class="btn btn-primary" (click)="ouvrirModalDecalage()">
+                <i class="fas fa-calendar-alt"></i>
+                <span>Décaler toutes les dates</span>
               </button>
-            </div>
-          }
-        </div>
-      </div>
+            }
 
-      <!-- Colonne droite: Liste des produits -->
-      <div class="right-column">
-        <div class="produits-card">
+            @if (peutAnnuler()) {
+              <button type="button" class="btn btn-danger" (click)="ouvrirModalAnnuler()">
+                <i class="fas fa-times-circle"></i>
+                <span>Annuler la réservation</span>
+              </button>
+            }
+          </section>
+        }
+      </aside>
+
+      <!-- COLONNE DROITE -->
+      <main class="right-column">
+        <!-- Produits réservés -->
+        <section class="produits-card">
           <div class="produits-header">
-          <h2>
-            <i class="fas fa-box"></i>
-            Produits réservés ({{ res.nombreProduits }})
-          </h2>
-          @if (peutModifier()) {
-            <button class="btn btn-primary " (click)="ouvrirModalAjouterLigne()">
-              <i class="fas fa-plus"></i>
-              Ajouter un produit
-            </button>
-          }
-        </div>
-          <!-- Zone de recherche des produits réservés -->
-          @if (res.lignesReservation && res.lignesReservation.length > 0) {
+            <h2>
+              <i class="fas fa-boxes"></i>
+              Produits réservés ({{ res.lignesReservation.length }})
+            </h2>
+
+            @if (peutModifier() && (isAdminOuManager() || !peutConsulterLivraison())) {
+              <button type="button" class="btn-primary" (click)="ouvrirModalAjouterLigne()">
+                <i class="fas fa-plus"></i>
+                <span>Ajouter un produit</span>
+              </button>
+            }
+          </div>
+
+          @if (res.lignesReservation.length > 0) {
             <div class="produits-search-bar">
               <div class="search-input-wrapper">
                 <i class="fas fa-search search-icon"></i>
                 <input
                   type="text"
                   class="search-input"
-                  placeholder="Rechercher un produit réservé (nom, code ou n° de série)..."
                   [ngModel]="rechercheProduitReserve()"
                   (ngModelChange)="rechercheProduitReserve.set($event)"
+                  placeholder="Rechercher par nom, code produit ou numéro de série..."
                 />
                 @if (rechercheProduitReserve()) {
                   <button
                     type="button"
                     class="btn-clear-search"
                     (click)="reinitialiserRechercheProduit()"
-                    title="Effacer la recherche"
                     aria-label="Effacer la recherche"
                   >
                     <i class="fas fa-times"></i>
@@ -286,794 +471,769 @@
                 }
               </div>
 
-              @if (rechercheProduitReserve().trim()) {
+              @if (rechercheProduitReserve()) {
                 <div class="search-result-info">
-                  <strong>{{ lignesReserveesFiltrees().length }}</strong> sur
-                  <strong>{{ res.lignesReservation.length }}</strong> produit(s) affiché(s)
+                  {{ lignesReserveesFiltrees().length }} résultat(s) sur {{ res.lignesReservation.length }} produit(s)
                 </div>
               }
             </div>
           }
-          <div class="produits-list">
-            @for (ligne of lignesReserveesFiltrees(); track ligne.idLigneReservation) {
-              <div class="produit-item">
-                <!-- Image -->
-                @if (ligne.imageProduit) {
-                  <div class="produit-image">
-                    <img [src]="getImageUrl(ligne)" [alt]="ligne.nomProduit" />
-                  </div>
-                } @else {
-                  <div class="produit-image placeholder">
-                    <i class="fas fa-image"></i>
-                  </div>
-                }
 
-                <!-- Infos -->
-                <div class="produit-info">
-                  <h3>{{ ligne.nomProduit }}</h3>
-                  @if (ligne.codeProduit) {
-                    <p class="code">Ref: {{ ligne.codeProduit }}</p>
+          @if (lignesReserveesFiltrees().length > 0) {
+            <div class="produits-list">
+              @for (ligne of lignesReserveesFiltrees(); track ligne.idLigneReservation) {
+                <article class="produit-item">
+                  @if (ligne.imageProduit) {
+                    <div class="produit-image">
+                      <img [src]="getImageUrl(ligne)" [alt]="ligne.nomProduit" />
+                    </div>
+                  } @else {
+                    <div class="produit-image placeholder">
+                      <i class="fas fa-image"></i>
+                    </div>
                   }
 
-                  <div class="produit-details">
-                    <div class="detail-item">
-                      <i class="fas fa-boxes"></i>
-                      <span>Quantité: {{ ligne.quantite }}</span>
+                  <div class="produit-info">
+                    <div class="produit-title-row">
+                      <h3>{{ ligne.nomProduit }}</h3>
+                      @if (ligne.codeProduit) {
+                        <span class="code-badge">{{ ligne.codeProduit }}</span>
+                      }
+                      @if (ligne.statutLivraisonLigne) {
+                        <span
+                          class="badge badge-sm"
+                          [ngClass]="getStatutLivraisonBadgeClass(ligne.statutLivraisonLigne)"
+                        >
+                          {{ getStatutLivraisonLabel(ligne.statutLivraisonLigne) }}
+                        </span>
+                      }
                     </div>
-                    <div class="detail-item">
-                      <i class="fas fa-tag"></i>
-                      <span>{{ ligne.prixUnitaire | number:'1.2-2' }} DT/unité</span>
+
+                    <div class="produit-meta-grid">
+                      <span class="meta-chip">
+                        <i class="fas fa-layer-group"></i>
+                        Qté : <strong>{{ ligne.quantite }}</strong>
+                      </span>
+                      <span class="meta-chip">
+                        <i class="fas fa-tag"></i>
+                        {{ ligne.prixUnitaire | number:'1.2-2' }} DT / j
+                      </span>
+                      <span class="meta-chip">
+                        <i class="fas fa-calendar-day"></i>
+                        {{ formatDate(ligne.dateDebut) }} → {{ formatDate(ligne.dateFin) }}
+                        ({{ calculerJours(ligne.dateDebut, ligne.dateFin) }} j)
+                      </span>
+                    </div>
+
+                    @if (ligne.observations) {
+                      <div class="ligne-note">
+                        <i class="fas fa-sticky-note"></i>
+                        <span>{{ ligne.observations }}</span>
+                      </div>
+                    }
+
+                    @if (peutConsulterLivraison() && ligne.numerosSeries && ligne.numerosSeries.length > 0) {
+                      <div class="series-numbers">
+                        <i class="fas fa-barcode"></i>
+                        <div class="series-content">
+                          <span class="series-label">N° de série :</span>
+                          <div class="series-chips">
+                            @for (sn of getNumerosSeriesTries(ligne.numerosSeries); track sn) {
+                              <span class="series-list">{{ sn }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    }
+
+                    <div class="produit-bottom-bar">
+                      <div class="produit-montant">
+                        Sous-total :
+                        <strong>
+                          {{ (ligne.sousTotal * calculerJours(ligne.dateDebut, ligne.dateFin)) | number:'1.2-2' }} DT
+                        </strong>
+                      </div>
+
+                      <div class="produit-actions">
+                        @if (peutModifierLigne(ligne) && (isAdminOuManager() || !peutConsulterLivraison())) {
+                          <button
+                            type="button"
+                            class="btn-line-action btn-edit-line"
+                            (click)="ouvrirModalEditerLigne(ligne)"
+                            title="Modifier la quantité ou les observations"
+                          >
+                            <i class="fas fa-edit"></i>
+                            <span>Modifier</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-line-action btn-dates-line"
+                            (click)="ouvrirModalModifierLigne(ligne)"
+                            title="Décaler les dates de cette ligne"
+                          >
+                            <i class="fas fa-calendar-day"></i>
+                            <span>Dates</span>
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-line-action btn-delete-line"
+                            (click)="ouvrirModalSupprimerLigne(ligne)"
+                            title="Supprimer cette ligne"
+                          >
+                            <i class="fas fa-trash-alt"></i>
+                            <span>Retirer</span>
+                          </button>
+                        }
+
+                        @if (!peutConsulterLivraison() && isClient() && res.statutReservation === 'TERMINE') {
+                          @if (produitsAvecAvis().has(ligne.idProduit)) {
+                            <span class="avis-deja-poste">
+                              <i class="fas fa-check-circle"></i>
+                              Avis publié
+                            </span>
+                          } @else {
+                            <button
+                              type="button"
+                              class="btn-avis"
+                              (click)="laisserAvis(ligne.idProduit)"
+                            >
+                              <i class="fas fa-star"></i>
+                              <span>Laisser un avis</span>
+                            </button>
+                          }
+                        }
+                      </div>
                     </div>
                   </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="empty-produits">
+              <i class="fas" [ngClass]="rechercheProduitReserve() ? 'fa-search' : 'fa-box-open'"></i>
+              @if (rechercheProduitReserve()) {
+                <p>Aucun produit ne correspond à « {{ rechercheProduitReserve() }} ».</p>
+                <button type="button" class="btn-outline-ghost" (click)="reinitialiserRechercheProduit()">
+                  Réinitialiser la recherche
+                </button>
+              } @else {
+                <p>Aucun produit n'est enregistré sur cette réservation pour le moment.</p>
+              }
+            </div>
+          }
+        </section>
 
-                  <div class="dates-produit">
-                    <i class="fas fa-calendar-alt"></i>
-                    <span>Du {{ formatDate(ligne.dateDebut) }} au {{ formatDate(ligne.dateFin) }}
-                    ({{ calculerJours(ligne.dateDebut, ligne.dateFin) }} jours)
+        <!-- Factures & Documents associés -->
+        <section class="factures-section">
+          <div class="factures-header">
+            <h2>
+              <i class="fas fa-file-invoice-dollar"></i>
+              {{ peutConsulterLivraison() ? 'Factures & pièces comptables' : 'Mes factures & documents' }}
+              ({{ factures().length }})
+            </h2>
+          </div>
+
+          @if (loadingFactures()) {
+            <div class="factures-loading">
+              <div class="mini-spinner"></div>
+              <span>Chargement des factures associées...</span>
+            </div>
+          } @else if (factures().length > 0) {
+            <div class="factures-grid">
+              @for (facture of factures(); track facture.idFacture) {
+                <article
+                  class="facture-card"
+                  [class.facture-inactive]="isFactureInactive(facture.statutFacture)"
+                >
+                  <div class="facture-card-top">
+                    <div class="facture-id">
+                      <span class="facture-type-badge">{{ getTypeFactureLabel(facture.typeFacture) }}</span>
+                      <strong>{{ facture.numeroFacture }}</strong>
+                    </div>
+                    <span class="badge badge-sm" [ngClass]="factureBadgeClasses[facture.statutFacture]">
+                      {{ factureStatutLabels[facture.statutFacture] }}
                     </span>
                   </div>
 
-                  @if (ligne.numerosSeries && ligne.numerosSeries.length > 0) {
-                    <div class="series-numbers">
-                      <i class="fas fa-barcode"></i>
-                      <div class="series-content">
-                        <span class="series-label">N° de série:</span>
-                    @for (numero of getNumerosSeriesTries(ligne.numerosSeries); track numero) {
-                      <span class="series-list">{{ numero }}</span>
-                    }
-                      </div>
-                    </div>
-
-                  }
-
-                  <div class="produit-montant">
-                    Sous-total: <strong>{{ (ligne.sousTotal * calculerJours(ligne.dateDebut, ligne.dateFin)| number:'1.2-2')  }} DT</strong>
+                  <div class="facture-card-meta">
+                    <span>
+                      <i class="fas fa-calendar"></i>
+                      {{ formatDate(facture.dateCreation) }}
+                    </span>
+                    <span class="facture-ttc">{{ facture.montantTTC | number:'1.2-2' }} DT</span>
                   </div>
-                  <!-- Bouton "Laisser un avis" - Uniquement pour CLIENT et si réservation TERMINÉE -->
-                  @if (isClient() && reservation()!.statutReservation === 'TERMINE') {
-                    @if (produitsAvecAvis().has(ligne.idProduit)) {
-                      <div class="avis-deja-donne">
-                        <span class="badge-avis"> Avis donné</span>
-                      </div>
-                    } @else {
-                      <button
-                        class="btn-avis"
-                        (click)="laisserAvis(ligne.idProduit)">
-                        <span class="material-symbols-outlined md-24 cl-dark">star</span> Laisser un avis
-                      </button>
-                    }
-                  }
-                  @if (peutModifierLigne(ligne)) {
-                    <div class="actions-ligne">
-                    <button
-                      class="btn-modifier-ligne"
-                      (click)="ouvrirModalEditerLigne(ligne)"
-                      title="Modifier quantité/dates">
-                      <i class="fas fa-edit"></i>
-                      Modifier
-                    </button>
-                    <button
-                      class="btn btn-icon btn-delete"
-                      (click)="ouvrirModalSupprimerLigne(ligne)"
-                      title="Supprimer">
-                      <i class="fas fa-trash-alt"></i>
-                      Supprimer
-                    </button>
-                    </div>
-                  }
 
-                </div>
+                  <div class="facture-card-actions">
+                    <button
+                      type="button"
+                      class="btn-facture-view"
+                      (click)="voirDetailFacture(facture)"
+                    >
+                      <i class="fas fa-eye"></i>
+                      <span>Consulter</span>
+                    </button>
+                    <button
+                      type="button"
+                      class="btn-facture-pdf"
+                      (click)="telechargerFacture(facture)"
+                    >
+                      <i class="fas fa-download"></i>
+                      <span>PDF</span>
+                    </button>
+                  </div>
+                </article>
+              }
+            </div>
+          } @else {
+            <div class="no-factures">
+              <i class="fas fa-file-circle-xmark"></i>
+              <p>Aucune facture ou pièce justificative n'a encore été générée pour cette réservation.</p>
+            </div>
+          }
+        </section>
+      </main>
+    </div>
+
+    <!-- =================================================== -->
+      <!-- MODALE 0 : LECTURE GRAND FORMAT OBSERVATIONS ADMIN  -->
+      <!-- =================================================== -->
+    @if (showObservationAdminModal()) {
+      <div class="modal-overlay" (click)="fermerModalObservationAdmin()" role="dialog" aria-modal="true">
+        <div class="modal-content modal-obs-reader" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h2>
+              <i class="fas fa-shield-alt"></i>
+              <span>{{ peutConsulterLivraison() ? "Observations de l'administration" : "Note de l'agence" }}</span>
+            </h2>
+            <div class="modal-header-actions">
+              <button type="button" class="btn-modal-copy" (click)="copierObservationAdmin()">
+                <i class="fas fa-copy"></i>
+                <span>Copier</span>
+              </button>
+              <button type="button" class="btn-close" (click)="fermerModalObservationAdmin()" aria-label="Fermer">
+                <i class="fas fa-times"></i>
+              </button>
+            </div>
+          </div>
+          <div class="modal-body">
+            <div class="obs-reader-box">
+              <p class="obs-reader-text">{{ res.commentaireAdmin }}</p>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModalObservationAdmin()">
+              Fermer
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================== -->
+      <!-- MODALE 1 : DÉCALER TOUTES LES DATES                 -->
+      <!-- =================================================== -->
+    @if (showDecalageModal()) {
+      <div class="modal-overlay" (click)="fermerModals()" role="dialog" aria-modal="true">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h2>
+              <i class="fas fa-calendar-alt"></i>
+              <span>Décaler toutes les dates</span>
+            </h2>
+            <button type="button" class="btn-close" (click)="fermerModals()" aria-label="Fermer">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            @if (modalErrorMessage()) {
+              <div class="alert alert-error" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ modalErrorMessage() }}</span>
               </div>
-            }@empty {
-              <div class="empty-produits-search">
-                <i class="fas fa-search"></i>
-                <p>Aucun produit réservé ne correspond à « {{ rechercheProduitReserve() }} ».</p>
-                @if (rechercheProduitReserve()) {
+            }
+
+            <div class="form-group">
+              <label>Raccourcis rapides</label>
+              <div class="quick-chips-row">
+                @for (j of [-7, -2, -1, 1, 2, 7]; track j) {
                   <button
                     type="button"
-                    class="btn-reset-search"
-                    (click)="reinitialiserRechercheProduit()"
+                    class="quick-chip"
+                    [class.active]="nombreJoursDecalage() === j"
+                    (click)="appliquerDecalageRapide(j)"
                   >
-                    Afficher tous les produits
+                    {{ j > 0 ? '+' + j : j }} j
                   </button>
                 }
               </div>
-            }
+            </div>
+
+            <div class="form-group">
+              <label for="nbJoursDecalage">Nombre de jours de décalage *</label>
+              <input
+                id="nbJoursDecalage"
+                type="number"
+                class="form-input"
+                [ngModel]="nombreJoursDecalage()"
+                (ngModelChange)="nombreJoursDecalage.set($event)"
+                placeholder="Ex. 2 pour reporter, -1 pour avancer"
+              />
+              <small class="form-hint">Valeur positive pour reporter, négative pour avancer l'événement.</small>
+            </div>
+
+            <div class="form-group">
+              <label for="motifDecalage">Motif du décalage *</label>
+              <textarea
+                id="motifDecalage"
+                rows="3"
+                class="form-textarea"
+                [ngModel]="motifDecalage()"
+                (ngModelChange)="motifDecalage.set($event)"
+                placeholder="Précisez la raison du report ou de l'avancement..."
+              ></textarea>
+            </div>
+
+            <div class="info-message">
+              <i class="fas fa-info-circle"></i>
+              <p>La disponibilité de l'ensemble du matériel sera vérifiée automatiquement sur la nouvelle période.</p>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModals()">
+              Annuler
+            </button>
+            <button type="button" class="btn btn-primary" (click)="decalerToutesLesLignes()">
+              <i class="fas fa-check"></i>
+              <span>Appliquer le décalage</span>
+            </button>
           </div>
         </div>
       </div>
+    }
 
-    </div>
+    <!-- =================================================== -->
+      <!-- MODALE 2 : MODIFIER LES DATES D'UNE LIGNE           -->
+      <!-- =================================================== -->
+    @if (showModifierLigneModal() && ligneSelectionnee(); as ligne) {
+      <div class="modal-overlay" (click)="fermerModals()" role="dialog" aria-modal="true">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h2>
+              <i class="fas fa-calendar-day"></i>
+              <span>Modifier les dates — {{ ligne.nomProduit }}</span>
+            </h2>
+            <button type="button" class="btn-close" (click)="fermerModals()" aria-label="Fermer">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            @if (modalErrorMessage()) {
+              <div class="alert alert-error" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ modalErrorMessage() }}</span>
+              </div>
+            }
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="newDateDebut">Nouvelle date de début *</label>
+                <input
+                  id="newDateDebut"
+                  type="date"
+                  class="form-input"
+                  [ngModel]="nouvelleDateDebut()"
+                  (ngModelChange)="nouvelleDateDebut.set($event)"
+                />
+              </div>
+              <div class="form-group">
+                <label for="newDateFin">Nouvelle date de fin *</label>
+                <input
+                  id="newDateFin"
+                  type="date"
+                  class="form-input"
+                  [ngModel]="nouvelleDateFin()"
+                  (ngModelChange)="nouvelleDateFin.set($event)"
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="motifModifLigne">Motif (optionnel)</label>
+              <textarea
+                id="motifModifLigne"
+                rows="3"
+                class="form-textarea"
+                [ngModel]="motifModifLigne()"
+                (ngModelChange)="motifModifLigne.set($event)"
+                placeholder="Précisez la raison de ce changement de dates..."
+              ></textarea>
+            </div>
+
+            @if (modifDatesVaAnnulerRemise()) {
+              <div class="remise-warning-alert" role="alert">
+                <i class="fas fa-tags"></i>
+                <div>
+                  <strong>Attention : perte de la remise commerciale</strong>
+                  <p>
+                    La réduction de la durée diminue le montant brut de la commande.
+                    La remise de <strong>{{ getLibelleRemise() }}</strong> sera automatiquement annulée.
+                  </p>
+                </div>
+              </div>
+            }
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModals()">
+              Annuler
+            </button>
+            <button type="button" class="btn btn-primary" (click)="modifierUneLigne()">
+              <i class="fas fa-save"></i>
+              <span>Enregistrer</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================== -->
+      <!-- MODALE 3 : ANNULER LA RÉSERVATION                   -->
+      <!-- =================================================== -->
+    @if (showAnnulerModal()) {
+      <div class="modal-overlay" (click)="fermerModals()" role="dialog" aria-modal="true">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header header-danger">
+            <h2>
+              <i class="fas fa-exclamation-triangle"></i>
+              <span>Annuler la réservation</span>
+            </h2>
+            <button type="button" class="btn-close" (click)="fermerModals()" aria-label="Fermer">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            @if (modalErrorMessage()) {
+              <div class="alert alert-error" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ modalErrorMessage() }}</span>
+              </div>
+            }
+
+            <div class="danger-warning-box">
+              <i class="fas fa-ban"></i>
+              <p>
+                Vous êtes sur le point d'annuler la réservation
+                <strong>{{ res.referenceReservation }}</strong>. Cette action est irréversible et libérera le matériel réservé.
+              </p>
+            </div>
+
+            <div class="form-group">
+              <label for="motifAnnulation">Motif d'annulation (optionnel)</label>
+              <textarea
+                id="motifAnnulation"
+                rows="3"
+                class="form-textarea"
+                [ngModel]="motifAnnulation()"
+                (ngModelChange)="motifAnnulation.set($event)"
+                placeholder="Expliquez brièvement la raison de l'annulation..."
+              ></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModals()">
+              Non, garder la réservation
+            </button>
+            <button type="button" class="btn btn-danger" (click)="annulerReservation()">
+              <i class="fas fa-trash-alt"></i>
+              <span>Confirmer l'annulation</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================== -->
+      <!-- MODALE 4 : AJOUTER UN PRODUIT                       -->
+      <!-- =================================================== -->
+    @if (showAjouterLigneModal()) {
+      <div class="modal-overlay" (click)="fermerModals()" role="dialog" aria-modal="true">
+        <div class="modal-content large" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h2>
+              <i class="fas fa-plus-circle"></i>
+              <span>Ajouter un produit à la réservation</span>
+            </h2>
+            <button type="button" class="btn-close" (click)="fermerModals()" aria-label="Fermer">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            @if (modalErrorMessage()) {
+              <div class="alert alert-error" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ modalErrorMessage() }}</span>
+              </div>
+            }
+
+            <div class="form-group">
+              <label for="produitSelect">Produit *</label>
+              <select
+                id="produitSelect"
+                class="form-input"
+                [ngModel]="formulaireLigne().idProduit"
+                (ngModelChange)="updateFormulaireField('idProduit', +$event)"
+              >
+                <option [ngValue]="0">-- Sélectionner un produit --</option>
+                @for (produit of produitsDisponibles(); track produit.idProduit) {
+                  <option [ngValue]="produit.idProduit">
+                    {{ produit.nomProduit }} — {{ produit.prixUnitaire | number:'1.2-2' }} DT/j
+                  </option>
+                }
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="quantiteAdd">Quantité *</label>
+                <input
+                  id="quantiteAdd"
+                  type="number"
+                  min="1"
+                  class="form-input"
+                  [ngModel]="formulaireLigne().quantite"
+                  (ngModelChange)="updateFormulaireField('quantite', +$event)"
+                />
+              </div>
+              <div class="form-group">
+                <label for="dateDebutAdd">Date de début *</label>
+                <input
+                  id="dateDebutAdd"
+                  type="date"
+                  class="form-input"
+                  [ngModel]="formulaireLigne().dateDebut"
+                  (ngModelChange)="updateFormulaireField('dateDebut', $event); onDatesChange()"
+                />
+              </div>
+              <div class="form-group">
+                <label for="dateFinAdd">Date de fin *</label>
+                <input
+                  id="dateFinAdd"
+                  type="date"
+                  class="form-input"
+                  [ngModel]="formulaireLigne().dateFin"
+                  (ngModelChange)="updateFormulaireField('dateFin', $event); onDatesChange()"
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="observationsAdd">
+                <i class="fas fa-comment"></i>
+                Observations (optionnel)
+              </label>
+              <textarea
+                id="observationsAdd"
+                rows="3"
+                class="form-textarea"
+                [ngModel]="formulaireLigne().observations"
+                (ngModelChange)="updateFormulaireField('observations', $event)"
+                placeholder="Remarques particulières sur cet article..."
+              ></textarea>
+            </div>
+
+            <div class="info-message">
+              <i class="fas fa-info-circle"></i>
+              <p>
+                Le système vérifiera automatiquement la disponibilité du produit
+                pour les dates sélectionnées avant d'ajouter la ligne.
+              </p>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModals()">
+              <i class="fas fa-times"></i>
+              <span>Annuler</span>
+            </button>
+            <button type="button" class="btn btn-primary" (click)="ajouterNouvelleLigne()">
+              <i class="fas fa-plus"></i>
+              <span>Ajouter la ligne</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================== -->
+      <!-- MODALE 5 : ÉDITER UNE LIGNE                         -->
+      <!-- =================================================== -->
+    @if (showEditerLigneModal() && ligneSelectionnee(); as ligne) {
+      <div class="modal-overlay" (click)="fermerModals()" role="dialog" aria-modal="true">
+        <div class="modal-content large" (click)="$event.stopPropagation()">
+          <div class="modal-header">
+            <h2>
+              <i class="fas fa-edit"></i>
+              <span>Modifier « {{ ligne.nomProduit }} »</span>
+            </h2>
+            <button type="button" class="btn-close" (click)="fermerModals()" aria-label="Fermer">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            @if (modalErrorMessage()) {
+              <div class="alert alert-error" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ modalErrorMessage() }}</span>
+              </div>
+            }
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="quantiteEdit">Quantité *</label>
+                <input
+                  id="quantiteEdit"
+                  type="number"
+                  min="1"
+                  class="form-input"
+                  [ngModel]="formulaireLigne().quantite"
+                  (ngModelChange)="updateFormulaireField('quantite', +$event)"
+                />
+              </div>
+              <div class="form-group">
+                <label for="dateDebutEdit">Date de début *</label>
+                <input
+                  id="dateDebutEdit"
+                  type="date"
+                  class="form-input"
+                  [ngModel]="formulaireLigne().dateDebut"
+                  (ngModelChange)="updateFormulaireField('dateDebut', $event); onDatesChange()"
+                />
+              </div>
+              <div class="form-group">
+                <label for="dateFinEdit">Date de fin *</label>
+                <input
+                  id="dateFinEdit"
+                  type="date"
+                  class="form-input"
+                  [ngModel]="formulaireLigne().dateFin"
+                  (ngModelChange)="updateFormulaireField('dateFin', $event); onDatesChange()"
+                />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="observationsEdit">
+                <i class="fas fa-comment"></i>
+                Observations
+              </label>
+              <textarea
+                id="observationsEdit"
+                rows="3"
+                class="form-textarea"
+                [ngModel]="formulaireLigne().observations"
+                (ngModelChange)="updateFormulaireField('observations', $event)"
+                placeholder="Remarques particulières..."
+              ></textarea>
+            </div>
+
+            @if (editionVaAnnulerRemise()) {
+              <div class="remise-warning-alert" role="alert">
+                <i class="fas fa-tags"></i>
+                <div>
+                  <strong>Attention : perte de la remise commerciale</strong>
+                  <p>
+                    La diminution de la quantité ou de la durée réduira le montant brut de la commande.
+                    La remise de <strong>{{ getLibelleRemise() }}</strong> sera
+                    <strong>automatiquement annulée</strong> lors de l'enregistrement.
+                  </p>
+                </div>
+              </div>
+            }
+
+            <div class="info-message">
+              <i class="fas fa-info-circle"></i>
+              <p>
+                Le montant total sera recalculé automatiquement en fonction
+                des nouvelles quantités et dates.
+              </p>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModals()">
+              <i class="fas fa-times"></i>
+              <span>Annuler</span>
+            </button>
+            <button type="button" class="btn btn-primary" (click)="enregistrerModificationLigne()">
+              <i class="fas fa-save"></i>
+              <span>Enregistrer les modifications</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- =================================================== -->
+      <!-- MODALE 6 : SUPPRIMER UNE LIGNE                      -->
+      <!-- =================================================== -->
+    @if (showSupprimerLigneModal() && ligneSelectionnee(); as ligne) {
+      <div class="modal-overlay" (click)="fermerModals()" role="dialog" aria-modal="true">
+        <div class="modal-content" (click)="$event.stopPropagation()">
+          <div class="modal-header header-danger">
+            <h2>
+              <i class="fas fa-trash-alt"></i>
+              <span>Supprimer la ligne</span>
+            </h2>
+            <button type="button" class="btn-close" (click)="fermerModals()" aria-label="Fermer">
+              <i class="fas fa-times"></i>
+            </button>
+          </div>
+          <div class="modal-body">
+            @if (modalErrorMessage()) {
+              <div class="alert alert-error" role="alert">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span>{{ modalErrorMessage() }}</span>
+              </div>
+            }
+
+            <div class="ligne-recap-box">
+              <strong class="ligne-recap-title">{{ ligne.nomProduit }}</strong>
+              <div class="ligne-recap-meta">
+                <span>Qté : <strong>{{ ligne.quantite }}</strong></span>
+                <span>Durée : <strong>{{ calculerJours(ligne.dateDebut, ligne.dateFin) }} j</strong></span>
+                <span>
+                  Sous-total :
+                  <strong>{{ (ligne.sousTotal * calculerJours(ligne.dateDebut, ligne.dateFin)) | number:'1.2-2' }} DT</strong>
+                </span>
+              </div>
+            </div>
+
+            @if (aUneRemiseActive()) {
+              <div class="remise-warning-alert" role="alert">
+                <i class="fas fa-tags"></i>
+                <div>
+                  <strong>Attention : perte de la remise commerciale</strong>
+                  <p>
+                    La suppression de ce produit réduira le montant de la commande.
+                    La remise de <strong>{{ getLibelleRemise() }}</strong> sera automatiquement annulée.
+                  </p>
+                </div>
+              </div>
+            }
+
+            <p class="delete-confirm-text">
+              Voulez-vous vraiment retirer cet article de la réservation ? Le total et la facture seront recalculés automatiquement.
+            </p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" (click)="fermerModals()">
+              <i class="fas fa-times"></i>
+              <span>Annuler</span>
+            </button>
+            <button type="button" class="btn btn-danger" (click)="confirmerSuppressionLigne()">
+              <i class="fas fa-trash-alt"></i>
+              <span>Confirmer la suppression</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   }
-  <div class="detail-section factures-section">
-    <h2>
-      <i class="fas fa-file-invoice"></i>
-      Factures
-    </h2>
-
-    @if (loadingFactures()) {
-      <div class="loading-factures">
-        <div class="spinner"></div>
-        <p>Chargement des factures...</p>
-      </div>
-    }
-
-    @if (!loadingFactures() && factures().length > 0) {
-      <div class="factures-grid">
-        @for (facture of factures(); track facture.idFacture) {
-          <div class="facture-card" [class.facture-archivee]="isFactureInactive(facture.statutFacture)">
-            <div class="facture-header">
-              <span class="facture-numero">{{ facture.numeroFacture }}</span>
-              <span [class]="'badge badge-' + facture.typeFacture.toLowerCase()">
-              {{ facture.typeFacture }}
-            </span>
-            </div>
-
-            <div class="facture-body">
-              <div class="facture-info-row">
-                <span class="label">Date:</span>
-                <span class="value">{{ facture.dateCreation | date:'dd/MM/yyyy' }}</span>
-              </div>
-              <div class="facture-info-row">
-                <span class="label">Montant HT:</span>
-                <span class="value">{{ facture.montantHT | number:'1.2-2' }} DT</span>
-              </div>
-              <div class="facture-info-row">
-                <span class="label">TVA:</span>
-                <span class="value">{{ facture.montantTVA | number:'1.2-2' }} DT</span>
-              </div>
-              <div class="facture-info-row total">
-                <span class="label">Total TTC:</span>
-                <span class="value">{{ facture.montantTTC | number:'1.2-2' }} DT</span>
-              </div>
-            </div>
-
-            <div class="facture-actions">
-              <button
-                class="btn btn-primary btn-sm"
-                (click)="voirDetailFacture(facture)"
-              >
-                <i class="fas fa-eye"></i>
-                Détails
-              </button>
-              <button
-                class="btn btn-secondary btn-sm"
-                (click)="telechargerFacture(facture)"
-              >
-                <i class="fas fa-download"></i>
-                PDF
-              </button>
-            </div>
-          </div>
-        }
-      </div>
-    }
-
-    @if (!loadingFactures() && factures().length === 0) {
-      <div class="no-factures">
-        <i class="fas fa-file-invoice"></i>
-        <p>Aucune facture n'a encore été générée pour cette réservation</p>
-      </div>
-    }
-  </div>
 </div>
-
-<!-- Modal Décalage Global -->
-@if (showDecalageModal()) {
-  <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-calendar-plus"></i>
-          Décaler toutes les dates
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        <p>Indiquez le nombre de jours de décalage. Un nombre positif avance les dates, un nombre négatif les recule.</p>
-
-        <div class="form-group">
-          <label for="nombreJours">
-            <i class="fas fa-calendar-day"></i>
-            Nombre de jours
-          </label>
-          <input
-            type="number"
-            id="nombreJours"
-            [(ngModel)]="nombreJoursDecalage"
-            placeholder="Ex: 7 pour avancer d'une semaine, -7 pour reculer"
-            class="form-input"
-          />
-          <small>Exemple: +7 pour reporter d'une semaine, -3 pour avancer de 3 jours</small>
-        </div>
-
-        <div class="form-group">
-          <label for="motifDecalage">
-            <i class="fas fa-comment"></i>
-            Motif (obligatoire)
-          </label>
-          <textarea
-            id="motifDecalage"
-            [(ngModel)]="motifDecalage"
-            rows="3"
-            placeholder="Ex: Météo, changement de planning, etc."
-            class="form-textarea"
-          ></textarea>
-        </div>
-
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>Le système vérifiera automatiquement la disponibilité pour toutes les nouvelles dates.</p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">Annuler</button>
-        <button class="btn btn-primary" (click)="decalerToutesLesLignes()">
-          <i class="fas fa-check"></i>
-          Confirmer le décalage
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Modal Modifier une Ligne -->
-@if (showModifierLigneModal() && ligneSelectionnee()) {
-  <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-edit"></i>
-          Modifier {{ ligneSelectionnee()!.nomProduit }}
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        <div class="dates-actuelles">
-          <h3>Dates actuelles</h3>
-          <p>Du {{ formatDate(ligneSelectionnee()!.dateDebut) }} au {{ formatDate(ligneSelectionnee()!.dateFin) }}</p>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="nouvelleDateDebut">
-              <i class="fas fa-calendar-day"></i>
-              Nouvelle date de début
-            </label>
-            <input
-              type="date"
-              id="nouvelleDateDebut"
-              [(ngModel)]="nouvelleDateDebut"
-              class="form-input"
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="nouvelleDateFin">
-              <i class="fas fa-calendar-day"></i>
-              Nouvelle date de fin
-            </label>
-            <input
-              type="date"
-              id="nouvelleDateFin"
-              [(ngModel)]="nouvelleDateFin"
-              class="form-input"
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="motifModifLigne">
-            <i class="fas fa-comment"></i>
-            Motif (optionnel)
-          </label>
-          <textarea
-            id="motifModifLigne"
-            [(ngModel)]="motifModifLigne"
-            rows="2"
-            placeholder="Raison de la modification"
-            class="form-textarea"
-          ></textarea>
-        </div>
-
-        @if (modifDatesVaAnnulerRemise()) {
-          <div class="remise-warning-alert" role="alert">
-            <i class="fas fa-tags"></i>
-            <div>
-              <strong>Attention : perte de la remise commerciale</strong>
-              <p>
-                La réduction de la durée entraînera l'<strong>annulation automatique</strong>
-                de votre remise de <strong>{{ getLibelleRemise() }}</strong>.
-              </p>
-            </div>
-          </div>
-        }
-
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>Le montant sera recalculé automatiquement selon la nouvelle durée.</p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">Annuler</button>
-        <button class="btn btn-primary" (click)="modifierUneLigne()">
-          <i class="fas fa-check"></i>
-          Enregistrer
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!-- Modal Annulation -->
-@if (showAnnulerModal()) {
-  <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-times-circle"></i>
-          Annuler la réservation
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        <div class="warning-message">
-          <i class="fas fa-exclamation-triangle"></i>
-          <p>
-            Vous êtes sur le point d'annuler la réservation
-            <strong>{{ reservation()!.referenceReservation }}</strong>.
-            Cette action est irréversible.
-          </p>
-        </div>
-
-        <div class="form-group">
-          <label for="motifAnnulation">
-            <i class="fas fa-comment"></i>
-            Motif de l'annulation (optionnel)
-          </label>
-          <textarea
-            id="motifAnnulation"
-            [(ngModel)]="motifAnnulation"
-            rows="3"
-            placeholder="Ex: Changement de plans, événement annulé, etc."
-            class="form-textarea"
-          ></textarea>
-        </div>
-
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>Le stock sera automatiquement libéré et redevient disponible.</p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">Non, garder la réservation</button>
-        <button class="btn btn-danger" (click)="annulerReservation()">
-          <i class="fas fa-times"></i>
-          Oui, annuler définitivement
-        </button>
-      </div>
-    </div>
-  </div>
-}
-<!-- ============================================ -->
-<!-- Modal Ajouter une Ligne -->
-<!-- ============================================ -->
-@if (showAjouterLigneModal()) {
-  <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content large" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-plus-circle"></i>
-          Ajouter un produit
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        @if (modalErrorMessage()) {
-          <div class="modal-error-alert" role="alert">
-            <i class="fas fa-exclamation-triangle"></i>
-            <span>{{ modalErrorMessage() }}</span>
-            <button
-              type="button"
-              class="btn-close-alert"
-              (click)="modalErrorMessage.set('')"
-              aria-label="Fermer le message d'erreur">
-              <i class="fas fa-times"></i>
-            </button>
-          </div>
-        }
-
-        <div class="form-group">
-          <label for="produit">
-            <i class="fas fa-box"></i>
-            Produit <span class="required">*</span>
-          </label>
-          <select
-            id="produit"
-            [(ngModel)]="formulaireLigne().idProduit"
-            class="form-input"
-            required
-          >
-            <option [value]="0">-- Sélectionnez un produit --</option>
-            @for (produit of produitsDisponibles(); track produit.idProduit) {
-              <option [value]="produit.idProduit">
-                {{ produit.nomProduit }} - {{ produit.prixUnitaire }} TND/jour
-              </option>
-            }
-          </select>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="quantiteAjout">
-              <i class="fas fa-hashtag"></i>
-              Quantité <span class="required">*</span>
-            </label>
-            <input
-              type="number"
-              id="quantiteAjout"
-              [(ngModel)]="formulaireLigne().quantite"
-              min="1"
-              class="form-input"
-              required
-            />
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label>Durée</label>
-            <div class="info-box">
-              <i class="fas fa-calendar-day"></i>
-              {{ calculerJours(formulaireLigne().dateDebut, formulaireLigne().dateFin) }} jours
-            </div>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="dateDebutAjout">
-              <i class="fas fa-calendar-day"></i>
-              Date de début <span class="required">*</span>
-            </label>
-            <input
-              type="date"
-              id="dateDebutAjout"
-              [(ngModel)]="formulaireLigne().dateDebut"
-              (change)="onDatesChange()"
-              class="form-input"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="dateFinAjout">
-              <i class="fas fa-calendar-day"></i>
-              Date de fin <span class="required">*</span>
-            </label>
-            <input
-              type="date"
-              id="dateFinAjout"
-              [(ngModel)]="formulaireLigne().dateFin"
-              (change)="onDatesChange()"
-              class="form-input"
-              required
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="observationsAjout">
-            <i class="fas fa-comment"></i>
-            Observations (optionnel)
-          </label>
-          <textarea
-            id="observationsAjout"
-            [(ngModel)]="formulaireLigne().observations"
-            rows="3"
-            placeholder="Remarques particulières..."
-            class="form-textarea"
-          ></textarea>
-        </div>
-
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>
-            Le système vérifiera automatiquement la disponibilité du produit
-            pour les dates sélectionnées avant d'ajouter la ligne.
-          </p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-          Annuler
-        </button>
-        <button class="btn btn-primary" (click)="ajouterNouvelleLigne()">
-          <i class="fas fa-plus"></i>
-          Ajouter La ligne
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-
-<!-- Modal Éditer une Ligne (Quantité/Dates/Obs) -->
-
-@if (showEditerLigneModal()) {
-  <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content large" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-edit"></i>
-          Modifier "{{ ligneSelectionnee()?.nomProduit }}"
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        @if (modalErrorMessage()) {
-          <div class="modal-error-alert" role="alert">
-            <i class="fas fa-exclamation-triangle"></i>
-            <span>{{ modalErrorMessage() }}</span>
-            <button
-              type="button"
-              class="btn-close-alert"
-              (click)="modalErrorMessage.set('')"
-              aria-label="Fermer le message d'erreur">
-              <i class="fas fa-times"></i>
-            </button>
-          </div>
-        }
-
-        <div class="current-info">
-          <h4><span class="material-symbols-outlined md-24 cl-dark">package_2</span> Informations actuelles</h4>
-          <div class="info-grid">
-            <div class="info-item">
-              <span class="label">Quantité:</span>
-              <span class="value">{{ ligneSelectionnee()?.quantite }}</span>
-            </div>
-            <div class="info-item">
-              <span class="label">Prix unitaire:</span>
-              <span class="value">{{ ligneSelectionnee()?.prixUnitaire }} TND/jour</span>
-            </div>
-            <div class="info-item">
-              <span class="label">Dates:</span>
-              <span class="value">
-                {{ formatDate(ligneSelectionnee()!.dateDebut) }} au {{ formatDate(ligneSelectionnee()!.dateFin) }}
-              </span>
-            </div>
-            <div class="info-item">
-              <span class="label">Sous-total:</span>
-              <span class="value">{{ ligneSelectionnee()?.sousTotal }} TND</span>
-            </div>
-          </div>
-        </div>
-
-        <h4><span class="material-symbols-outlined md-24 cl-dark">edit</span> Nouvelles valeurs</h4>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="quantiteEdit">
-              <i class="fas fa-hashtag"></i>
-              Nouvelle quantité <span class="required">*</span>
-            </label>
-            <input
-              type="number"
-              id="quantiteEdit"
-              [(ngModel)]="formulaireLigne().quantite"
-              min="1"
-              class="form-input"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label>Nouvelle durée</label>
-            <div class="info-box">
-              <i class="fas fa-calendar-day"></i>
-              {{ calculerJours(formulaireLigne().dateDebut, formulaireLigne().dateFin) }} jours
-            </div>
-          </div>
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label for="dateDebutEdit">
-              <i class="fas fa-calendar-day"></i>
-              Nouvelle date de début <span class="required">*</span>
-            </label>
-            <input
-              type="date"
-              id="dateDebutEdit"
-              [(ngModel)]="formulaireLigne().dateDebut"
-              class="form-input"
-              required
-            />
-          </div>
-
-          <div class="form-group">
-            <label for="dateFinEdit">
-              <i class="fas fa-calendar-day"></i>
-              Nouvelle date de fin <span class="required">*</span>
-            </label>
-            <input
-              type="date"
-              id="dateFinEdit"
-              [(ngModel)]="formulaireLigne().dateFin"
-              class="form-input"
-              required
-            />
-          </div>
-        </div>
-
-        <div class="form-group">
-          <label for="observationsEdit">
-            <i class="fas fa-comment"></i>
-            Observations
-          </label>
-          <textarea
-            id="observationsEdit"
-            [(ngModel)]="formulaireLigne().observations"
-            rows="3"
-            placeholder="Remarques particulières..."
-            class="form-textarea"
-          ></textarea>
-        </div>
-        @if (editionVaAnnulerRemise()) {
-          <div class="remise-warning-alert" role="alert">
-            <i class="fas fa-tags"></i>
-            <div>
-              <strong>Attention : perte de la remise commerciale</strong>
-              <p>
-                La diminution de la quantité ou de la durée réduira le montant brut de la commande.
-                La remise de <strong>{{ getLibelleRemise() }}</strong> sera
-                <strong>automatiquement annulée</strong> lors de l'enregistrement.
-              </p>
-            </div>
-          </div>
-        }
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>
-            Le montant total sera recalculé automatiquement en fonction
-            des nouvelles quantités et dates.
-          </p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-          Annuler
-        </button>
-        <button class="btn btn-primary" (click)="enregistrerModificationLigne()">
-          <i class="fas fa-save"></i>
-          Enregistrer les modifications
-        </button>
-      </div>
-    </div>
-  </div>
-}
-
-<!--  Modal Supprimer une Ligne -->
-
-@if (showSupprimerLigneModal()) {
-  <div class="modal-overlay" (click)="fermerModals()">
-    <div class="modal-content" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>
-          <i class="fas fa-trash-alt"></i>
-          Supprimer la ligne
-        </h2>
-        <button class="btn-close" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="modal-body">
-        @if (modalErrorMessage()) {
-          <div class="modal-error-alert" role="alert">
-            <i class="fas fa-exclamation-triangle"></i>
-            <span>{{ modalErrorMessage() }}</span>
-            <button
-              type="button"
-              class="btn-close-alert"
-              (click)="modalErrorMessage.set('')"
-              aria-label="Fermer le message d'erreur">
-              <i class="fas fa-times"></i>
-            </button>
-          </div>
-        }
-
-        <div class="warning-message">
-          <i class="fas fa-exclamation-triangle"></i>
-          <div>
-            <p>Êtes-vous sûr de vouloir supprimer cette ligne ?</p>
-            <div class="ligne-info">
-              <strong>{{ ligneSelectionnee()?.nomProduit }}</strong>
-              <div class="details">
-                <span>Quantité: {{ ligneSelectionnee()?.quantite }}</span>
-                <span>Sous-total: {{ ligneSelectionnee()?.sousTotal }} TND</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        @if (aUneRemiseActive()) {
-          <div class="remise-warning-alert" role="alert">
-            <i class="fas fa-tags"></i>
-            <div>
-              <strong>Attention : perte de la remise commerciale</strong>
-              <p>
-                Cette réservation bénéficie d'une remise de
-                <strong>{{ getLibelleRemise() }}</strong> accordée sur le devis initial.
-                La suppression de ce produit <strong>annulera automatiquement cette remise</strong>
-                et la facture sera recalculée au tarif standard.
-              </p>
-            </div>
-          </div>
-        }
-
-        <div class="info-message">
-          <i class="fas fa-info-circle"></i>
-          <p>
-            Le montant total de la réservation sera automatiquement recalculé
-            après la suppression.
-          </p>
-        </div>
-      </div>
-
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="fermerModals()">
-          <i class="fas fa-times"></i>
-          Annuler
-        </button>
-        <button class="btn btn-danger" (click)="confirmerSuppressionLigne()">
-          <i class="fas fa-trash-alt"></i>
-          Confirmer la suppression
-        </button>
-      </div>
-    </div>
-  </div>
-}
-

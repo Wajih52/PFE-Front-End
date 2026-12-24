@@ -1,17 +1,23 @@
-// src/app/shared/navbar/profile-dropdown/profile-dropdown.component.ts
-
-import { Component, OnInit, OnDestroy, inject, PLATFORM_ID, ElementRef, HostListener } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  OnInit,
+  PLATFORM_ID,
+  inject
+} from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { RouterModule, Router } from '@angular/router';
-import { Subject, takeUntil } from 'rxjs';
+import { NavigationEnd, Router, RouterModule } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs/operators';
 import { SidebarMenuService } from '../../../services/sidebar-menu.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { MenuItem } from '../../../core/models/menu-item.model';
-import {variables} from '../../../core/environement/variables'
+import { variables } from '../../../core/environement/variables';
 
-/**
- * Composant Dropdown du profil utilisateur
- */
+type ProfileTheme = 'admin' | 'employe' | 'client';
+
 @Component({
   selector: 'app-profile-dropdown',
   standalone: true,
@@ -19,170 +25,272 @@ import {variables} from '../../../core/environement/variables'
   templateUrl: './profile-dropdown.component.html',
   styleUrls: ['./profile-dropdown.component.scss']
 })
-export class ProfileDropdownComponent implements OnInit, OnDestroy {
+export class ProfileDropdownComponent implements OnInit {
   private sidebarMenuService = inject(SidebarMenuService);
   private authService = inject(AuthService);
   private router = inject(Router);
   private platformId = inject(PLATFORM_ID);
   private elementRef = inject(ElementRef);
+  private destroyRef = inject(DestroyRef);
 
-  /** Items du menu dropdown */
   dropdownItems: MenuItem[] = [];
-
-  /** Nom de l'utilisateur */
-  userName: string = '';
-
-  /** Email de l'utilisateur */
-  userEmail: string = '';
-
-  /** Image de profil */
+  userName = '';
+  userEmail = '';
   userImage: string | null = null;
+  userRoles: string[] = [];
+  imageLoadError = false;
+  isOpen = false;
 
-  /** État du dropdown (ouvert/fermé) */
-  isOpen: boolean = false;
+  readonly IMAGE_BASE_URL = `${variables.apiImg}`;
 
-  IMAGE_BASE_URL = `${variables.apiImg}`;
-
-  private destroy$ = new Subject<void>();
-
-  // Écouter les clics en dehors du composant pour fermer le dropdown
   @HostListener('document:click', ['$event'])
   onClickOutside(event: MouseEvent): void {
-    if (isPlatformBrowser(this.platformId)) {
+    if (isPlatformBrowser(this.platformId) && this.isOpen) {
       const clickedInside = this.elementRef.nativeElement.contains(event.target);
-      if (!clickedInside && this.isOpen) {
+      if (!clickedInside) {
         this.closeDropdown();
       }
     }
   }
 
+  @HostListener('document:keydown.escape')
+  onEscapePress(): void {
+    if (this.isOpen) {
+      this.closeDropdown();
+    }
+  }
+
   ngOnInit(): void {
-    // Charger les items du dropdown
     this.loadDropdownItems();
-
-    // Charger les infos utilisateur
     this.loadUserInfo();
+    this.watchNavigation();
   }
 
-  ngOnDestroy(): void {
-    this.destroy$.next();
-    this.destroy$.complete();
-  }
-
-  /**
-   * Charger les items du dropdown depuis le service
-   */
   private loadDropdownItems(): void {
-    this.sidebarMenuService.getProfileDropdownItems()
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(items => {
-        this.dropdownItems = items;
+    this.sidebarMenuService
+      .getProfileDropdownItems()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((items) => {
+        this.dropdownItems = items || [];
       });
   }
 
-  /**
-   * Charger les informations de l'utilisateur
-   */
   private loadUserInfo(): void {
     this.authService.currentUser$
-      .pipe(takeUntil(this.destroy$))
-      .subscribe(user => {
-        if (user) {
-          this.userName = `${user.prenom} ${user.nom}`;
-          this.userEmail = user.email;
-          this.userImage = user.image ;
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((user) => {
+        if (!user) {
+          this.resetUserState();
+          return;
+        }
+
+        this.userName = `${user.prenom || ''} ${user.nom || ''}`.trim() || 'Utilisateur';
+        this.userEmail = user.email || '';
+
+        const nextImage = user.image?.trim() || null;
+        if (nextImage !== this.userImage) {
+          this.userImage = nextImage;
+          this.imageLoadError = false;
+        }
+
+        this.userRoles = this.normalizeRoles(user.roles);
+      });
+  }
+
+  private watchNavigation(): void {
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
+        if (this.isOpen) {
+          this.closeDropdown();
         }
       });
   }
 
-  //  Méthode pour obtenir l'URL complète de l'image
-  getImageUrl(imagePath?: string): string {
-
-    if (!imagePath) return 'assets/images/default-avatar.png';
-
-    // Si l'image commence déjà par http, la retourner telle quelle
-    if (imagePath.startsWith('http')) {
-      return imagePath;
-    }
-
-    // Sinon, construire l'URL complète
-    return `${this.IMAGE_BASE_URL}${imagePath}`;
+  private resetUserState(): void {
+    this.userName = '';
+    this.userEmail = '';
+    this.userImage = null;
+    this.userRoles = [];
+    this.imageLoadError = false;
+    this.closeDropdown();
   }
 
-  /**
-   * Toggle l'état du dropdown
-   */
+  private normalizeRoles(roles: any[] | null | undefined): string[] {
+    const normalized = (roles ?? [])
+      .map((r: any) => String(r?.nom ?? r ?? '').trim().toUpperCase().replace(/^ROLE_/, ''))
+      .filter(Boolean);
+    return Array.from(new Set(normalized));
+  }
+
+  // ==========================================
+  // RÔLES & THÈME DYNAMIQUE
+  // ==========================================
+
+  get isAdmin(): boolean {
+    return this.userRoles.includes('ADMIN');
+  }
+
+  get isManager(): boolean {
+    return this.userRoles.includes('MANAGER');
+  }
+
+  get isEmploye(): boolean {
+    return this.userRoles.includes('EMPLOYE');
+  }
+
+  get isClient(): boolean {
+    return this.userRoles.includes('CLIENT');
+  }
+
+  get theme(): ProfileTheme {
+    if (this.isAdmin || this.isManager) return 'admin';
+    if (this.isEmploye) return 'employe';
+    return 'client';
+  }
+
+  get themeClass(): string {
+    return `theme-${this.theme}`;
+  }
+
+  private get primaryRoleKey(): string {
+    if (this.isAdmin) return 'ADMIN';
+    if (this.isManager) return 'MANAGER';
+    if (this.isEmploye) return 'EMPLOYE';
+    if (this.isClient) return 'CLIENT';
+    return this.userRoles[0] || '';
+  }
+
+  get primaryRoleLabel(): string {
+    return this.formatRoleLabel(this.primaryRoleKey);
+  }
+
+  get primaryRoleIcon(): string {
+    switch (this.primaryRoleKey) {
+      case 'ADMIN':
+        return 'shield_person';
+      case 'MANAGER':
+        return 'supervisor_account';
+      case 'EMPLOYE':
+        return 'badge';
+      case 'CLIENT':
+        return 'diamond';
+      default:
+        return 'person';
+    }
+  }
+
+  get secondaryRoles(): string[] {
+    const primary = this.primaryRoleKey;
+    return this.userRoles
+      .filter((role) => role !== primary)
+      .map((role) => this.formatRoleLabel(role));
+  }
+
+  private formatRoleLabel(role: string): string {
+    switch (role) {
+      case 'ADMIN':
+        return 'Administrateur';
+      case 'MANAGER':
+        return 'Manager';
+      case 'EMPLOYE':
+        return 'Employé';
+      case 'CLIENT':
+        return 'Client';
+      default:
+        return role;
+    }
+  }
+
+  // ==========================================
+  // AVATAR & URL D'IMAGE
+  // ==========================================
+
+  get hasValidImage(): boolean {
+    return !!this.userImage && !this.imageLoadError;
+  }
+
+  getImageUrl(imagePath?: string | null): string {
+    if (!imagePath) return '';
+    if (
+      imagePath.startsWith('http://') ||
+      imagePath.startsWith('https://') ||
+      imagePath.startsWith('data:') ||
+      imagePath.startsWith('blob:')
+    ) {
+      return imagePath;
+    }
+    const base = this.IMAGE_BASE_URL.replace(/\/+$/, '');
+    const path = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+    return `${base}${path}`;
+  }
+
+  onImageError(): void {
+    this.imageLoadError = true;
+  }
+
+  getUserInitials(): string {
+    const names = this.userName.trim().split(/\s+/).filter(Boolean);
+    if (names.length >= 2) {
+      return (names[0].charAt(0) + names[1].charAt(0)).toUpperCase();
+    }
+    return (names[0]?.charAt(0) || '?').toUpperCase();
+  }
+
+  // ==========================================
+  // INTERACTIONS MENU
+  // ==========================================
+
   toggleDropdown(): void {
     this.isOpen = !this.isOpen;
   }
 
-  /**
-   * Ouvrir le dropdown
-   */
-  openDropdown(): void {
-    this.isOpen = true;
-  }
-
-  /**
-   * Fermer le dropdown
-   */
   closeDropdown(): void {
     this.isOpen = false;
   }
 
-  /**
-   * Gérer le clic sur un item
-   */
-  onItemClick(item: MenuItem): void {
+  onLinkClick(event: MouseEvent, item: MenuItem): void {
     if (item.disabled) {
+      event.preventDefault();
+      return;
+    }
+    this.closeDropdown();
+  }
+
+  onActionClick(item: MenuItem): void {
+    if (item.disabled || item.label === '---') {
       return;
     }
 
-    // Fermer le dropdown
     this.closeDropdown();
 
-    // Si c'est un séparateur, ne rien faire
-    if (item.label === '---') {
-      return;
-    }
-
-    // Si l'item a une action, l'exécuter
     if (item.action) {
       item.action();
       return;
     }
 
-    // Sinon, naviguer vers la route
     if (item.route) {
       this.router.navigate([item.route]);
     }
   }
 
-  /**
-   * Obtenir les initiales de l'utilisateur pour l'avatar
-   */
-  getUserInitials(): string {
-    const names = this.userName.split(' ');
-    if (names.length >= 2) {
-      return names[0].charAt(0) + names[1].charAt(0);
-    }
-    return names[0]?.charAt(0) || '?';
+  isExactRoute(route?: string): boolean {
+    if (!route) return false;
+    const normalized = route.replace(/\/+$/, '') || '/';
+    return ['/', '/admin', '/admin/dashboard', '/employe', '/client'].includes(normalized);
   }
 
-  /**
-   * Obtenir les classes CSS pour un item
-   */
   getItemClasses(item: MenuItem): string {
     const classes: string[] = ['dropdown-item'];
-
     if (item.disabled) {
       classes.push('disabled');
     }
-
     if (item.customClass) {
       classes.push(item.customClass);
     }
-
     return classes.join(' ');
   }
 }

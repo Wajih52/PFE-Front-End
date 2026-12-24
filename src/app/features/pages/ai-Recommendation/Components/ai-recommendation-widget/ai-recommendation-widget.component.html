@@ -1,92 +1,156 @@
 <button
+  type="button"
   class="ai-help-button"
   (click)="open()"
   [disabled]="!datesValid"
-  [title]="!datesValid ? 'Veuillez choisir une période valide avant d’utiliser l’assistant IA' : 'Assistant IA'"
+  [title]="!datesValid ? 'Veuillez choisir une période valide avant d’utiliser l’assistant IA' : 'Ouvrir l’assistant IA'"
 >
-  <span class="material-symbols-outlined md-24 cl-white">wand_stars</span>
-  Assistant IA
+  <span class="material-symbols-outlined">wand_stars</span>
+  <span>Assistant IA</span>
 </button>
 
-<div class="ai-modal-backdrop" *ngIf="isOpen">
-  <div class="ai-modal">
+@if (isOpen) {
+  <div class="ai-modal-backdrop" (click)="close()">
+    <div
+      class="ai-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ai-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="ai-modal-header">
+        <div class="ai-title">
+          <div class="ai-icon">
+            <span class="material-symbols-outlined">auto_awesome</span>
+          </div>
+          <div>
+            <h3 id="ai-modal-title">Recommandation assistée par IA</h3>
+            <p>Suggestion sur mesure selon vos dates et votre événement</p>
+          </div>
+        </div>
+        <button type="button" class="ai-close-btn" (click)="close()" aria-label="Fermer">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
 
-    <div class="ai-modal-header">
-      <div class="ai-title">
-        <div class="ai-icon">
-          <i class="fas fa-wand-magic-sparkles"></i>
+      <div class="ai-modal-body">
+        <div class="ai-form-grid">
+          <div class="ai-field">
+            <label for="ai-event-type">Type d'événement</label>
+            <select id="ai-event-type" [(ngModel)]="form.eventType">
+              <option value="">Choisir</option>
+              <option value="Mariage">Mariage</option>
+              <option value="Anniversaire">Anniversaire</option>
+              <option value="Conférence">Conférence</option>
+              <option value="Fête privée">Fête privée</option>
+              <option value="Autre">Autre</option>
+            </select>
+          </div>
+
+          <div class="ai-field">
+            <label for="ai-guests">Nombre d'invités</label>
+            <input id="ai-guests" type="number" [(ngModel)]="form.guestCount" min="1" placeholder="Ex. 120" />
+          </div>
+
+          <div class="ai-field">
+            <label for="ai-budget">Budget</label>
+            <select id="ai-budget" [(ngModel)]="form.budget">
+              <option value="Faible">Faible</option>
+              <option value="Moyen">Moyen</option>
+              <option value="Élevé">Élevé</option>
+            </select>
+          </div>
+
+          <div class="ai-field">
+            <label for="ai-location">Type de lieu</label>
+            <select id="ai-location" [(ngModel)]="form.locationType">
+              <option value="Intérieur">Intérieur</option>
+              <option value="Extérieur">Extérieur</option>
+            </select>
+          </div>
         </div>
 
-        <div>
-          <h3>Recommandation assistée par IA</h3>
-          <p>Suggestion intelligente selon vos dates et votre événement</p>
+        @if (startDate && endDate && datesValid) {
+          <div class="ai-date-summary">
+            <span class="material-symbols-outlined">event_available</span>
+            <span>
+              Période sélectionnée :
+              <strong>{{ startDate }}</strong> → <strong>{{ endDate }}</strong>
+            </span>
+          </div>
+        }
+
+        @if (!datesValid) {
+          <div class="ai-date-error">
+            <span class="material-symbols-outlined">warning</span>
+            <span>Veuillez choisir une période valide avant de générer une recommandation.</span>
+          </div>
+        }
+
+        <div class="ai-field">
+          <label for="ai-notes">Remarques (optionnel)</label>
+          <textarea
+            id="ai-notes"
+            rows="3"
+            [(ngModel)]="form.notes"
+            placeholder="Exemple : ambiance chic champêtre, éclairage chaleureux, espace cocktail..."
+          ></textarea>
         </div>
-      </div>
 
-      <button class="ai-close-btn" (click)="close()">×</button>
+        <button
+          type="button"
+          class="generate-btn"
+          (click)="generateRecommendation()"
+          [disabled]="!canGenerate()"
+        >
+          <span class="material-symbols-outlined" [class.spin]="loading">
+            {{ loading ? 'progress_activity' : 'auto_awesome' }}
+          </span>
+          <span>{{ loading ? 'Génération en cours...' : 'Générer la recommandation' }}</span>
+        </button>
+
+        @if (isError && recommendation) {
+          <div class="ai-date-error">
+            <span class="material-symbols-outlined">error</span>
+            <span>{{ recommendation }}</span>
+          </div>
+        } @else if (recommendationBlocks.length > 0) {
+          <div class="ai-result">
+            <h4>
+              <span class="material-symbols-outlined">lightbulb</span>
+              Suggestion Elegant Hive IA
+            </h4>
+            <div class="ai-result-content">
+              @for (block of recommendationBlocks; track $index) {
+                @if (block.isBullet) {
+                  <div class="ai-bullet-line">
+                    <span class="bullet-dot"></span>
+                    <p>
+                      @for (seg of block.segments; track $index) {
+                        @if (seg.bold) {
+                          <strong>{{ seg.text }}</strong>
+                        } @else {
+                          {{ seg.text }}
+                        }
+                      }
+                    </p>
+                  </div>
+                } @else {
+                  <p class="ai-paragraph">
+                    @for (seg of block.segments; track $index) {
+                      @if (seg.bold) {
+                        <strong>{{ seg.text }}</strong>
+                      } @else {
+                        {{ seg.text }}
+                      }
+                    }
+                  </p>
+                }
+              }
+            </div>
+          </div>
+        }
+      </div>
     </div>
-
-    <div class="ai-modal-body">
-
-      <label>Type d'événement</label>
-      <select [(ngModel)]="form.eventType">
-        <option value="">Choisir</option>
-        <option value="Mariage">Mariage</option>
-        <option value="Anniversaire">Anniversaire</option>
-        <option value="Conférence">Conférence</option>
-        <option value="Fête privée">Fête privée</option>
-        <option value="Autre">Autre</option>
-      </select>
-
-      <label>Nombre d'invités</label>
-      <input type="number" [(ngModel)]="form.guestCount" min="1">
-
-      <label>Budget</label>
-      <select [(ngModel)]="form.budget">
-        <option value="Faible">Faible</option>
-        <option value="Moyen">Moyen</option>
-        <option value="Élevé">Élevé</option>
-      </select>
-
-      <label>Type de lieu</label>
-      <select [(ngModel)]="form.locationType">
-        <option value="Intérieur">Intérieur</option>
-        <option value="Extérieur">Extérieur</option>
-      </select>
-
-      <div class="ai-date-summary" *ngIf="startDate && endDate">
-        <i class="fas fa-calendar-check"></i>
-        <span>
-    Période sélectionnée :
-    <strong>{{ startDate }}</strong> → <strong>{{ endDate }}</strong>
-  </span>
-      </div>
-      <div class="ai-date-error" *ngIf="!datesValid">
-        <i class="fas fa-exclamation-triangle"></i>
-        Veuillez choisir une période valide avant de générer une recommandation.
-      </div>
-
-      <label>Remarques</label>
-      <textarea
-        rows="3"
-        [(ngModel)]="form.notes"
-        placeholder="Exemple : ambiance élégante, éclairage, décoration..."
-      ></textarea>
-
-      <button
-        class="generate-btn"
-        (click)="generateRecommendation()"
-        [disabled]="!canGenerate()"
-      >
-        {{ loading ? 'Génération...' : 'Générer la recommandation' }}
-      </button>
-
-      <div class="ai-result" *ngIf="recommendation">
-        <h4>Suggestion IA</h4>
-        <p>{{ recommendation }}</p>
-      </div>
-
-    </div>
-
   </div>
-</div>
+}

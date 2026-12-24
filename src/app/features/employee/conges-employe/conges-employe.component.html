@@ -1,100 +1,561 @@
-<div class="conges-container">
-  <!-- En-tête -->
-  <div class="page-header">
-    <div>
-      <h1>
-        <span class="material-symbols-outlined md-48 cl-dark">beach_access</span>
-        Mes Demandes de Congés
-      </h1>
-      <p class="subtitle">Gérez vos périodes de congé et consultez votre solde annuel</p>
-    </div>
-    <a routerLink="/pointage" class="btn-retour">
-      <span class="material-symbols-outlined">arrow_back</span> Retour au pointage
-    </a>
-  </div>
+<!-- src/app/features/employee/conges-employe/conges-employe.component.html -->
 
-  <!-- Carte Solde -->
-  <div class="solde-banner">
-    <div class="solde-info">
-      <span class="material-symbols-outlined md-48">event_available</span>
-      <div>
-        <h3>Solde de congés disponible</h3>
-        <p>Quota annuel restant à consommer</p>
+<div class="conges-page" [ngClass]="themeClass()">
+  <div class="conges-container">
+
+    <!-- En-tête héroïque avec solde en direct -->
+    <header class="conges-hero">
+      <div class="hero-left">
+        <div class="hero-meta">
+          <span class="role-badge">
+            <span class="material-symbols-outlined">{{ roleBadgeIcon() }}</span>
+            <span>{{ roleBadgeLabel() }}</span>
+          </span>
+          <span class="live-indicator" [class.offline]="!realtimeConnecte()">
+            <span class="live-dot"></span>
+            <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
+          </span>
+        </div>
+
+        <h1 class="hero-title">
+          @if (userDisplayName()) {
+            Mes congés · <span class="user-name">{{ userDisplayName() }}</span>
+          } @else {
+            Mes Demandes de Congés
+          }
+        </h1>
+        <p class="hero-subtitle">
+          <span class="material-symbols-outlined">beach_access</span>
+          <span>Planifiez vos absences, suivez votre solde annuel et l'état de vos demandes</span>
+        </p>
       </div>
-    </div>
-    <div class="solde-valeur">{{ soldeConges() }} <span>jours</span></div>
-  </div>
 
-  <div class="content-grid">
-    <!-- Formulaire de demande -->
-    <div class="card form-card">
-      <h2>Nouvelle demande</h2>
-      <form [formGroup]="congeForm" (ngSubmit)="soumettreDemande()">
-        <div class="form-row">
-          <div class="form-group">
-            <label>Date de début *</label>
-            <input type="date" formControlName="dateDebut" class="form-control">
+      <div class="hero-right">
+        <div class="solde-hero-card">
+          <div class="solde-hero-top">
+            <span class="solde-hero-label">Solde disponible</span>
+            <span class="material-symbols-outlined solde-hero-icon">event_available</span>
           </div>
-          <div class="form-group">
-            <label>Date de fin *</label>
-            <input type="date" formControlName="dateFin" class="form-control">
+          <div class="solde-hero-value">
+            <strong>{{ soldeConges() }}</strong>
+            <span>jour{{ soldeConges() > 1 ? 's' : '' }}</span>
           </div>
+          <div class="solde-progress-track">
+            <div class="solde-progress-fill" [style.width.%]="soldePourcentage()"></div>
+          </div>
+          @if (compteurs().joursEnAttente > 0) {
+            <span class="solde-hero-sub">
+              {{ soldeProjete() }} j. estimé(s) après validation ({{ compteurs().joursEnAttente }} j. en attente)
+            </span>
+          } @else {
+            <span class="solde-hero-sub">
+              Quota de référence : {{ quotaReference() }} jours
+            </span>
+          }
         </div>
 
-        <div class="estimation-box" [class.invalid]="joursEstimes() > soldeConges() || joursEstimes() === 0">
-          Durée estimée (hors week-end) : <strong>{{ joursEstimes() }} jour(s) ouvrable(s)</strong>
-        </div>
+        <div class="hero-actions">
+          <button
+            type="button"
+            class="btn-hero btn-hero-ghost"
+            (click)="rafraichirTout()"
+            [disabled]="isRefreshing()"
+            title="Actualiser les données">
+            <span class="material-symbols-outlined" [class.spin]="isRefreshing()">
+              refresh
+            </span>
+            <span>Actualiser</span>
+          </button>
 
-        <div class="form-group">
-          <label>Motif du congé *</label>
-          <textarea formControlName="motif" rows="3" placeholder="Précisez la raison de votre demande..." class="form-control"></textarea>
-        </div>
+          @if (isAdminOuManager()) {
+            <a routerLink="/admin/conges" class="btn-hero btn-hero-ghost">
+              <span class="material-symbols-outlined">fact_check</span>
+              <span>Gestion globale</span>
+            </a>
+          }
 
-        <button type="submit" class="btn-submit" [disabled]="congeForm.invalid || isSubmitting() || joursEstimes() <= 0 || joursEstimes() > soldeConges()">
-          {{ isSubmitting() ? 'Envoi en cours...' : 'Envoyer la demande' }}
+          <a routerLink="/pointage" class="btn-hero btn-hero-accent">
+            <span class="material-symbols-outlined">arrow_back</span>
+            <span>Retour au pointage</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    @if (erreurChargement()) {
+      <div class="alert-banner" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <span>{{ erreurChargement() }}</span>
+        <button type="button" class="btn-retry" (click)="rafraichirTout()">
+          Réessayer
         </button>
-      </form>
-    </div>
+      </div>
+    }
 
-    <!-- Historique des demandes -->
-    <div class="card history-card">
-      <h2>Mon historique de demandes</h2>
-
-      @if (isLoading()) {
-        <p class="empty-text">Chargement...</p>
-      } @else if (mesDemandes().length === 0) {
-        <div class="empty-state">
-          <span class="material-symbols-outlined md-48">inbox</span>
-          <p>Aucune demande de congé enregistrée.</p>
+    <!-- KPI cliquables -->
+    <section class="kpi-grid" aria-label="Synthèse des demandes de congés">
+      <button
+        type="button"
+        class="kpi-card kpi-total"
+        [class.is-active]="statutFiltre() === 'TOUS'"
+        (click)="filtrerParKpi('TOUS')">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">folder_copy</span>
         </div>
-      } @else {
-        <div class="table-responsive">
-          <table class="conges-table">
-            <thead>
-            <tr>
-              <th>Période</th>
-              <th>Jours</th>
-              <th>Motif</th>
-              <th>Statut</th>
-            </tr>
-            </thead>
-            <tbody>
-              @for (d of mesDemandes(); track d.idDemande) {
-                <tr>
-                  <td>Du <strong>{{ d.dateDebut | date:'dd/MM/yyyy' }}</strong> au <strong>{{ d.dateFin | date:'dd/MM/yyyy' }}</strong></td>
-                  <td>{{ d.nombreJoursOuvrables }} j</td>
-                  <td>{{ d.motif }}</td>
-                  <td>
-                    <span class="badge" [ngClass]="getBadgeClass(d.statut)">
-                      {{ statutLabels[d.statut] }}
-                    </span>
-                  </td>
-                </tr>
+        <div class="kpi-content">
+          <span class="kpi-value">{{ compteurs().total }}</span>
+          <span class="kpi-label">Total demandes</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-attente"
+        [class.is-active]="statutFiltre() === StatutDemandeConge.EN_ATTENTE"
+        (click)="filtrerParKpi(StatutDemandeConge.EN_ATTENTE)">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">hourglass_top</span>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-value">{{ compteurs().enAttente }}</span>
+          <span class="kpi-label">En attente</span>
+          <span class="kpi-sub">{{ compteurs().joursEnAttente }} jour(s)</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-acceptee"
+        [class.is-active]="statutFiltre() === StatutDemandeConge.ACCEPTEE"
+        (click)="filtrerParKpi(StatutDemandeConge.ACCEPTEE)">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">check_circle</span>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-value">{{ compteurs().acceptees }}</span>
+          <span class="kpi-label">Acceptées</span>
+          <span class="kpi-sub">{{ compteurs().joursAcceptes }} jour(s) pris</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-refusee"
+        [class.is-active]="statutFiltre() === StatutDemandeConge.REFUSEE"
+        (click)="filtrerParKpi(StatutDemandeConge.REFUSEE)">
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">cancel</span>
+        </div>
+        <div class="kpi-content">
+          <span class="kpi-value">{{ compteurs().refusees }}</span>
+          <span class="kpi-label">Refusées</span>
+          <span class="kpi-sub">{{ compteurs().joursRefuses }} jour(s)</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- Grille principale : Formulaire + Historique -->
+    <div class="content-grid">
+
+      <!-- Formulaire de nouvelle demande -->
+      <section class="card form-card">
+        <div class="card-header">
+          <div class="header-title">
+            <span class="header-icon">
+              <span class="material-symbols-outlined">edit_calendar</span>
+            </span>
+            <div>
+              <h2>Nouvelle demande</h2>
+              <p>Les week-ends (sam./dim.) sont exclus automatiquement</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <!-- Raccourcis rapides de durée -->
+          <div class="preset-group">
+            <span class="preset-label">Durée rapide :</span>
+            <div class="preset-pills">
+              @for (item of raccourcis; track item.key) {
+                <button
+                  type="button"
+                  class="preset-btn"
+                  (click)="appliquerRaccourci(item.key)">
+                  {{ item.label }}
+                </button>
               }
-            </tbody>
-          </table>
+            </div>
+          </div>
+
+          <form [formGroup]="congeForm" (ngSubmit)="soumettreDemande()" novalidate>
+            <div class="form-row">
+              <div class="form-group">
+                <label for="dateDebut">Date de début <span class="required">*</span></label>
+                <input
+                  id="dateDebut"
+                  type="date"
+                  formControlName="dateDebut"
+                  class="form-control"
+                  [class.is-invalid]="isFieldInvalid('dateDebut')" />
+                @if (isFieldInvalid('dateDebut')) {
+                  <span class="field-error">Veuillez choisir une date de début.</span>
+                }
+              </div>
+
+              <div class="form-group">
+                <label for="dateFin">Date de fin <span class="required">*</span></label>
+                <input
+                  id="dateFin"
+                  type="date"
+                  formControlName="dateFin"
+                  class="form-control"
+                  [min]="dateDebutSelectionnee()"
+                  [class.is-invalid]="isFieldInvalid('dateFin') || detailPeriode().invalide" />
+                @if (isFieldInvalid('dateFin')) {
+                  <span class="field-error">Veuillez choisir une date de fin.</span>
+                } @else if (detailPeriode().invalide) {
+                  <span class="field-error">La fin doit être après ou égale au début.</span>
+                }
+              </div>
+            </div>
+
+            <!-- Box d'estimation dynamique -->
+            <div
+              class="estimation-box"
+              [class.is-valid]="!detailPeriode().invalide && joursEstimes() > 0 && joursEstimes() <= soldeConges()"
+              [class.is-invalid]="detailPeriode().invalide || joursEstimes() === 0 || joursEstimes() > soldeConges()">
+              <div class="est-header">
+                <span class="material-symbols-outlined">
+                  @if (detailPeriode().invalide || joursEstimes() === 0 || joursEstimes() > soldeConges()) {
+                    warning
+                  } @else {
+                    event_available
+                  }
+                </span>
+                <strong>
+                  @if (detailPeriode().invalide) {
+                    Période invalide
+                  } @else if (joursEstimes() === 0) {
+                    Aucun jour ouvrable sélectionné
+                  } @else if (joursEstimes() > soldeConges()) {
+                    Solde insuffisant ({{ joursEstimes() }} j. demandés / {{ soldeConges() }} dispo.)
+                  } @else {
+                    {{ joursEstimes() }} jour{{ joursEstimes() > 1 ? 's' : '' }} ouvrable{{ joursEstimes() > 1 ? 's' : '' }} décompté{{ joursEstimes() > 1 ? 's' : '' }}
+                  }
+                </strong>
+              </div>
+
+              @if (!detailPeriode().invalide && detailPeriode().calendaires > 0) {
+                <div class="est-details">
+                  <span>{{ detailPeriode().calendaires }} j. calendaires</span>
+                  <span class="dot-sep">·</span>
+                  <span>{{ detailPeriode().weekends }} j. week-end exclus</span>
+                  @if (joursEstimes() > 0 && joursEstimes() <= soldeConges()) {
+                    <span class="dot-sep">·</span>
+                    <span>Solde après validation : <strong>{{ soldeApresDemande() }} j.</strong></span>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Avertissement de chevauchement éventuel -->
+            @if (chevauchementDemande(); as conflit) {
+              <div class="overlap-warning">
+                <span class="material-symbols-outlined">info</span>
+                <div>
+                  Cette période chevauche une demande déjà
+                  <strong>{{ statutLabels[conflit.statut].toLowerCase() }}</strong>
+                  ({{ formatDateFr(conflit.dateDebut) }} – {{ formatDateFr(conflit.dateFin) }}).
+                </div>
+              </div>
+            }
+
+            <div class="form-group">
+              <div class="label-row">
+                <label for="motif">Motif du congé <span class="required">*</span></label>
+                <span class="char-counter" [class.ok]="motifLength() >= 5">
+                  {{ motifLength() }} / 500
+                </span>
+              </div>
+              <textarea
+                id="motif"
+                formControlName="motif"
+                rows="4"
+                maxlength="500"
+                placeholder="Précisez la raison de votre demande (ex : congé annuel, raison familiale...)"
+                class="form-control"
+                [class.is-invalid]="isFieldInvalid('motif')"></textarea>
+              @if (isFieldInvalid('motif')) {
+                <span class="field-error">
+                  Le motif est requis (minimum 5 caractères).
+                </span>
+              }
+            </div>
+
+            <button
+              type="submit"
+              class="btn-submit"
+              [disabled]="congeForm.invalid || isSubmitting() || detailPeriode().invalide || joursEstimes() <= 0 || joursEstimes() > soldeConges()">
+              <span class="material-symbols-outlined" [class.spin]="isSubmitting()">
+                {{ isSubmitting() ? 'progress_activity' : 'send' }}
+              </span>
+              <span>
+                {{ isSubmitting() ? 'Envoi en cours...' : 'Envoyer la demande' }}
+              </span>
+            </button>
+          </form>
         </div>
-      }
+      </section>
+
+      <!-- Historique des demandes -->
+      <section id="historique-conges" class="card history-card">
+        <div class="card-header">
+          <div class="header-title">
+            <span class="header-icon">
+              <span class="material-symbols-outlined">history</span>
+            </span>
+            <div>
+              <h2>Mon historique de demandes</h2>
+              <p>{{ demandesFiltrees().length }} demande(s) affichée(s)</p>
+            </div>
+          </div>
+
+          <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+            <button
+              type="button"
+              class="view-btn"
+              [class.active]="modeAffichage() === 'tableau'"
+              (click)="modeAffichage.set('tableau')"
+              title="Vue tableau">
+              <span class="material-symbols-outlined">table_rows</span>
+            </button>
+            <button
+              type="button"
+              class="view-btn"
+              [class.active]="modeAffichage() === 'cartes'"
+              (click)="modeAffichage.set('cartes')"
+              title="Vue cartes">
+              <span class="material-symbols-outlined">grid_view</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="card-body">
+          <!-- Recherche & filtres -->
+          <div class="filters-bar">
+            <div class="search-box">
+              <span class="material-symbols-outlined search-icon">search</span>
+              <input
+                type="text"
+                placeholder="Rechercher par date, motif ou statut..."
+                [ngModel]="rechercheTexte()"
+                (ngModelChange)="onSearchChange($event)" />
+              @if (rechercheTexte()) {
+                <button
+                  type="button"
+                  class="btn-clear-search"
+                  (click)="onSearchChange('')"
+                  aria-label="Effacer la recherche">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              }
+            </div>
+
+            <div class="filter-pills">
+              <button
+                type="button"
+                class="filter-pill"
+                [class.active]="statutFiltre() === 'TOUS'"
+                (click)="filtrerParStatut('TOUS')">
+                Toutes <span class="pill-count">{{ compteurs().total }}</span>
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                [class.active]="statutFiltre() === StatutDemandeConge.EN_ATTENTE"
+                (click)="filtrerParStatut(StatutDemandeConge.EN_ATTENTE)">
+                En attente <span class="pill-count">{{ compteurs().enAttente }}</span>
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                [class.active]="statutFiltre() === StatutDemandeConge.ACCEPTEE"
+                (click)="filtrerParStatut(StatutDemandeConge.ACCEPTEE)">
+                Acceptées <span class="pill-count">{{ compteurs().acceptees }}</span>
+              </button>
+              <button
+                type="button"
+                class="filter-pill"
+                [class.active]="statutFiltre() === StatutDemandeConge.REFUSEE"
+                (click)="filtrerParStatut(StatutDemandeConge.REFUSEE)">
+                Refusées <span class="pill-count">{{ compteurs().refusees }}</span>
+              </button>
+
+              @if (filtresActifs()) {
+                <button
+                  type="button"
+                  class="btn-reset-filters"
+                  (click)="reinitialiserFiltres()">
+                  <span class="material-symbols-outlined">filter_alt_off</span>
+                  <span>Réinitialiser</span>
+                </button>
+              }
+            </div>
+          </div>
+
+          @if (isLoading()) {
+            <div class="loading-inline">
+              <div class="spinner"></div>
+              <span>Chargement de vos demandes de congés...</span>
+            </div>
+          } @else if (demandesPaginees().length > 0) {
+            @if (modeAffichage() === 'tableau') {
+              <div class="table-wrapper">
+                <table class="conges-table">
+                  <thead>
+                  <tr>
+                    <th>
+                      <button type="button" class="sort-btn" (click)="trierTableau('date')">
+                        <span>Période</span>
+                        <span class="material-symbols-outlined">{{ getSortIcon('date') }}</span>
+                      </button>
+                    </th>
+                    <th>
+                      <button type="button" class="sort-btn" (click)="trierTableau('jours')">
+                        <span>Durée</span>
+                        <span class="material-symbols-outlined">{{ getSortIcon('jours') }}</span>
+                      </button>
+                    </th>
+                    <th>Motif</th>
+                    <th>
+                      <button type="button" class="sort-btn" (click)="trierTableau('statut')">
+                        <span>Statut</span>
+                        <span class="material-symbols-outlined">{{ getSortIcon('statut') }}</span>
+                      </button>
+                    </th>
+                  </tr>
+                  </thead>
+                  <tbody>
+                    @for (d of demandesPaginees(); track d.idDemande) {
+                      <tr>
+                        <td class="periode-col">
+                          <span class="periode-main">
+                            {{ d.dateDebut | date: 'dd/MM/yyyy' }}
+                            <span class="arrow-sep">→</span>
+                            {{ d.dateFin | date: 'dd/MM/yyyy' }}
+                          </span>
+                          <span class="periode-sub">
+                            @if (d.dateDebut === d.dateFin) {
+                              Journée unique
+                            } @else {
+                              {{ d.dateDebut | date: 'EEEE' }}
+                            }
+                          </span>
+                        </td>
+                        <td class="jours-col">
+                          <span class="jours-chip">{{ d.nombreJoursOuvrables }} j.</span>
+                        </td>
+                        <td class="motif-col">
+                          <span class="motif-text" [title]="d.motif">{{ d.motif }}</span>
+                        </td>
+                        <td>
+                          <span class="statut-pill" [ngClass]="getStatutBadgeClass(d.statut)">
+                            <span class="material-symbols-outlined">{{ getStatutIcon(d.statut) }}</span>
+                            <span>{{ statutLabels[d.statut] }}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="demandes-cards-grid">
+                @for (d of demandesPaginees(); track d.idDemande) {
+                  <article class="demande-card" [ngClass]="'border-' + getStatutBadgeClass(d.statut)">
+                    <div class="dc-top">
+                      <div class="dc-dates">
+                        <span class="material-symbols-outlined">date_range</span>
+                        <strong>
+                          {{ d.dateDebut | date: 'dd/MM/yyyy' }}
+                          @if (d.dateDebut !== d.dateFin) {
+                            → {{ d.dateFin | date: 'dd/MM/yyyy' }}
+                          }
+                        </strong>
+                      </div>
+                      <span class="jours-chip">{{ d.nombreJoursOuvrables }} j.</span>
+                    </div>
+
+                    <p class="dc-motif">{{ d.motif }}</p>
+
+                    <div class="dc-footer">
+                      <span class="statut-pill sm" [ngClass]="getStatutBadgeClass(d.statut)">
+                        <span class="material-symbols-outlined">{{ getStatutIcon(d.statut) }}</span>
+                        <span>{{ statutLabels[d.statut] }}</span>
+                      </span>
+                    </div>
+                  </article>
+                }
+              </div>
+            }
+
+            @if (totalPages() > 1) {
+              <div class="pagination-bar">
+                <span class="pagination-info">
+                  Affichage {{ debutAffichage() }}–{{ finAffichage() }} sur {{ demandesFiltrees().length }}
+                </span>
+                <div class="pagination-controls">
+                  <button
+                    type="button"
+                    class="page-btn"
+                    [disabled]="currentPage() === 1"
+                    (click)="changerPage(currentPage() - 1)"
+                    aria-label="Page précédente">
+                    <span class="material-symbols-outlined">chevron_left</span>
+                  </button>
+                  <span class="page-indicator">
+                    Page {{ currentPage() }} / {{ totalPages() }}
+                  </span>
+                  <button
+                    type="button"
+                    class="page-btn"
+                    [disabled]="currentPage() >= totalPages()"
+                    (click)="changerPage(currentPage() + 1)"
+                    aria-label="Page suivante">
+                    <span class="material-symbols-outlined">chevron_right</span>
+                  </button>
+                </div>
+              </div>
+            }
+          } @else {
+            <div class="empty-block">
+              <span class="material-symbols-outlined">
+                {{ filtresActifs() ? 'search_off' : 'inbox' }}
+              </span>
+              <h3>
+                {{ filtresActifs() ? 'Aucune demande pour ces filtres' : 'Aucune demande de congé enregistrée' }}
+              </h3>
+              <p>
+                @if (filtresActifs()) {
+                  Modifiez votre recherche ou réinitialisez les filtres pour tout afficher.
+                } @else {
+                  Utilisez le formulaire à gauche pour soumettre votre première demande.
+                }
+              </p>
+              @if (filtresActifs()) {
+                <button
+                  type="button"
+                  class="btn-reset-filters"
+                  (click)="reinitialiserFiltres()">
+                  <span class="material-symbols-outlined">filter_alt_off</span>
+                  <span>Réinitialiser les filtres</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </section>
+
     </div>
   </div>
 </div>

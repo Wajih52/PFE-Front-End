@@ -1,31 +1,184 @@
-<!-- access-denied.component.html -->
-<div class="access-denied-container">
-  <div class="content-wrapper">
-    <div class="icon-section">
-      <div class="icon-circle">
-        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z"
-                stroke="currentColor" stroke-width="2"/>
-          <path d="M15 9L9 15M9 9L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-        </svg>
+<main
+  class="access-denied-page"
+  [style.--px]="parallaxX() + 'px'"
+  [style.--py]="parallaxY() + 'px'"
+  (mousemove)="onMouseMove($event)"
+  (mouseleave)="onMouseLeave()"
+>
+  <!-- Fond ambiant immersif (identique au Landing) -->
+  <div class="ambient-backdrop" aria-hidden="true">
+    @for (slide of slides; track slide.image; let i = $index) {
+      <div class="ambient-slide" [class.active]="i === currentSlideIndex()">
+        @if (!slide.imageFailed) {
+          <img
+            [src]="slide.image"
+            [alt]="slide.alt"
+            class="ambient-img"
+            (error)="onSlideImageError(slide)"
+          />
+        }
+      </div>
+    }
+    <div class="ambient-scrim"></div>
+    <div class="ambient-halo"></div>
+  </div>
+
+  <!-- Couche artistique : orbites + poussière dorée -->
+  <div class="art-layer" aria-hidden="true">
+    <div class="orbital-stage">
+      <div class="orbit-ring orbit-outer">
+        <span class="orbit-diamond"></span>
+      </div>
+      <div class="orbit-ring orbit-inner">
+        <span class="orbit-dot"></span>
       </div>
     </div>
 
-    <div class="text-section">
-      <h1 class="title">Accès Refusé</h1>
-      <p class="description">
-        Vous n'avez pas les autorisations nécessaires pour accéder à cette page.
-        Veuillez contacter votre administrateur si vous pensez qu'il s'agit d'une erreur.
-      </p>
-    </div>
-
-    <div class="action-section">
-      <button class="home-button" (click)="navigateToHome()">
-        Retour à l'accueil
-      </button>
-      <button class="contact-button"  (click)="navigateToRecalamtion()" >
-        Contacter l'admin
-      </button>
+    <div class="particles-field">
+      @for (p of particles; track $index) {
+        <span
+          class="gold-particle"
+          [style.left.%]="p.left"
+          [style.bottom.%]="p.bottom"
+          [style.width.px]="p.size"
+          [style.height.px]="p.size"
+          [style.animation-duration.s]="p.duration"
+          [style.animation-delay.s]="p.delay"
+          [style.--drift]="p.drift + 'px'"
+        ></span>
+      }
     </div>
   </div>
-</div>
+
+  <!-- Carte centrale -->
+  <section class="access-card" role="alert" aria-live="assertive">
+    <span class="card-accent-line" aria-hidden="true"></span>
+    <span class="corner corner-tl" aria-hidden="true"></span>
+    <span class="corner corner-tr" aria-hidden="true"></span>
+    <span class="corner corner-bl" aria-hidden="true"></span>
+    <span class="corner corner-br" aria-hidden="true"></span>
+
+    <div class="status-pill">
+      <span class="material-symbols-outlined">gpp_bad</span>
+      <span>{{ statusBadgeLabel() }}</span>
+    </div>
+
+    <!-- Blason Elegant Hive + badge cadenas 403 -->
+    <div class="crest-wrapper">
+      <span class="crest-aura" aria-hidden="true"></span>
+      <svg class="crest-ring" viewBox="0 0 128 128" aria-hidden="true">
+        <circle class="ring-track" cx="64" cy="64" r="56" />
+        <circle class="ring-dash" cx="64" cy="64" r="56" />
+      </svg>
+
+      <div class="logo-frame">
+        @if (!logoFailed()) {
+          <img
+            src="assets/images/logo-elegant-hive.jpg"
+            alt="Elegant Hive"
+            class="logo-img"
+            (error)="onLogoError()"
+          />
+        } @else {
+          <span class="logo-monogram">EH</span>
+        }
+      </div>
+
+      <span class="lock-badge" aria-hidden="true">
+        <span class="material-symbols-outlined">lock</span>
+      </span>
+    </div>
+
+    <!-- Bloc texte -->
+    <div class="text-block">
+      <span class="code-eyebrow">HTTP · 403</span>
+      <h1 class="title">Accès refusé</h1>
+      <p class="description">{{ descriptionText() }}</p>
+    </div>
+
+    <!-- Diagnostic contextuel discret -->
+    @if (userRoleLabel() || attemptedPath()) {
+      <div class="context-panel">
+        @if (userRoleLabel()) {
+          <div class="context-row">
+            <span class="context-key">
+              <span class="material-symbols-outlined">badge</span>
+              Profil actif
+            </span>
+            <span class="context-value" [class.is-warn]="hasNoActiveRole()">
+              {{ userRoleLabel() }}
+            </span>
+          </div>
+        }
+        @if (attemptedPath()) {
+          <div class="context-row">
+            <span class="context-key">
+              <span class="material-symbols-outlined">route</span>
+              Adresse demandée
+            </span>
+            <code class="context-path">{{ attemptedPath() }}</code>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- Actions principales -->
+    <div class="actions-row">
+      <button
+        type="button"
+        class="btn-primary"
+        (click)="triggerPrimaryAction()"
+      >
+        <span class="material-symbols-outlined">{{ primaryAction().icon }}</span>
+        <span>{{ primaryAction().label }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-secondary"
+        (click)="triggerSecondaryAction()"
+      >
+        <span class="material-symbols-outlined">{{ secondaryAction().icon }}</span>
+        <span>{{ secondaryAction().label }}</span>
+      </button>
+    </div>
+
+    <!-- Liens secondaires -->
+    @if (isAuthenticated()) {
+      <div class="utility-links">
+        <a routerLink="/home" class="utility-link">
+          <span class="material-symbols-outlined">public</span>
+          <span>Accueil</span>
+        </a>
+        <span class="utility-sep" aria-hidden="true"></span>
+        <button
+          type="button"
+          class="utility-link"
+          [disabled]="isSwitchingAccount()"
+          (click)="switchAccount()"
+        >
+          <span class="material-symbols-outlined">
+            {{ isSwitchingAccount() ? 'hourglass_top' : 'switch_account' }}
+          </span>
+          <span>{{ isSwitchingAccount() ? 'Déconnexion…' : 'Changer de compte' }}</span>
+        </button>
+      </div>
+    } @else {
+      <div class="utility-links">
+        <button
+          type="button"
+          class="utility-link"
+          (click)="navigateToHome()"
+        >
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Revenir à Elegant Hive</span>
+        </button>
+      </div>
+    }
+  </section>
+
+  <footer class="page-footer">
+    <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+    <span>© {{ currentYear }} Elegant Hive · Sécurité &amp; Contrôle d’accès</span>
+  </footer>
+</main>

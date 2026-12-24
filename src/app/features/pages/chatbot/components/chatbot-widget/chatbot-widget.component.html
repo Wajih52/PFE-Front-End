@@ -1,99 +1,372 @@
-<button class="chatbot-floating-button" (click)="toggleChatbot()">
-  <span *ngIf="!isOpen"><span class="material-symbols-outlined md-48 cl-white">contact_support</span></span>
-  <span *ngIf="isOpen"><span class="material-symbols-outlined md-48 cl-white">close</span></span>
-</button>
-
-<div class="chatbot-window" *ngIf="isOpen">
-
-  <div class="chatbot-header">
-    <div>
-      <h3>Assistant Elegant Hive</h3>
-      <p>Besoin d’aide ?</p>
-    </div>
-
-    <button class="new-chat-btn" (click)="startNewConversation()">
-      Nouveau
-    </button>
-  </div>
-
-  <div class="chatbot-body">
-
-    <aside class="chatbot-sidebar">
-      <h4>Conversations</h4>
-
-      <div
-        class="conversation-item"
-        *ngFor="let conversation of conversations"
-        [class.active]="conversation.id === selectedConversationId"
-        (click)="selectConversation(conversation.id)"
-      >
-        <span>{{ conversation.title }}</span>
-
-        <button
-          class="delete-btn"
-          (click)="deleteConversation(conversation.id, $event)"
-        >
-          ×
-        </button>
-      </div>
-
-      <p class="empty-text" *ngIf="conversations.length === 0">
-        Aucune conversation.
-      </p>
-    </aside>
-
-    <section class="chatbot-main">
-
-      <div class="chatbot-messages">
-
-        <div class="welcome-message" *ngIf="messages.length === 0 && !loadingMessages">
-          <strong>Bonjour <span class="material-symbols-outlined md-18 cl-dark">waving_hand</span></strong>
-          <p>
-            Je peux vous aider à comprendre le catalogue, les devis,
-            les réservations, les paiements et les livraisons.
-          </p>
-        </div>
-
-        <div class="loading-messages" *ngIf="loadingMessages">
-          Chargement des messages...
-        </div>
-
-        <div
-          class="message"
-          *ngFor="let message of messages"
-          [class.user-message]="message.sender === 'USER'"
-          [class.assistant-message]="message.sender === 'ASSISTANT'"
-        >
-          <div class="message-content">
-            {{ message.content }}
-          </div>
-        </div>
-
-        <div class="message assistant-message" *ngIf="loading">
-          <div class="message-content typing">
-            Assistant en train d’écrire...
-          </div>
-        </div>
-
-      </div>
-
-      <div class="chatbot-input-area">
-        <textarea
-          [(ngModel)]="currentMessage"
-          placeholder="Écrivez votre message..."
-          rows="2"
-          (keydown.enter)="onEnter($event)"
-        ></textarea>
-
-        <button
-          (click)="sendMessage()"
-          [disabled]="loading || !currentMessage.trim()"
-        >
-          Envoyer
-        </button>
-      </div>
-
-    </section>
-
-  </div>
+<!-- Bouton flottant d'ouverture -->
+<div class="chatbot-launcher" [class.is-open]="isOpen">
+  @if (!isOpen) {
+    <span class="launcher-tooltip" aria-hidden="true">Assistant Elegant Hive</span>
+  }
+  <button
+    type="button"
+    class="chatbot-floating-button"
+    [class.is-open]="isOpen"
+    (click)="toggleChatbot()"
+    [attr.aria-expanded]="isOpen"
+    [attr.aria-label]="isOpen ? 'Fermer l’assistant Elegant Hive' : 'Ouvrir l’assistant Elegant Hive'"
+  >
+    <span class="material-symbols-outlined launcher-icon">
+      {{ isOpen ? 'close' : 'support_agent' }}
+    </span>
+    @if (!isOpen) {
+      <span class="launcher-online-dot" aria-hidden="true"></span>
+    }
+  </button>
 </div>
+
+<!-- Fenêtre principale du chatbot -->
+@if (isOpen) {
+  <div
+    class="chatbot-window"
+    [class.is-expanded]="isExpanded"
+    role="dialog"
+    aria-modal="false"
+    aria-labelledby="chatbot-title"
+  >
+    <!-- En-tête ardoise & or -->
+    <header class="chatbot-header">
+      <div class="header-left">
+        <button
+          type="button"
+          class="header-icon-btn mobile-only"
+          (click)="toggleMobileSidebar()"
+          [attr.aria-label]="isMobileSidebarOpen ? 'Masquer l’historique' : 'Afficher l’historique'"
+          title="Historique"
+        >
+          <span class="material-symbols-outlined">history</span>
+        </button>
+
+        <div class="brand-avatar">
+          <span class="material-symbols-outlined">auto_awesome</span>
+          <span class="status-dot" aria-hidden="true"></span>
+        </div>
+
+        <div class="header-titles">
+          <h3 id="chatbot-title">Assistant Elegant Hive</h3>
+          <p>En ligne · Catalogue, devis &amp; réservations</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button
+          type="button"
+          class="new-chat-btn"
+          (click)="startNewConversation()"
+          title="Démarrer une nouvelle conversation"
+        >
+          <span class="material-symbols-outlined">add</span>
+          <span class="btn-label">Nouveau</span>
+        </button>
+
+        <button
+          type="button"
+          class="header-icon-btn desktop-only"
+          (click)="toggleExpand()"
+          [attr.aria-label]="isExpanded ? 'Réduire la fenêtre' : 'Agrandir la fenêtre'"
+          [title]="isExpanded ? 'Réduire' : 'Agrandir'"
+        >
+          <span class="material-symbols-outlined">
+            {{ isExpanded ? 'close_fullscreen' : 'open_in_full' }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="header-icon-btn"
+          (click)="toggleChatbot()"
+          aria-label="Fermer l’assistant"
+          title="Fermer"
+        >
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Corps principal : historique + conversation -->
+    <div class="chatbot-body">
+      @if (isMobileSidebarOpen) {
+        <div
+          class="sidebar-backdrop"
+          (click)="closeMobileSidebar()"
+          aria-hidden="true"
+        ></div>
+      }
+
+      <!-- Barre latérale des conversations -->
+      <aside class="chatbot-sidebar" [class.mobile-open]="isMobileSidebarOpen">
+        <div class="sidebar-header">
+          <div class="sidebar-title">
+            <h4>Conversations</h4>
+            <span class="conv-count">{{ conversations.length }}</span>
+          </div>
+          <button
+            type="button"
+            class="sidebar-close-btn mobile-only"
+            (click)="closeMobileSidebar()"
+            aria-label="Fermer l’historique"
+          >
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        @if (conversations.length >= 3) {
+          <div class="sidebar-search">
+            <span class="material-symbols-outlined search-icon">search</span>
+            <input
+              type="text"
+              [(ngModel)]="conversationSearch"
+              placeholder="Rechercher..."
+              aria-label="Rechercher une conversation"
+            />
+            @if (conversationSearch) {
+              <button
+                type="button"
+                class="search-clear"
+                (click)="clearSearch()"
+                aria-label="Effacer la recherche"
+              >
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            }
+          </div>
+        }
+
+        <div class="conversation-list">
+          @if (loadingConversations && conversations.length === 0) {
+            <div class="sidebar-state">
+              <span class="material-symbols-outlined spin">progress_activity</span>
+              <span>Chargement...</span>
+            </div>
+          } @else if (filteredConversations.length === 0) {
+            <div class="sidebar-empty">
+              <span class="material-symbols-outlined">forum</span>
+              <p>
+                {{ conversationSearch ? 'Aucun résultat pour cette recherche.' : 'Aucune conversation pour le moment.' }}
+              </p>
+            </div>
+          } @else {
+            @for (conversation of filteredConversations; track conversation.id) {
+              <div
+                class="conversation-item"
+                [class.active]="conversation.id === selectedConversationId"
+                (click)="selectConversation(conversation.id)"
+                role="button"
+                tabindex="0"
+                (keydown.enter)="selectConversation(conversation.id)"
+              >
+                <span class="material-symbols-outlined conv-icon">chat_bubble_outline</span>
+
+                <div class="conv-meta">
+                  <span class="conv-title">{{ conversation.title }}</span>
+                  <span class="conv-date">{{ formatConversationDate(conversation.updatedAt) }}</span>
+                </div>
+
+                <button
+                  type="button"
+                  class="delete-btn"
+                  (click)="deleteConversation(conversation, $event)"
+                  aria-label="Supprimer cette conversation"
+                  title="Supprimer"
+                >
+                  <span class="material-symbols-outlined">delete_outline</span>
+                </button>
+              </div>
+            }
+          }
+        </div>
+      </aside>
+
+      <!-- Zone de discussion -->
+      <section class="chatbot-main">
+        <div
+          class="chatbot-messages"
+          #messagesContainer
+          aria-live="polite"
+        >
+          @if (loadingMessages) {
+            <div class="loading-messages">
+              <span class="material-symbols-outlined spin">progress_activity</span>
+              <span>Chargement de la conversation...</span>
+            </div>
+          } @else if (messages.length === 0) {
+            <div class="welcome-state">
+              <div class="welcome-icon-ring">
+                <div class="welcome-icon-circle">
+                  <span class="material-symbols-outlined">auto_awesome</span>
+                </div>
+              </div>
+
+              <h4>Bonjour{{ userFirstName ? ' ' + userFirstName : '' }}</h4>
+              <p>
+                Je suis votre assistant Elegant Hive. Posez-moi vos questions sur le
+                catalogue, les devis, vos réservations, les paiements ou les livraisons.
+              </p>
+
+              <div class="suggestions-grid">
+                @for (suggestion of quickSuggestions; track suggestion.label) {
+                  <button
+                    type="button"
+                    class="suggestion-chip"
+                    (click)="useSuggestion(suggestion.prompt)"
+                  >
+                    <span class="material-symbols-outlined">{{ suggestion.icon }}</span>
+                    <span>{{ suggestion.label }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          } @else {
+            @for (msg of messages; track msg.id; let isLast = $last) {
+              <div
+                class="message-row"
+                [class.is-user]="msg.sender === 'USER'"
+                [class.is-assistant]="msg.sender === 'ASSISTANT'"
+              >
+                @if (msg.sender === 'ASSISTANT') {
+                  <div class="msg-avatar" [class.is-error]="msg.isError" aria-hidden="true">
+                    <span class="material-symbols-outlined">
+                      {{ msg.isError ? 'error_outline' : 'auto_awesome' }}
+                    </span>
+                  </div>
+                }
+
+                <div class="message-group">
+                  <div class="message-bubble" [class.is-error]="msg.isError">
+                    @for (block of msg.blocks; track $index) {
+                      @switch (block.kind) {
+                        @case ('heading') {
+                          <h5 class="msg-heading">
+                            @for (seg of block.segments; track $index) {
+                              @if (seg.bold) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} }
+                            }
+                          </h5>
+                        }
+                        @case ('bullet') {
+                          <div class="msg-list-line">
+                            <span class="bullet-dot" aria-hidden="true"></span>
+                            <p>
+                              @for (seg of block.segments; track $index) {
+                                @if (seg.bold) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} }
+                              }
+                            </p>
+                          </div>
+                        }
+                        @case ('ordered') {
+                          <div class="msg-list-line">
+                            <span class="list-num">{{ block.indexLabel }}.</span>
+                            <p>
+                              @for (seg of block.segments; track $index) {
+                                @if (seg.bold) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} }
+                              }
+                            </p>
+                          </div>
+                        }
+                        @default {
+                          <p class="msg-paragraph">
+                            @for (seg of block.segments; track $index) {
+                              @if (seg.bold) { <strong>{{ seg.text }}</strong> } @else { {{ seg.text }} }
+                            }
+                          </p>
+                        }
+                      }
+                    }
+                  </div>
+
+                  <div class="message-meta">
+                    <span class="msg-time">{{ formatTime(msg.createdAt) }}</span>
+
+                    @if (msg.sender === 'ASSISTANT' && !msg.isError) {
+                      <button
+                        type="button"
+                        class="meta-action-btn"
+                        [class.is-copied]="copiedMessageId === msg.id"
+                        (click)="copyMessage(msg)"
+                        [title]="copiedMessageId === msg.id ? 'Copié' : 'Copier la réponse'"
+                      >
+                        <span class="material-symbols-outlined">
+                          {{ copiedMessageId === msg.id ? 'check' : 'content_copy' }}
+                        </span>
+                        <span>{{ copiedMessageId === msg.id ? 'Copié' : 'Copier' }}</span>
+                      </button>
+                    }
+
+                    @if (msg.retryable && isLast && lastFailedPrompt && !loading) {
+                      <button
+                        type="button"
+                        class="meta-action-btn is-retry"
+                        (click)="retryLastMessage()"
+                      >
+                        <span class="material-symbols-outlined">refresh</span>
+                        <span>Réessayer</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          }
+
+          @if (loading) {
+            <div class="message-row is-assistant">
+              <div class="msg-avatar" aria-hidden="true">
+                <span class="material-symbols-outlined">auto_awesome</span>
+              </div>
+              <div class="typing-bubble" aria-label="L’assistant rédige une réponse">
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+                <span class="typing-dot"></span>
+              </div>
+            </div>
+          }
+        </div>
+
+        <!-- Zone de saisie -->
+        <footer class="chatbot-input-area">
+          <div class="composer-box">
+            <textarea
+              #messageInput
+              [(ngModel)]="currentMessage"
+              placeholder="Écrivez votre question..."
+              rows="1"
+              [attr.maxlength]="maxMessageLength"
+              [disabled]="loading"
+              (input)="autoResizeTextarea()"
+              (keydown.enter)="onEnter($event)"
+            ></textarea>
+
+            <button
+              type="button"
+              class="send-btn"
+              (click)="sendMessage()"
+              [disabled]="loading || !currentMessage.trim()"
+              aria-label="Envoyer le message"
+              title="Envoyer"
+            >
+              <span class="material-symbols-outlined" [class.spin]="loading">
+                {{ loading ? 'progress_activity' : 'send' }}
+              </span>
+            </button>
+          </div>
+
+          <div class="composer-footer">
+            <span class="composer-hint">Entrée pour envoyer · Maj + Entrée pour une ligne</span>
+            @if (showCharCounter) {
+              <span
+                class="char-counter"
+                [class.is-near-limit]="currentMessage.length >= 1900"
+              >
+                {{ currentMessage.length }} / {{ maxMessageLength }}
+              </span>
+            }
+          </div>
+        </footer>
+      </section>
+    </div>
+  </div>
+}

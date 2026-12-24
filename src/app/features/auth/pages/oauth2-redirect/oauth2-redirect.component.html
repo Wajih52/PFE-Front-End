@@ -1,0 +1,329 @@
+<div class="auth-page">
+  <!-- ==================== PANNEAU GAUCHE : SCÈNE ARTISTIQUE & DYNAMIQUE ==================== -->
+  <aside
+    class="visual-panel"
+    [class.is-paused]="isShowcasePaused"
+    (mousemove)="onVisualMouseMove($event)"
+    (mouseenter)="onVisualMouseEnter()"
+    (mouseleave)="onVisualMouseLeave()"
+    aria-label="Présentation visuelle Elegant Hive">
+
+    <!-- Carrousel Ken Burns -->
+    <div class="slides-stack" aria-hidden="true">
+      @for (slide of slides; track slide.image; let i = $index) {
+        <div
+          class="visual-slide"
+          [class.active]="i === currentSlideIndex">
+          @if (!slide.imageFailed) {
+            <img
+              [src]="slide.image"
+              [alt]="slide.title"
+              class="slide-image"
+              (error)="onSlideImageError(slide)" />
+          }
+        </div>
+      }
+      <div class="visual-scrim"></div>
+    </div>
+
+    <!-- Couche artistique : halos, anneaux orbitaux & poussière dorée -->
+    <div class="art-layer" aria-hidden="true">
+      <div class="glow-orb orb-top"></div>
+      <div class="glow-orb orb-bottom"></div>
+
+      <div
+        class="orbital-group"
+        [style.transform]="'translate(-50%, -50%) translate3d(' + parallaxX + 'px, ' + parallaxY + 'px, 0px)'">
+        <div class="orbital-ring ring-outer"></div>
+        <div class="orbital-ring ring-inner"></div>
+        <div class="orbital-diamond"></div>
+      </div>
+
+      <div class="particles-field">
+        @for (particle of particles; track $index) {
+          <span
+            class="gold-particle"
+            [style.left.%]="particle.left"
+            [style.bottom.%]="particle.bottom"
+            [style.width.px]="particle.size"
+            [style.height.px]="particle.size"
+            [style.animation-duration.s]="particle.duration"
+            [style.animation-delay.s]="particle.delay"
+            [style.--drift]="particle.drift + 'px'">
+          </span>
+        }
+      </div>
+    </div>
+
+    <!-- Barre supérieure : Marque & retour accueil -->
+    <div class="visual-top">
+      <a routerLink="/home" class="brand-lockup">
+        <div class="brand-logo-frame">
+          @if (!logoFailed) {
+            <img
+              src="assets/images/logo-elegant-hive.jpg"
+              alt="Elegant Hive"
+              class="brand-logo-img"
+              (error)="logoFailed = true" />
+          } @else {
+            <span class="brand-monogram">EH</span>
+          }
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">Elegant Hive</span>
+          <span class="brand-tagline">Événementiel &amp; Prestige</span>
+        </div>
+      </a>
+
+      <a routerLink="/home" class="back-home-chip">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Accueil</span>
+      </a>
+    </div>
+
+    <!-- Contenu éditorial synchronisé -->
+    <div class="visual-bottom">
+      <div class="editorial-card">
+        <div class="editorial-quotes">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <div
+              class="editorial-slide"
+              [class.active]="i === currentSlideIndex"
+              [attr.aria-hidden]="i !== currentSlideIndex">
+              <span class="collection-pill">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                {{ slide.badge }}
+              </span>
+              <h2 class="editorial-title">{{ slide.title }}</h2>
+              <p class="editorial-subtitle">{{ slide.subtitle }}</p>
+            </div>
+          }
+        </div>
+
+        <div class="slide-indicators" role="tablist" aria-label="Ambiances visuelles">
+          @for (slide of slides; track slide.image; let i = $index) {
+            <button
+              type="button"
+              class="slide-dot"
+              [class.active]="i === currentSlideIndex"
+              (click)="selectSlide(i)"
+              [attr.aria-label]="'Afficher ' + slide.badge"
+              [attr.aria-selected]="i === currentSlideIndex"
+              role="tab">
+              <span class="dot-fill"></span>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="visual-highlights">
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">shield</span>
+          Protocole OAuth2
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">verified_user</span>
+          Session chiffrée
+        </span>
+        <span class="highlight-pill">
+          <span class="material-symbols-outlined">bolt</span>
+          Accès instantané
+        </span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== PANNEAU DROIT : REDIRECTION GOOGLE OAUTH2 ==================== -->
+  <main class="form-panel">
+    <div class="form-panel-bg" aria-hidden="true"></div>
+
+    <div class="auth-card">
+      <div class="card-accent-line" aria-hidden="true"></div>
+
+      <!-- Navigation mobile rapide -->
+      <div class="mobile-top-row">
+        <a routerLink="/auth/login" class="mobile-back-link">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour à la connexion</span>
+        </a>
+      </div>
+
+      @if (authState === 'loading') {
+        <!-- ==================== ÉTAT 1 : CONNEXION EN COURS ==================== -->
+        <section class="state-view" role="status" aria-live="polite">
+          <div class="checking-orbital" aria-hidden="true">
+            <span class="orbital-loader"></span>
+            <svg class="google-mark" viewBox="0 0 24 24" width="32" height="32" focusable="false">
+              <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+              <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+            </svg>
+          </div>
+
+          <span class="header-eyebrow">Authentification Google</span>
+          <h1>Connexion en cours...</h1>
+          <p class="state-desc">
+            Nous sécurisons votre session et récupérons les informations de votre
+            profil Elegant Hive.
+          </p>
+
+          <!-- Stepper de progression -->
+          <div class="auth-stepper" aria-label="Étapes de connexion Google">
+            <div class="step-item done">
+              <span class="step-badge">
+                <span class="material-symbols-outlined">check</span>
+              </span>
+              <span class="step-label">Compte Google</span>
+            </div>
+            <span class="step-connector filled" aria-hidden="true"></span>
+            <div class="step-item active">
+              <span class="step-badge">2</span>
+              <span class="step-label">Profil</span>
+            </div>
+          </div>
+
+          <div class="info-panel">
+            <span class="material-symbols-outlined info-icon">info</span>
+            <p>
+              Veuillez patienter quelques instants, vous serez redirigé automatiquement
+              vers votre espace personnel.
+            </p>
+          </div>
+        </section>
+      } @else if (authState === 'success') {
+        <!-- ==================== ÉTAT 2 : SUCCÈS & REDIRECTION ==================== -->
+        <section class="state-view" role="status" aria-live="polite">
+          <div class="state-emblem success-emblem" aria-hidden="true">
+            <span class="emblem-ring"></span>
+            <span class="material-symbols-outlined">verified</span>
+          </div>
+
+          <span class="header-eyebrow">Session confirmée</span>
+          <h1>Connexion réussie !</h1>
+          <p class="state-desc">
+            Votre compte Google est connecté. Préparation de votre profil personnel...
+          </p>
+
+          <!-- Stepper complété -->
+          <div class="auth-stepper" aria-label="Étapes de connexion Google">
+            <div class="step-item done">
+              <span class="step-badge">
+                <span class="material-symbols-outlined">check</span>
+              </span>
+              <span class="step-label">Compte Google</span>
+            </div>
+            <span class="step-connector filled" aria-hidden="true"></span>
+            <div class="step-item done">
+              <span class="step-badge">
+                <span class="material-symbols-outlined">check</span>
+              </span>
+              <span class="step-label">Profil chargé</span>
+            </div>
+          </div>
+
+          <div class="redirect-box">
+            <p>
+              Redirection vers votre profil dans
+              <strong>{{ redirectCountdown }} s</strong>
+            </p>
+            <div class="redirect-progress">
+              <span class="redirect-fill"></span>
+            </div>
+          </div>
+
+          <button type="button" class="btn-submit" (click)="goToProfile()">
+            <span>Accéder à mon profil</span>
+            <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+          </button>
+        </section>
+      } @else {
+        <!-- ==================== ÉTAT 3 : ERREUR OAUTH2 / TOKEN / RÉSEAU ==================== -->
+        <section class="state-view" role="alert">
+          <div class="state-emblem warning-emblem" aria-hidden="true">
+            <span class="emblem-pulse"></span>
+            <span class="material-symbols-outlined">
+              @if (isNetworkError) {
+                wifi_off
+              } @else if (authState === 'missing') {
+                link_off
+              } @else {
+                gpp_bad
+              }
+            </span>
+          </div>
+
+          <span class="header-eyebrow warning-eyebrow">
+            @if (isNetworkError) {
+              Connexion impossible
+            } @else if (authState === 'missing') {
+              Jeton manquant
+            } @else {
+              Échec de connexion
+            }
+          </span>
+
+          <h1>
+            @if (isNetworkError) {
+              Serveur indisponible
+            } @else if (authState === 'missing') {
+              Authentification incomplète
+            } @else {
+              Erreur de connexion
+            }
+          </h1>
+
+          <p class="state-desc">{{ errorMessage }}</p>
+
+          <div class="hint-panel">
+            <span class="material-symbols-outlined hint-icon">
+              @if (isNetworkError) { sync_problem } @else { security }
+            </span>
+            <p>
+              @if (isNetworkError) {
+                Votre session Google a bien été transmise, mais le serveur n’a pas
+                  répondu. Vérifiez votre connexion internet puis réessayez.
+              } @else {
+                Revenez à la page de connexion pour relancer l’authentification avec
+                  Google ou vous connecter avec vos identifiants habituels.
+              }
+            </p>
+          </div>
+
+          <div class="state-actions">
+            @if (isNetworkError) {
+              <button type="button" class="btn-submit" (click)="retryLoadProfile()">
+                <span>Réessayer</span>
+                <span class="material-symbols-outlined btn-arrow">refresh</span>
+              </button>
+
+              <button type="button" class="btn-secondary-outline" (click)="goToLogin()">
+                <span class="material-symbols-outlined">arrow_back</span>
+                <span>Retour à la connexion</span>
+              </button>
+            } @else {
+              <button type="button" class="btn-submit" (click)="goToLogin()">
+                <span>Retour à la connexion</span>
+                <span class="material-symbols-outlined btn-arrow">arrow_forward</span>
+              </button>
+
+              <a routerLink="/home" class="btn-secondary-outline">
+                <span class="material-symbols-outlined">home</span>
+                <span>Aller à l’accueil</span>
+              </a>
+            }
+          </div>
+        </section>
+      }
+
+      <!-- Pied de carte -->
+      <footer class="card-footer">
+        <span class="security-badge">
+          <span class="material-symbols-outlined">shield</span>
+          Authentification sécurisée via Google OAuth2
+        </span>
+        <span class="copyright">© {{ currentYear }} Elegant Hive</span>
+      </footer>
+    </div>
+  </main>
+</div>

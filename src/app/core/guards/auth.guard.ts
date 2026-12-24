@@ -77,7 +77,9 @@ export const roleGuard = (allowedRoles: string[]): CanActivateFn => {
       console.warn(`   Rôles utilisateur: ${userRoles.join(', ')}`);
 
       // Rediriger vers une page d'accès refusé
-      router.navigate(['/access-denied']);
+      router.navigate(['/access-denied'], {
+        queryParams: { from: state.url, reason: 'role' }
+      });
       return false;
     }
 

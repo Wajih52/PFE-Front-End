@@ -1,11 +1,16 @@
-// src/app/features/admin/pages/instance-form/instance-form.component.ts
-
 import { Component, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import {FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule} from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  Validators,
+  ReactiveFormsModule,
+  FormsModule
+} from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
 import { InstanceProduitService } from '../../../../services/instance-produit.service';
 import { ProduitService } from '../../../../services/produit.service';
+import { NotificationService } from '../../../../services/notification.service';
 import {
   InstanceProduitRequest,
   InstanceProduitResponse,
@@ -13,14 +18,10 @@ import {
   StatutInstance,
   StatutInstanceLabels,
   EtatPhysique,
-  EtatPhysiqueLabels
+  EtatPhysiqueLabels,
+  CategorieLabels
 } from '../../../../core/models';
-import {NotificationService} from '../../../../services/notification.service';
 
-/**
- * Composant de formulaire pour créer ou modifier une instance
- *
- */
 @Component({
   selector: 'app-instance-form',
   standalone: true,
@@ -36,110 +37,104 @@ export class InstanceFormComponent implements OnInit {
   private produitService = inject(ProduitService);
   private notificationService = inject(NotificationService);
 
-
-  // Formulaire
   instanceForm!: FormGroup;
   isEditMode = false;
   instanceId: number | null = null;
   currentInstance: InstanceProduitResponse | null = null;
 
-  // Données
   produitsAvecReference: ProduitResponse[] = [];
   selectedProduit: ProduitResponse | null = null;
 
-  // États
   isLoading = false;
   isSubmitting = false;
   errorMessage = '';
 
-  // Enums pour le template
-  StatutInstance = StatutInstance;
-  StatutInstanceLabels = StatutInstanceLabels;
-  EtatPhysique = EtatPhysique ;
-  EtatPhysiqueLabels = EtatPhysiqueLabels;
-  statutsList = Object.values(StatutInstance);
-  etatPhysiqueList =Object.values(EtatPhysique)
-  // Liste filtrée
-  statutsFiltres = [
+  // Enums & Labels pour le template
+  readonly StatutInstance = StatutInstance;
+  readonly StatutInstanceLabels = StatutInstanceLabels;
+  readonly EtatPhysique = EtatPhysique;
+  readonly EtatPhysiqueLabels = EtatPhysiqueLabels;
+  readonly CategorieLabels = CategorieLabels;
+
+  readonly etatPhysiqueList = Object.values(EtatPhysique);
+  readonly statutsEditables = [
     StatutInstance.DISPONIBLE,
     StatutInstance.HORS_SERVICE,
     StatutInstance.PERDU
   ];
 
   // Options de création en lot
-  batchIdProduit: number | null = null;
   showBatchCreation = false;
-  batchQuantity = 1;
-  batchPrefix = 'Ce Champ est géneré automatiquement';
+  batchIdProduit: number | null = null;
+  batchQuantity = 5;
+  readonly batchPresets = [5, 10, 20, 50];
 
   protected readonly Math = Math;
 
   ngOnInit(): void {
-
     this.initForm();
     this.loadProduitsAvecReference();
     this.checkEditMode();
   }
 
-  /**
-   * Initialise le formulaire
-   */
   initForm(): void {
     this.instanceForm = this.fb.group({
       idProduit: ['', Validators.required],
-      numeroSerie: [''], // Auto-généré si vide
+      numeroSerie: [''],
       statut: [StatutInstance.DISPONIBLE, Validators.required],
-      etatPhysique : [EtatPhysique.BON_ETAT, Validators.required],
-      observation: ['']
+      etatPhysique: [EtatPhysique.BON_ETAT, Validators.required],
+      observation: ['', Validators.maxLength(1000)]
     });
 
-    // Récupérer l'ID du produit depuis les paramètres de l'URL si présent
+    // Pré-sélection du produit si ?idProduit=... est présent dans l'URL
     this.route.queryParams.subscribe(params => {
-      if (params['idProduit']) {
-        this.instanceForm.patchValue({ idProduit: +params['idProduit'] });
-        this.batchIdProduit = +params['idProduit']
-        console.log(this.batchIdProduit);
+      if (params['idProduit'] && !this.isEditMode) {
+        const idProd = +params['idProduit'];
+        this.instanceForm.patchValue({ idProduit: idProd });
+        this.batchIdProduit = idProd;
         this.onProduitChange();
       }
     });
   }
 
-  /**
-   * Charge les produits avec référence
-   */
   loadProduitsAvecReference(): void {
     this.produitService.getAllProduits().subscribe({
       next: (produits) => {
-        // Filtrer uniquement les produits avec référence
-        this.produitsAvecReference = produits.filter(p => p.typeProduit === 'AVEC_REFERENCE');
+        this.produitsAvecReference = produits.filter(
+          p => p.typeProduit === 'AVEC_REFERENCE'
+        );
         this.onProduitChange();
       },
       error: (error) => {
         console.error('Erreur lors du chargement des produits:', error);
-        this.errorMessage = 'Erreur lors du chargement des produits';
+        this.errorMessage = 'Impossible de charger la liste des produits avec référence.';
       }
     });
   }
 
-  /**
-   * Vérifie si on est en mode édition
-   */
   checkEditMode(): void {
     const id = this.route.snapshot.paramMap.get('id');
     if (id) {
       this.isEditMode = true;
       this.instanceId = +id;
+      this.showBatchCreation = false;
+
+      // En édition, le produit parent ne peut pas être changé et le N° de série est requis
+      this.instanceForm.get('idProduit')?.disable();
+      this.instanceForm.get('numeroSerie')?.setValidators([
+        Validators.required,
+        Validators.maxLength(50)
+      ]);
+      this.instanceForm.get('numeroSerie')?.updateValueAndValidity();
+
       this.loadInstance();
     }
   }
 
-  /**
-   * Charge l'instance à modifier
-   */
   loadInstance(): void {
     if (!this.instanceId) return;
-
     this.isLoading = true;
+
     this.instanceService.getInstanceById(this.instanceId).subscribe({
       next: (instance) => {
         this.currentInstance = instance;
@@ -147,37 +142,63 @@ export class InstanceFormComponent implements OnInit {
           idProduit: instance.idProduit,
           numeroSerie: instance.numeroSerie,
           statut: instance.statut,
-          etatPhysique:instance.etatPhysique||EtatPhysique.BON_ETAT,
-          observation: instance.observation
+          etatPhysique: instance.etatPhysique || EtatPhysique.BON_ETAT,
+          observation: instance.observation || ''
         });
+
+        // Verrouiller le changement manuel de statut si l'instance est engagée dans un flux actif
+        if (!this.statutsEditables.includes(instance.statut)) {
+          this.instanceForm.get('statut')?.disable();
+        }
+
         this.onProduitChange();
         this.isLoading = false;
       },
       error: (error) => {
         console.error('Erreur lors du chargement de l\'instance:', error);
-        this.errorMessage = 'Instance introuvable';
+        this.errorMessage = 'Instance introuvable ou inaccessible.';
         this.isLoading = false;
       }
     });
   }
 
-  /**
-   * Gère le changement de produit sélectionné
-   */
   onProduitChange(): void {
-    const idProduit = this.instanceForm.get('idProduit')?.value;
-    if (idProduit) {
-      this.selectedProduit = this.produitsAvecReference.find(p => p.idProduit === +idProduit) || null;
-      this.batchIdProduit= +idProduit ;
+    const rawId = this.instanceForm.getRawValue().idProduit;
+    if (rawId) {
+      const idNum = +rawId;
+      this.selectedProduit =
+        this.produitsAvecReference.find(p => p.idProduit === idNum) || null;
+      this.batchIdProduit = idNum;
     } else {
       this.selectedProduit = null;
-      this.batchIdProduit = null ;
+      this.batchIdProduit = null;
     }
   }
 
-  /**
-   * Soumet le formulaire
-   */
+  onBatchProduitChange(idProduit: number | null): void {
+    this.batchIdProduit = idProduit ? +idProduit : null;
+    this.instanceForm.patchValue({ idProduit: this.batchIdProduit || '' });
+    this.onProduitChange();
+  }
+
+  setBatchQuantity(qty: number): void {
+    this.batchQuantity = Math.min(100, Math.max(1, qty));
+  }
+
+  switchMode(batchMode: boolean): void {
+    if (this.isEditMode) return;
+    this.showBatchCreation = batchMode;
+    this.errorMessage = '';
+  }
+
+  isStatutVerrouille(): boolean {
+    return (
+      this.isEditMode &&
+      !!this.currentInstance &&
+      !this.statutsEditables.includes(this.currentInstance.statut)
+    );
+  }
+
   onSubmit(): void {
     if (this.instanceForm.invalid) {
       this.markFormGroupTouched(this.instanceForm);
@@ -187,105 +208,119 @@ export class InstanceFormComponent implements OnInit {
     this.isSubmitting = true;
     this.errorMessage = '';
 
+    const rawValues = this.instanceForm.getRawValue();
     const formData: InstanceProduitRequest = {
-      idProduit: +this.instanceForm.value.idProduit,
-      numeroSerie: this.instanceForm.value.numeroSerie || undefined,
-      statut: this.instanceForm.value.statut,
-      etatPhysique : this.instanceForm.value.etatPhysique,
-      observation: this.instanceForm.value.observation || undefined
+      idProduit: +rawValues.idProduit,
+      numeroSerie: this.isEditMode
+        ? (rawValues.numeroSerie || '').trim()
+        : undefined,
+      statut: rawValues.statut,
+      etatPhysique: rawValues.etatPhysique,
+      observation: rawValues.observation?.trim() || undefined
     };
 
-    const operation = this.isEditMode && this.instanceId
-      ? this.instanceService.modifierInstance(this.instanceId, formData)
-      : this.instanceService.creerInstance(formData);
+    const operation =
+      this.isEditMode && this.instanceId
+        ? this.instanceService.modifierInstance(this.instanceId, formData)
+        : this.instanceService.creerInstance(formData);
 
     operation.subscribe({
       next: (instance) => {
-       const message = this.isEditMode
-         ? `Instance modifiée avec succès !`
-         : `Instance créée avec succès !`;
-
+        const message = this.isEditMode
+          ? `Instance ${instance.numeroSerie} modifiée avec succès`
+          : `Instance ${instance.numeroSerie} créée avec succès`;
         this.notificationService.success(message);
         this.isSubmitting = false;
 
-        setTimeout(() => {
         this.router.navigate(['/admin/instances'], {
           queryParams: { idProduit: instance.idProduit }
         });
-        }, 2500);
-
       },
       error: (error) => {
-        console.error('Erreur:', error);
+        console.error('Erreur enregistrement instance:', error);
         this.isSubmitting = false;
-        this.notificationService.error(error.error?.message||'Erreur lors de l\'enregistrement');
+        const msg =
+          error.error?.message || "Erreur lors de l'enregistrement de l'instance";
+        this.errorMessage = msg;
+        this.notificationService.error(msg);
       }
     });
   }
 
-  /**
-   * Création en lot
-   */
   onBatchCreate(): void {
-    if (!this.selectedProduit || this.batchQuantity < 1) {
-      this.notificationService.info('Veuillez sélectionner un produit et une quantité valide')
+    if (!this.selectedProduit) {
+      this.notificationService.warning('Veuillez sélectionner un produit.');
+      return;
+    }
+
+    if (!this.batchQuantity || this.batchQuantity < 1 || this.batchQuantity > 100) {
+      this.notificationService.warning(
+        'La quantité doit être comprise entre 1 et 100 instances.'
+      );
       return;
     }
 
     this.isSubmitting = true;
     this.errorMessage = '';
 
-    this.instanceService.creerInstancesEnLot(
-      this.selectedProduit.idProduit,
-      this.batchQuantity,
-      this.batchPrefix
-    ).subscribe({
-      next: (instances) => {
-        this.notificationService.success(` ${instances.length} instances créées avec succès !`);
-        this.router.navigate(['/admin/instances'], {
-          queryParams: { idProduit: this.selectedProduit!.idProduit }
-        });
-      },
-      error: (error) => {
-        console.error('Erreur:', error);
-        this.isSubmitting = false;
-        this.notificationService.error(error.error?.message || 'Erreur lors de la création en lot')
-      }
-    });
+    this.instanceService
+      .creerInstancesEnLot(
+        this.selectedProduit.idProduit,
+        this.batchQuantity,
+        this.selectedProduit.codeProduit
+      )
+      .subscribe({
+        next: (instances) => {
+          this.isSubmitting = false;
+          this.notificationService.success(
+            `${instances.length} instance(s) créée(s) avec succès !`
+          );
+          this.router.navigate(['/admin/instances'], {
+            queryParams: { idProduit: this.selectedProduit!.idProduit }
+          });
+        },
+        error: (error) => {
+          console.error('Erreur création en lot:', error);
+          this.isSubmitting = false;
+          const msg =
+            error.error?.message || 'Erreur lors de la création en lot';
+          this.errorMessage = msg;
+          this.notificationService.error(msg);
+        }
+      });
   }
 
-  /**
-   * Annule et retourne à la liste
-   */
   onCancel(): void {
-    if (this.selectedProduit) {
+    const targetProduitId =
+      this.selectedProduit?.idProduit || this.currentInstance?.idProduit;
+    if (targetProduitId) {
       this.router.navigate(['/admin/instances'], {
-        queryParams: { idProduit: this.selectedProduit.idProduit }
+        queryParams: { idProduit: targetProduitId }
       });
     } else {
       this.router.navigate(['/admin/instances']);
     }
   }
 
-  /**
-   * Marque tous les champs comme touchés pour afficher les erreurs
-   */
+  getPreviewSerialNumbers(): string[] {
+    if (!this.selectedProduit || !this.batchQuantity || this.batchQuantity < 1) {
+      return [];
+    }
+    const count = Math.min(this.batchQuantity, 5);
+    return Array.from({ length: count }, (_, idx) =>
+      `${this.selectedProduit!.codeProduit}-${(idx + 1).toString().padStart(4, '0')}`
+    );
+  }
+
   private markFormGroupTouched(formGroup: FormGroup): void {
     Object.keys(formGroup.controls).forEach(key => {
-      const control = formGroup.get(key);
-      control?.markAsTouched();
+      formGroup.get(key)?.markAsTouched();
     });
   }
 
-  /**
-   * Vérifie si un champ a une erreur et a été touché
-   */
-  hasError(fieldName: string, errorType: string): boolean {
+  hasError(fieldName: string, errorType?: string): boolean {
     const field = this.instanceForm.get(fieldName);
-    return !!(field?.hasError(errorType) && field?.touched);
+    if (!field || !field.touched) return false;
+    return errorType ? field.hasError(errorType) : field.invalid;
   }
-
-
-
-
-}
+}3

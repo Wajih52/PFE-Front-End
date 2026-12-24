@@ -1,926 +1,870 @@
-<!-- src/app/features/admin/pages/produits-list/produits-list.component.html -->
-<div class="produits-container">
-  <!-- En-tête -->
-  <div class="page-header">
-    <div class="header-content">
-      <h1><span class="material-symbols-outlined md-48 cl-dark">package_2</span> Gestion des Produits</h1>
-      <p class="subtitle">Gestion des produits et du stock</p>
-    </div>
-    <button class="btn btn-primary" (click)="goToCreate()">
-      <span class="material-symbols-outlined md-48 cl-white">add</span> Nouveau produit
-    </button>
-  </div>
-
-  <!-- Messages -->
-  <div *ngIf="successMessage" class="alert alert-success">
-    <span class="material-symbols-outlined cl-success">check</span> {{ successMessage }}
-  </div>
-  <div *ngIf="errorMessage" class="alert alert-danger">
-    <span class="material-symbols-outlined cl-dark">close</span> {{ errorMessage }}
-  </div>
-
-  <!-- Statistiques -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">package_2</span></div>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.total }}</span>
-        <span class="stat-label">Total produits</span>
+<div class="produits-admin-container">
+  <!-- ==========================================
+       EN-TÊTE ARDOISE & OR
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">inventory_2</span>
+      </div>
+      <div>
+        <h1>Gestion des Produits</h1>
+        <p class="subtitle">Catalogue matériel, suivi des stocks, disponibilités par période et réservations</p>
       </div>
     </div>
 
-    <div class="stat-card stat-success">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-success">check_box</span></div>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.disponibles }}</span>
-        <span class="stat-label">Disponibles</span>
-      </div>
-    </div>
-
-    <div class="stat-card stat-warning">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-warning">warning</span></div>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.critique }}</span>
-        <span class="stat-label">Stock critique</span>
-      </div>
-    </div>
-
-    <div class="stat-card stat-danger">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-danger">close</span></div>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.rupture }}</span>
-        <span class="stat-label">En rupture</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- Filtres et recherche -->
-  <div class="filters-section">
-    <div class="search-box">
-      <input
-        type="text"
-        [(ngModel)]="searchTerm"
-        (ngModelChange)="applyFilters()"
-        placeholder="🔍 Rechercher par nom, code ou description..."
-        class="form-control"
-      />
-    </div>
-
-    <div class="filters-row">
-      <select
-        [(ngModel)]="filterCategorie"
-        (ngModelChange)="applyFilters()"
-        class="form-select"
-      >
-        <option value="">Toutes les catégories</option>
-        <option *ngFor="let cat of categoriesList" [value]="cat">
-          {{ CategorieLabels[cat] }}
-        </option>
-      </select>
-
-      <select
-        [(ngModel)]="filterType"
-        (ngModelChange)="applyFilters()"
-        class="form-select"
-      >
-        <option value="">Tous les types</option>
-        <option *ngFor="let type of typesList" [value]="type">
-          {{ TypeProduitLabels[type] }}
-        </option>
-      </select>
-
-      <select
-        [(ngModel)]="filterStatut"
-        (ngModelChange)="applyFilters()"
-        class="form-select"
-      >
-        <option value="">Tous les statuts</option>
-        <option value="disponible">Disponibles</option>
-        <option value="critique">Stock critique</option>
-        <option value="rupture">En rupture</option>
-        <option value="desactive">Desactivé</option>
-      </select>
-
-      <button class="btn btn-secondary" (click)="resetFilters()">
-        <span class="material-symbols-outlined cl-dark">autorenew</span> Réinitialiser
-      </button>
-    </div>
-    <br>
-    <!-- Zone filtre date -->
-    <div class="date-filter-zone">
-      <div class="date-filter-header">
-        <h3><span class="material-symbols-outlined cl-dark">calendar_month</span> Filtrer par période de disponibilité</h3>
-        <p class="subtitle">Voir la disponibilité réelle des produits sur une période donnée</p>
-      </div>
-
-      <!-- Raccourcis rapides de période -->
-      <div class="quick-date-shortcuts">
-        <span class="shortcuts-label">Accès rapide :</span>
-        <button
-          type="button"
-          class="btn-shortcut"
-          (click)="appliquerPeriodeRapide('aujourdhui')"
-          [disabled]="isLoadingDisponibilite"
-        >
-          <i class="fas fa-calendar-day"></i> Aujourd'hui
-        </button>
-        <button
-          type="button"
-          class="btn-shortcut"
-          (click)="appliquerPeriodeRapide('demain')"
-          [disabled]="isLoadingDisponibilite"
-        >
-          <i class="fas fa-calendar-plus"></i> Demain
-        </button>
-        <button
-          type="button"
-          class="btn-shortcut"
-          (click)="appliquerPeriodeRapide('7jours')"
-          [disabled]="isLoadingDisponibilite"
-        >
-          <i class="fas fa-calendar-week"></i> 7 prochains jours
-        </button>
-      </div>
-
-      <div class="date-filter-inputs">
-        <div class="input-group">
-          <label for="dateDebut">
-            <i class="fas fa-calendar-day"></i>
-            Date de début
-          </label>
-          <input
-            type="date"
-            id="dateDebut"
-            [(ngModel)]="filterDateDebut"
-            class="date-input"
-            [min]="getMinDate()"
-          />
-        </div>
-
-        <div class="input-group">
-          <label for="dateFin">
-            <i class="fas fa-calendar-day"></i>
-            Date de fin
-          </label>
-          <input
-            type="date"
-            id="dateFin"
-            [(ngModel)]="filterDateFin"
-            class="date-input"
-            [min]="filterDateDebut || getMinDate()"
-          />
-        </div>
-
-        <div class="action-buttons-group">
-          <button
-            class="btn btn-primary btn-apply"
-            (click)="applyDateFilter()"
-            [disabled]="!filterDateDebut || !filterDateFin || isLoadingDisponibilite"
-          >
-            <i class="fas fa-search"></i>
-            {{ isLoadingDisponibilite ? 'Chargement...' : 'Appliquer' }}
-          </button>
-
-          <button
-            class="btn btn-secondary btn-reset"
-            (click)="resetDateFilter()"
-            *ngIf="produitsDisponibilite.length > 0"
-          >
-            <i class="fas fa-times"></i>
-            Réinitialiser
-          </button>
-        </div>
-      </div>
-
-      <div *ngIf="produitsDisponibilite.length === 0" class="date-filter-hint">
-        <i class="fas fa-info-circle"></i>
-        <span>
-          <strong>Remarque :</strong> Le tableau affiche actuellement le <strong>stock global</strong>.
-          Sélectionnez une <strong>date de début</strong> et une <strong>date de fin</strong> puis cliquez sur
-          <strong>Appliquer</strong> pour consulter la disponibilité réelle (Disponible, Réservé et Total) sur la période.
-        </span>
-      </div>
-
-      <div *ngIf="filterDateDebut && filterDateFin && produitsDisponibilite.length > 0"
-           class="active-filter-badge">
-        <i class="fas fa-check-circle"></i>
-        Filtre actif : du {{ formatDate(filterDateDebut) }} au {{ formatDate(filterDateFin) }}
-      </div>
-    </div>
-  </div>
-
-  <!-- Tableau des produits -->
-  <div class="table-container">
-    <div *ngIf="isLoading" class="loading">
-      <div class="spinner"></div>
-      <p>Chargement des produits...</p>
-    </div>
-
-    <table *ngIf="!isLoading" class="table">
-      <thead>
-      <tr>
-        <th (click)="sortBy('codeProduit')" class="sortable">
-          Code
-          <span *ngIf="sortColumn === 'codeProduit'">
-            {{ sortDirection === 'asc' ? '▲' : '▼' }}
-          </span>
-        </th>
-        <th>Image</th>
-        <th (click)="sortBy('nomProduit')" class="sortable">
-          Nom
-          <span *ngIf="sortColumn === 'nomProduit'">
-            {{ sortDirection === 'asc' ? '▲' : '▼' }}
-          </span>
-        </th>
-        <th>Catégorie</th>
-        <th>Type</th>
-        <th (click)="sortBy('prixUnitaire')" class="sortable">
-          Prix
-          <span *ngIf="sortColumn === 'prixUnitaire'">
-            {{ sortDirection === 'asc' ? '▲' : '▼' }}
-          </span>
-        </th>
-        <th (click)="sortBy('quantiteDisponible')" class="sortable">
-          Stock
-          <span *ngIf="sortColumn === 'quantiteDisponible'">
-            {{ sortDirection === 'asc' ? '▲' : '▼' }}
-          </span>
-          <span *ngIf="produitsDisponibilite.length === 0" class="filter-info-global">
-            (Global)
-          </span>
-          <span *ngIf="filterDateDebut && filterDateFin" class="filter-info">
-            ({{ formatDate(filterDateDebut) }} - {{ formatDate(filterDateFin) }})
-          </span>
-        </th>
-        <th>Statut</th>
-        <th>Actions</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr *ngFor="let produit of paginatedProduits">
-        <td>
-          <code>{{ produit.codeProduit }}</code>
-        </td>
-        <td>
-          <div class="product-image">
-            <img
-              *ngIf="produit.imageProduit"
-              [src]="variables.apiImg + produit.imageProduit"
-              [alt]="produit.nomProduit"
-            />
-            <div *ngIf="!produit.imageProduit" class="no-image">
-              <span class="material-symbols-outlined cl-dark">image</span>
-            </div>
-          </div>
-        </td>
-        <td>
-          <strong>{{ produit.nomProduit }}</strong>
-          <br>
-          <small *ngIf="produit.descriptionProduit" class="text-muted">
-            {{ produit.descriptionProduit | slice:0:20 }}{{ produit.descriptionProduit.length > 20 ? '...' : '' }}
-          </small>
-        </td>
-        <td>
-          <span class="badge badge-secondary">
-            {{ CategorieLabels[produit.categorieProduit] }}
-          </span>
-        </td>
-        <td>
-          <span class="badge" [class.badge-info]="produit.typeProduit === TypeProduit.AVEC_REFERENCE"
-                [class.badge-info-2]="produit.typeProduit === TypeProduit.EN_QUANTITE">
-            {{ TypeProduitLabels[produit.typeProduit] }}
-          </span>
-        </td>
-        <td>{{ produit.prixUnitaire | number:'1.2-2' }} TND</td>
-        <td>
-          <div class="stock-info" *ngIf="produitsDisponibilite.length === 0; else withDateFilter">
-            <span [ngClass]="getStockStatusClass(produit)">
-              {{ produit.quantiteDisponible }}
-            </span>
-          </div>
-
-          <ng-template #withDateFilter>
-            <div class="stock-with-period">
-              <div class="stock-disponible">
-                <span class="label">Disponible:</span>
-                <span class="value disponible">
-                  {{ getDisponibilitePourProduit(produit.idProduit)?.quantiteDisponible || 0 }}
-                </span>
-              </div>
-              <div class="stock-reservee">
-                <span class="label">Réservé:</span>
-                <span class="value reservee">
-                  {{ getDisponibilitePourProduit(produit.idProduit)?.quantiteReservee || 0 }}
-                </span>
-              </div>
-              <div class="stock-total">
-                <span class="label">Total:</span>
-                <span class="value total">
-                  {{ getDisponibilitePourProduit(produit.idProduit)?.quantiteTotale || 0 }}
-                </span>
-              </div>
-            </div>
-          </ng-template>
-          <div *ngIf="produit.maintenanceRequise" class="maintenance-badge">
-            <span class="material-symbols-outlined cl-dark">build</span> Maintenance
-          </div>
-        </td>
-        <td>
-          <span class="badge stock-info" [ngClass]="getStockStatusClass(produit)">
-            {{ getStockStatusLabel(produit) }}
-          </span>
-        </td>
-        <td>
-          <div class="action-buttons">
-            <button
-              class="btn btn-sm btn-info"
-              (click)="showDetails(produit)"
-              title="Détails"
-            >
-              <span class="material-symbols-outlined cl-dark">menu_open</span>
-            </button>
-            <button
-              class="btn btn-sm btn-primary"
-              (click)="goToEdit(produit.idProduit)"
-              title="Modifier"
-            >
-              <span class="material-symbols-outlined cl-white">edit</span>
-            </button>
-            <button
-              *ngIf="produit.typeProduit === TypeProduit.AVEC_REFERENCE"
-              class="btn btn-sm btn-secondary"
-              (click)="goToInstances(produit)"
-              title="Gérer les instances"
-            >
-              <span class="material-symbols-outlined cl-white">view_module</span>
-            </button>
-            <button
-              class="btn btn-sm btn-primary"
-              (click)="openAjustementModal(produit)"
-              title="Ajuster le stock"
-              *ngIf="produit.typeProduit === 'EN_QUANTITE'"
-            >
-              <span class="material-symbols-outlined cl-white">contrast_circle</span>
-            </button>
-            <button
-              class="btn btn-sm btn-normal"
-              (click)="goToMouvements(produit.idProduit)"
-              title="Historique"
-            >
-              <span class="material-symbols-outlined cl-dark">bar_chart_4_bars</span>
-            </button>
-            <!-- Bouton réservations du produit -->
-            <button
-              type="button"
-              class="btn btn-sm btn-info"
-              (click)="ouvrirModalReservationsProduit(produit)"
-              title="Voir qui a réservé ce produit"
-            >
-              <span class="material-symbols-outlined cl-dark">event_note</span>
-            </button>
-            <!-- Boutons selon l'état du produit -->
-            <ng-container *ngIf="produit.statutProduit === StatutProduit.ACTIF">
-              <button
-                class="btn btn-sm btn-warning"
-                (click)="desactiverProduit(produit)"
-                title="Désactiver le produit"
-              >
-                <span class="material-symbols-outlined cl-dark">toggle_off</span>
-              </button>
-            </ng-container>
-
-            <ng-container *ngIf="produit.statutProduit !== StatutProduit.ACTIF">
-              <button
-                class="btn btn-sm btn-success"
-                (click)="openReactivationModal(produit)"
-                title="Réactiver le produit"
-              >
-                <span class="material-symbols-outlined cl-dark">toggle_on</span>
-              </button>
-            </ng-container>
-            <button
-              class="btn btn-sm btn-danger"
-              (click)="deleteProduit(produit)"
-              title="Supprimer définitivement"
-            >
-              <span class="material-symbols-outlined cl-dark">delete</span>
-            </button>
-          </div>
-        </td>
-      </tr>
-
-      <tr *ngIf="filteredProduits.length === 0">
-        <td colspan="9" class="text-center text-muted">
-          <p>Aucun produit trouvé</p>
-        </td>
-      </tr>
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Pagination -->
-  <div *ngIf="totalPages > 1" class="pagination">
-    <button
-      class="btn btn-sm"
-      [disabled]="currentPage === 1"
-      (click)="goToPage(currentPage - 1)"
-    >
-      ← Précédent
-    </button>
-
-    <span class="page-info">
-      Page {{ currentPage }} / {{ totalPages }}
-      ({{ filteredProduits.length }} produits)
-    </span>
-
-    <button
-      class="btn btn-sm"
-      [disabled]="currentPage === totalPages"
-      (click)="goToPage(currentPage + 1)"
-    >
-      Suivant →
-    </button>
-  </div>
-</div>
-
-<!-- Modal détails produit -->
-<div *ngIf="showDetailsModal && selectedProduit" class="modal-overlay" (click)="closeDetailsModal()">
-  <div class="modal-content" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <h2><span class="material-symbols-outlined md-48 cl-dark">package_2</span> Détails du produit</h2>
-      <button class="btn-close" (click)="closeDetailsModal()">✕</button>
-    </div>
-
-    <div class="modal-body">
-      <div class="product-details">
-        <div *ngIf="selectedProduit.imageProduit" class="product-image-large">
-          <img [src]="'http://localhost:8080' + selectedProduit.imageProduit" [alt]="selectedProduit.nomProduit"/>
-        </div>
-
-        <div class="details-grid">
-          <div class="detail-item">
-            <strong>Code:</strong>
-            <span>{{ selectedProduit.codeProduit }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Nom:</strong>
-            <span>{{ selectedProduit.nomProduit }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Catégorie:</strong>
-            <span>{{ CategorieLabels[selectedProduit.categorieProduit] }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Type:</strong>
-            <span>{{ TypeProduitLabels[selectedProduit.typeProduit] }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Prix unitaire:</strong>
-            <span>{{ selectedProduit.prixUnitaire | number:'1.2-2' }} TND</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Quantité initiale:</strong>
-            <span>{{ selectedProduit.quantiteInitial }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Stock disponible:</strong>
-            <span [class]="getStockStatusClass(selectedProduit)">
-              {{ selectedProduit.quantiteDisponible }} unités
-            </span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Seuil critique:</strong>
-            <span>{{ selectedProduit.seuilCritique }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Maintenance requise:</strong>
-            <span>{{ selectedProduit.maintenanceRequise ? 'Oui' : 'Non' }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>En stock:</strong>
-            <span [class.text-success]="selectedProduit.enStock" [class.text-danger]="!selectedProduit.enStock">
-              {{ selectedProduit.quantiteDisponible > 0 ? 'Oui' : 'Non' }}
-            </span>
-          </div>
-
-          <div *ngIf="selectedProduit.descriptionProduit" class="detail-item full-width">
-            <strong>Description:</strong>
-            <p>{{ selectedProduit.descriptionProduit }}</p>
-          </div>
-
-          <div class="detail-item">
-            <strong>Créé le:</strong>
-            <span>{{ selectedProduit.dateCreation | date:'dd/MM/yyyy HH:mm' }}</span>
-          </div>
-
-          <div class="detail-item">
-            <strong>Modifié le:</strong>
-            <span>{{ selectedProduit.dateDerniereModification | date:'dd/MM/yyyy HH:mm' }}</span>
-          </div>
-
-          <div *ngIf="selectedProduit.nombreReservations" class="detail-item">
-            <strong>Nombre de réservations:</strong>
-            <span>{{ selectedProduit.nombreReservations }}</span>
-          </div>
-
-          <div *ngIf="selectedProduit.moyenneNotes" class="detail-item">
-            <strong>Note moyenne:</strong>
-            <span>{{ selectedProduit.moyenneNotes | number:'1.1-1' }} / 5 ⭐ ({{ selectedProduit.nombreAvis }}
-              avis)</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="modal-footer">
-      <button class="btn btn-primary" (click)="goToEdit(selectedProduit.idProduit)">
-        <span class="material-symbols-outlined cl-white">edit</span> Modifier
-      </button>
+    <div class="header-actions">
       <button
-        *ngIf="selectedProduit.typeProduit === TypeProduit.AVEC_REFERENCE"
-        class="btn btn-secondary"
-        (click)="goToInstances(selectedProduit)"
-      >
-        <span class="material-symbols-outlined cl-dark">view_module</span> Gérer les instances
+        type="button"
+        class="btn-action btn-refresh-icon"
+        (click)="rafraichirTout()"
+        [disabled]="isRefreshing || isLoading"
+        title="Actualiser le catalogue">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing">refresh</span>
       </button>
-      <button class="btn btn-warning" (click)="goToMouvements(selectedProduit.idProduit)">
-        <span class="material-symbols-outlined cl-dark">receipt_long</span> Historique
-      </button>
-      <button class="btn btn-secondary" (click)="closeDetailsModal()">
-        Fermer
-      </button>
-    </div>
-  </div>
-</div>
 
-<!-- Modal ajustement stock -->
-<div *ngIf="showAjustementModal && produitAjustement" class="modal-overlay" (click)="closeAjustementModal()">
-  <div class="modal-content modal-ajustement" (click)="$event.stopPropagation()">
-    <div class="modal-header">
-      <h2><span class="material-symbols-outlined cl-dark">contrast_circle</span> Ajuster le stock</h2>
-      <button class="btn-close" (click)="closeAjustementModal()">✕</button>
-    </div>
-
-    <div class="modal-body">
-      <div class="info-produit">
-        <h3>{{ produitAjustement.nomProduit }}</h3>
-        <p><strong>Code:</strong> {{ produitAjustement.codeProduit }}</p>
-        <p><strong>Stock actuel:</strong> <span class="current-stock">{{ produitAjustement.quantiteDisponible }}</span>
-        </p>
-      </div>
-
-      <div class="form-group">
-        <label for="nouvelleQuantite" class="required">Nouvelle quantité</label>
-        <input
-          type="number"
-          id="nouvelleQuantite"
-          [(ngModel)]="nouvelleQuantite"
-          class="form-control"
-          min="0"
-          placeholder="0"
-        />
-        <div class="stock-diff" [class.positive]="nouvelleQuantite - produitAjustement.quantiteDisponible > 0"
-             [class.negative]="nouvelleQuantite - produitAjustement.quantiteDisponible < 0">
-          Différence: {{ nouvelleQuantite - produitAjustement.quantiteDisponible >= 0 ? '+' : '' }}{{ nouvelleQuantite - produitAjustement.quantiteDisponible }}
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label for="motifAjustement" class="required">Motif de l'ajustement</label>
-        <textarea
-          id="motifAjustement"
-          [(ngModel)]="motifAjustement"
-          class="form-control"
-          rows="3"
-          placeholder="Ex: Inventaire, correction erreur de saisie, casse, vol..."
-        ></textarea>
-      </div>
-    </div>
-
-    <div class="modal-footer">
-      <button class="btn btn-secondary" (click)="closeAjustementModal()">
-        Annuler
-      </button>
       <button
-        class="btn btn-primary"
-        (click)="submitAjustementStock()"
-        [disabled]="!motifAjustement.trim()"
-      >
-        <span class="material-symbols-outlined cl-dark">edit</span> Ajuster le stock
+        type="button"
+        class="btn-action btn-primary"
+        (click)="goToCreate()">
+        <span class="material-symbols-outlined">add</span>
+        <span>Nouveau produit</span>
       </button>
     </div>
-  </div>
-</div>
+  </header>
 
-<!-- Modal réactivation produit -->
-<div *ngIf="showReactivationModal && produitReactivation"
-     class="modal-overlay"
-     (click)="closeReactivationModal()">
-  <div class="modal-content modal-reactivation" (click)="$event.stopPropagation()">
-
-    <!-- En-tête -->
-    <div class="modal-header">
-      <div class="header-content">
-        <div class="icon-wrapper">
-          <i class="fas fa-redo-alt"></i>
-        </div>
-        <div class="header-text">
-          <h2>Réactiver le produit</h2>
-          <p>Remettre ce produit en service</p>
-        </div>
+  <!-- ==========================================
+       CARTES KPI INTERACTIVES (5 STATUTS)
+       ========================================== -->
+  <section class="stats-grid">
+    <div
+      class="stat-card stat-total"
+      [class.selected]="filterStatut === ''"
+      (click)="filtrerParKpi('')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">category</span>
       </div>
-      <button class="btn-close" (click)="closeReactivationModal()">
-        <i class="fas fa-times"></i>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.total }}</div>
+        <div class="stat-label">Total produits</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-dispo"
+      [class.selected]="filterStatut === 'disponible'"
+      (click)="filtrerParKpi('disponible')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">check_circle</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.disponibles }}</div>
+        <div class="stat-label">En stock</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-critique"
+      [class.selected]="filterStatut === 'critique'"
+      (click)="filtrerParKpi('critique')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">warning</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.critique }}</div>
+        <div class="stat-label">Stock critique</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-rupture"
+      [class.selected]="filterStatut === 'rupture'"
+      (click)="filtrerParKpi('rupture')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">production_quantity_limits</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.rupture }}</div>
+        <div class="stat-label">Rupture de stock</div>
+      </div>
+    </div>
+
+    <div
+      class="stat-card stat-desactive"
+      [class.selected]="filterStatut === 'desactive'"
+      (click)="filtrerParKpi('desactive')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">visibility_off</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats.desactives }}</div>
+        <div class="stat-label">Désactivés</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       FILTRES CATALOGUE + DISPONIBILITÉ PÉRIODE
+       ========================================== -->
+  <section class="card filters-card">
+    <div class="card-header">
+      <h2>
+        <span class="material-symbols-outlined">filter_alt</span>
+        <span>Filtres du catalogue</span>
+      </h2>
+
+      <button
+        *ngIf="hasActiveCatalogFilters()"
+        type="button"
+        class="btn-reset-filters"
+        (click)="resetFilters()">
+        <span class="material-symbols-outlined">restart_alt</span>
+        <span>Réinitialiser</span>
       </button>
     </div>
 
-    <!-- Corps du modal -->
-    <div class="modal-body">
-
-      <!-- Informations produit -->
-      <div class="info-produit-card">
-        <div class="info-row">
-          <div class="info-item">
-            <span class="info-label">Nom</span>
-            <span class="info-value primary">{{ produitReactivation.nomProduit }}</span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Code</span>
-            <span class="info-value code">{{ produitReactivation.codeProduit }}</span>
-          </div>
-        </div>
-
-        <div class="info-row">
-          <div class="info-item">
-            <span class="info-label">Catégorie</span>
-            <span class="info-value">
-              {{ CategorieLabels[produitReactivation.categorieProduit] }}
-            </span>
-          </div>
-          <div class="info-item">
-            <span class="info-label">Type</span>
-            <span class="info-value badge"
-                  [class.badge-quantite]="produitReactivation.typeProduit === TypeProduit.EN_QUANTITE"
-                  [class.badge-reference]="produitReactivation.typeProduit === TypeProduit.AVEC_REFERENCE">
-              {{ TypeProduitLabels[produitReactivation.typeProduit] }}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Formulaire selon le type -->
-      <div *ngIf="produitReactivation.typeProduit === TypeProduit.EN_QUANTITE"
-           class="form-section">
-        <div class="form-group">
-          <label for="quantiteReactivation" class="required">
-            <i class="fas fa-boxes"></i>
-            Quantité initiale de stock
-          </label>
+    <div class="filters-grid">
+      <div class="filter-field search-col">
+        <label>Recherche</label>
+        <div class="input-with-icon">
+          <span class="material-symbols-outlined">search</span>
           <input
-            type="number"
-            id="quantiteReactivation"
-            [(ngModel)]="quantiteReactivation"
-            class="form-control"
-            min="0"
-            step="1"
-            placeholder="Ex: 100"
-            [class.error]="quantiteReactivation < 0"
-          />
-          <div class="help-text">
-            <i class="fas fa-info-circle"></i>
-            Cette quantité sera le stock de départ après réactivation
-          </div>
-          <div *ngIf="quantiteReactivation < 0" class="error-message">
-            <i class="fas fa-exclamation-triangle"></i>
-            La quantité ne peut pas être négative
-          </div>
+            type="text"
+            placeholder="Nom, code produit ou description..."
+            [(ngModel)]="searchTerm"
+            (ngModelChange)="applyFilters()" />
         </div>
       </div>
 
-      <!-- Message pour produits avec référence -->
-      <div *ngIf="produitReactivation.typeProduit === TypeProduit.AVEC_REFERENCE"
-           class="info-message">
-        <div class="icon-container">
-          <i class="fas fa-info-circle"></i>
-        </div>
-        <div class="message-content">
-          <p class="message-title">Produit avec référence</p>
-          <p class="message-text">
-            Après réactivation, vous devrez créer des instances individuelles
-            (avec numéros de série) pour ce produit.
-          </p>
-        </div>
-      </div>
-
-      <!-- Avertissement -->
-      <div class="warning-message">
-        <div class="icon-container">
-          <i class="fas fa-exclamation-triangle"></i>
-        </div>
-        <div class="message-content">
-          <p class="message-text">
-            <strong>Attention:</strong> Le produit redeviendra visible et disponible
-            pour les clients immédiatement après réactivation.
-          </p>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Pied du modal -->
-    <div class="modal-footer">
-      <button class="btn btn-cancel" (click)="closeReactivationModal()">
-        <i class="fas fa-times"></i>
-        Annuler
-      </button>
-      <button
-        class="btn btn-success"
-        (click)="reactiverProduit()"
-        [disabled]="produitReactivation.typeProduit === TypeProduit.EN_QUANTITE &&
-                    (quantiteReactivation === null || quantiteReactivation === undefined || quantiteReactivation < 0)"
-      >
-        <i class="fas fa-check"></i>
-        Réactiver le produit
-      </button>
-    </div>
-
-  </div>
-</div>
-
-<!-- Modale : Réservations associées au produit -->
-<div *ngIf="showReservationsModal && produitReservationsTarget"
-     class="modal-overlay"
-     (click)="fermerModalReservationsProduit()">
-  <div class="modal-content reservations-produit-modal" (click)="$event.stopPropagation()">
-
-    <!-- Header -->
-    <div class="modal-header">
-      <div class="header-title-group">
-        <h2>
-          <span class="material-symbols-outlined cl-dark">event_note</span>
-          Réservations — {{ produitReservationsTarget.nomProduit }}
-        </h2>
-        <div class="produit-meta">
-          Code : <code>{{ produitReservationsTarget.codeProduit }}</code> •
-          Stock dépôt actuel : <strong>{{ produitReservationsTarget.quantiteDisponible }}</strong>
-        </div>
-      </div>
-      <button type="button" class="btn-close" (click)="fermerModalReservationsProduit()">
-        ✕
-      </button>
-    </div>
-
-    <!-- Body -->
-    <div class="modal-body">
-
-      <!-- Résumé rapide -->
-      <div class="res-summary-bar" *ngIf="!isLoadingReservationsProduit">
-        <div class="summary-chip">
-          <span class="chip-label">Réservations actives / à venir</span>
-          <span class="chip-value">{{ statsReservationsProduit.nbAVenir }}</span>
-        </div>
-        <div class="summary-chip">
-          <span class="chip-label">Unités confirmées (à venir)</span>
-          <span class="chip-value">{{ statsReservationsProduit.quantiteConfirmeeAVenir }}</span>
-        </div>
-        <div class="summary-chip">
-          <span class="chip-label">Prochaine sortie</span>
-          <span class="chip-value">
-            {{ statsReservationsProduit.prochaineDate ? formatDate(statsReservationsProduit.prochaineDate) : 'Aucune' }}
-          </span>
-        </div>
-      </div>
-
-      <!-- Onglets Passé / Futur + Filtre statut -->
-      <div class="res-controls-bar">
-        <div class="res-tabs">
-          <button
-            type="button"
-            class="tab-btn"
-            [class.active]="ongletReservations === 'A_VENIR'"
-            (click)="ongletReservations = 'A_VENIR'">
-            <i class="fas fa-calendar-alt"></i>
-            En cours & À venir ({{ statsReservationsProduit.nbAVenir }})
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            [class.active]="ongletReservations === 'PASSEES'"
-            (click)="ongletReservations = 'PASSEES'">
-            <i class="fas fa-history"></i>
-            Déjà passées ({{ statsReservationsProduit.nbPassees }})
-          </button>
-          <button
-            type="button"
-            class="tab-btn"
-            [class.active]="ongletReservations === 'TOUTES'"
-            (click)="ongletReservations = 'TOUTES'">
-            Toutes ({{ lignesProduit.length }})
-          </button>
-        </div>
-
-        <select [(ngModel)]="filtreStatutResProduit" class="status-filter-select">
-          <option value="ACTIVES">Confirmées & Devis</option>
-          <option value="CONFIRME">Confirmées uniquement</option>
-          <option value="EN_ATTENTE">Devis en attente</option>
-          <option value="TOUS">Tous les statuts (incl. Annulées)</option>
+      <div class="filter-field">
+        <label>Catégorie</label>
+        <select [(ngModel)]="filterCategorie" (ngModelChange)="applyFilters()">
+          <option value="">Toutes les catégories</option>
+          <option *ngFor="let cat of categoriesList" [value]="cat">
+            {{ CategorieLabels[cat] }}
+          </option>
         </select>
       </div>
 
-      <!-- Chargement -->
-      <div *ngIf="isLoadingReservationsProduit" class="loading-box">
-        <div class="spinner"></div>
-        <p>Chargement des réservations...</p>
+      <div class="filter-field">
+        <label>Type de suivi</label>
+        <select [(ngModel)]="filterType" (ngModelChange)="applyFilters()">
+          <option value="">Tous les types</option>
+          <option *ngFor="let type of typesList" [value]="type">
+            {{ TypeProduitLabels[type] }}
+          </option>
+        </select>
       </div>
 
-      <!-- État vide -->
-      <div *ngIf="!isLoadingReservationsProduit && lignesProduitFiltrees.length === 0" class="empty-res-box">
-        <i class="fas fa-calendar-times"></i>
-        <p>Aucune réservation trouvée pour ce filtre.</p>
-      </div>
-
-      <!-- Tableau des réservations -->
-      <div *ngIf="!isLoadingReservationsProduit && lignesProduitFiltrees.length > 0" class="table-wrapper">
-        <table class="table res-produit-table">
-          <thead>
-          <tr>
-            <th>Réservation</th>
-            <th>Client</th>
-            <th>Période</th>
-            <th class="text-center">Quantité</th>
-            <th>Statut</th>
-            <th>Livraison / Séries</th>
-          </tr>
-          </thead>
-          <tbody>
-          <tr *ngFor="let ligne of lignesProduitFiltrees"
-              [class.row-today]="estEnCoursAujourdhui(ligne)"
-              [class.row-late]="estEnRetardRetour(ligne)">
-            <td>
-              <a class="ref-link" (click)="allerVersReservation(ligne.idReservation)">
-                {{ ligne.referenceReservation || ('#' + ligne.idReservation) }}
-              </a>
-              <div *ngIf="estEnCoursAujourdhui(ligne)" class="mini-tag tag-today">En cours</div>
-              <div *ngIf="estEnRetardRetour(ligne)" class="mini-tag tag-late">Retard retour</div>
-            </td>
-
-            <td>
-              <strong>{{ ligne.prenomClient }} {{ ligne.nomClient }}</strong>
-              <div *ngIf="ligne.emailClient" class="client-email">{{ ligne.emailClient }}</div>
-            </td>
-
-            <td>
-              <div>Du <strong>{{ formatDate(ligne.dateDebut) }}</strong></div>
-              <div>Au <strong>{{ formatDate(ligne.dateFin) }}</strong></div>
-            </td>
-
-            <td class="text-center">
-              <span class="qty-pill">{{ ligne.quantite }}</span>
-            </td>
-
-            <td>
-              <span class="badge"
-                    [ngClass]="{
-                      'badge-success': ligne.statutReservation === 'CONFIRME',
-                      'badge-warning': ligne.statutReservation === 'EN_ATTENTE',
-                      'badge-secondary': ligne.statutReservation === 'TERMINE',
-                      'badge-danger': ligne.statutReservation === 'ANNULE'
-                    }">
-                {{ getStatutReservationLabel(ligne.statutReservation) }}
-              </span>
-            </td>
-
-            <td>
-              <div class="livraison-statut">
-                <strong>{{ getStatutLivraisonLabel(ligne.statutLivraisonLigne) }}</strong>
-              </div>
-              <div *ngIf="ligne.titreLivraison" class="livraison-titre">
-                {{ ligne.titreLivraison }}
-              </div>
-              <div *ngIf="ligne.numerosSeries && ligne.numerosSeries.length > 0" class="serials-list">
-                <code *ngFor="let sn of ligne.numerosSeries">{{ sn }}</code>
-              </div>
-            </td>
-          </tr>
-          </tbody>
-        </table>
+      <div class="filter-field">
+        <label>Statut stock</label>
+        <select [(ngModel)]="filterStatut" (ngModelChange)="applyFilters()">
+          <option value="">Tous les statuts</option>
+          <option value="disponible">En stock</option>
+          <option value="critique">Stock critique</option>
+          <option value="rupture">Rupture de stock</option>
+          <option value="desactive">Désactivé</option>
+        </select>
       </div>
     </div>
 
-    <!-- Footer -->
-    <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" (click)="fermerModalReservationsProduit()">
-        Fermer
+    <!-- Barre de vérification de disponibilité sur période -->
+    <div class="period-availability-bar">
+      <div class="period-title">
+        <span class="material-symbols-outlined">date_range</span>
+        <div>
+          <strong>Disponibilité sur période</strong>
+          <small>Calculer le stock disponible et réservé entre deux dates</small>
+        </div>
+      </div>
+
+      <div class="period-controls">
+        <div class="quick-period-pills">
+          <button type="button" class="pill-btn" (click)="appliquerPeriodeRapide('aujourdhui')">
+            Aujourd'hui
+          </button>
+          <button type="button" class="pill-btn" (click)="appliquerPeriodeRapide('demain')">
+            Demain
+          </button>
+          <button type="button" class="pill-btn" (click)="appliquerPeriodeRapide('7jours')">
+            7 jours
+          </button>
+        </div>
+
+        <div class="period-inputs">
+          <input
+            type="date"
+            [min]="minDate"
+            [(ngModel)]="filterDateDebut"
+            title="Date de début" />
+          <span class="sep">→</span>
+          <input
+            type="date"
+            [min]="filterDateDebut || minDate"
+            [(ngModel)]="filterDateFin"
+            title="Date de fin" />
+
+          <button
+            type="button"
+            class="btn-verify-period"
+            (click)="applyDateFilter()"
+            [disabled]="isLoadingDisponibilite || !filterDateDebut || !filterDateFin">
+            <span class="material-symbols-outlined">event_available</span>
+            <span>{{ isLoadingDisponibilite ? 'Calcul...' : 'Vérifier' }}</span>
+          </button>
+
+          <button
+            *ngIf="produitsDisponibilite.length > 0"
+            type="button"
+            class="btn-clear-period"
+            (click)="resetDateFilter()"
+            title="Revenir au stock global">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       MESSAGE D'ERREUR ÉVENTUEL
+       ========================================== -->
+  <div *ngIf="errorMessage" class="alert-banner error">
+    <span class="material-symbols-outlined">error</span>
+    <span>{{ errorMessage }}</span>
+  </div>
+
+  <!-- ==========================================
+       TABLEAU DES PRODUITS
+       ========================================== -->
+  <section class="card table-card">
+    <div *ngIf="isLoading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Chargement du catalogue produits...</p>
+    </div>
+
+    <div *ngIf="!isLoading && paginatedProduits.length === 0" class="empty-state">
+      <span class="material-symbols-outlined">inventory_2</span>
+      <h3>Aucun produit trouvé</h3>
+      <p>Aucun article ne correspond à vos critères de recherche actuels.</p>
+      <button
+        *ngIf="hasActiveCatalogFilters()"
+        type="button"
+        class="btn-secondary"
+        (click)="resetFilters()">
+        Réinitialiser les filtres
       </button>
+    </div>
+
+    <div *ngIf="!isLoading && paginatedProduits.length > 0" class="table-responsive">
+      <table class="produits-table">
+        <thead>
+        <tr>
+          <th class="sortable" (click)="sortBy('codeProduit')">
+            Code
+            <span *ngIf="sortColumn === 'codeProduit'" class="sort-arrow">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th>Aperçu</th>
+          <th class="sortable" (click)="sortBy('nomProduit')">
+            Produit
+            <span *ngIf="sortColumn === 'nomProduit'" class="sort-arrow">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th class="sortable" (click)="sortBy('categorieProduit')">
+            Catégorie
+            <span *ngIf="sortColumn === 'categorieProduit'" class="sort-arrow">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th>Type</th>
+          <th class="sortable" (click)="sortBy('prixUnitaire')">
+            Prix / jour
+            <span *ngIf="sortColumn === 'prixUnitaire'" class="sort-arrow">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+          </th>
+          <th class="sortable" (click)="sortBy('quantiteDisponible')">
+            Stock
+            <span *ngIf="sortColumn === 'quantiteDisponible'" class="sort-arrow">
+                {{ sortDirection === 'asc' ? '▲' : '▼' }}
+              </span>
+            <span *ngIf="produitsDisponibilite.length === 0" class="th-sub">(Global)</span>
+            <span *ngIf="produitsDisponibilite.length > 0" class="th-sub period">
+                ({{ formatDate(filterDateDebut) }} - {{ formatDate(filterDateFin) }})
+              </span>
+          </th>
+          <th>Statut</th>
+          <th class="text-right">Actions</th>
+        </tr>
+        </thead>
+
+        <tbody>
+        <tr
+          *ngFor="let produit of paginatedProduits"
+          [class.desactive-row]="produit.statutProduit === StatutProduit.DESACTIVE">
+          <td>
+            <code class="code-pill">{{ produit.codeProduit }}</code>
+          </td>
+
+          <td>
+            <div class="product-thumb" (click)="showDetails(produit)" title="Voir les détails">
+              <img
+                *ngIf="produit.imageProduit"
+                [src]="variables.apiImg + produit.imageProduit"
+                [alt]="produit.nomProduit" />
+              <div *ngIf="!produit.imageProduit" class="no-image">
+                <span class="material-symbols-outlined">image</span>
+              </div>
+            </div>
+          </td>
+
+          <td>
+            <div class="product-name-cell">
+              <strong>{{ produit.nomProduit }}</strong>
+              <small *ngIf="produit.descriptionProduit" [title]="produit.descriptionProduit">
+                {{ produit.descriptionProduit | slice:0:38 }}{{ produit.descriptionProduit.length > 38 ? '...' : '' }}
+              </small>
+            </div>
+          </td>
+
+          <td>
+              <span class="cat-badge">
+                {{ CategorieLabels[produit.categorieProduit] }}
+              </span>
+          </td>
+
+          <td>
+              <span
+                class="type-badge"
+                [class.type-ref]="produit.typeProduit === TypeProduit.AVEC_REFERENCE"
+                [class.type-qty]="produit.typeProduit === TypeProduit.EN_QUANTITE">
+                {{ TypeProduitLabels[produit.typeProduit] }}
+              </span>
+          </td>
+
+          <td class="price-col">
+            <strong>{{ produit.prixUnitaire | number:'1.2-2' }}</strong>
+            <small>TND</small>
+          </td>
+
+          <td>
+            <ng-container *ngIf="produitsDisponibilite.length === 0; else withDateFilter">
+              <div class="stock-global-cell">
+                  <span class="stock-qty-badge" [ngClass]="getStockStatusClass(produit)">
+                    {{ produit.quantiteDisponible }}
+                  </span>
+                <small class="stock-init">/ {{ produit.quantiteInitial }}</small>
+              </div>
+            </ng-container>
+
+            <ng-template #withDateFilter>
+              <div class="stock-period-pills" *ngIf="getDisponibilitePourProduit(produit.idProduit) as dispo">
+                  <span class="p-chip dispo" title="Disponible sur la période">
+                    Dispo: <strong>{{ dispo.quantiteDisponible || 0 }}</strong>
+                  </span>
+                <span class="p-chip reserve" title="Réservé sur la période">
+                    Rés: <strong>{{ dispo.quantiteReservee || 0 }}</strong>
+                  </span>
+                <span class="p-chip total" title="Parc total">
+                    Tot: <strong>{{ dispo.quantiteTotale ?? produit.quantiteInitial }}</strong>
+                  </span>
+              </div>
+            </ng-template>
+          </td>
+
+          <td>
+              <span class="statut-badge" [ngClass]="getStockStatusClass(produit)">
+                {{ getStockStatusLabel(produit) }}
+              </span>
+          </td>
+
+          <td class="actions-col">
+            <div class="row-actions">
+              <button
+                type="button"
+                class="btn-icon btn-info"
+                (click)="showDetails(produit)"
+                title="Détails du produit">
+                <span class="material-symbols-outlined">visibility</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-icon btn-edit"
+                (click)="goToEdit(produit.idProduit)"
+                title="Modifier">
+                <span class="material-symbols-outlined">edit</span>
+              </button>
+
+              <button
+                *ngIf="produit.typeProduit === TypeProduit.AVEC_REFERENCE"
+                type="button"
+                class="btn-icon btn-instances"
+                (click)="goToInstances(produit)"
+                title="Gérer les instances (numéros de série)">
+                <span class="material-symbols-outlined">view_module</span>
+              </button>
+
+              <button
+                *ngIf="produit.typeProduit === TypeProduit.EN_QUANTITE"
+                type="button"
+                class="btn-icon btn-stock"
+                (click)="openAjustementModal(produit)"
+                title="Ajuster le stock">
+                <span class="material-symbols-outlined">tune</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-icon btn-history"
+                (click)="goToMouvements(produit.idProduit)"
+                title="Historique des mouvements">
+                <span class="material-symbols-outlined">bar_chart_4_bars</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-icon btn-reservations"
+                (click)="ouvrirModalReservationsProduit(produit)"
+                title="Voir les réservations de ce produit">
+                <span class="material-symbols-outlined">event_note</span>
+              </button>
+
+              <button
+                *ngIf="produit.statutProduit === StatutProduit.ACTIF"
+                type="button"
+                class="btn-icon btn-disable"
+                (click)="desactiverProduit(produit)"
+                title="Désactiver le produit">
+                <span class="material-symbols-outlined">toggle_off</span>
+              </button>
+
+              <button
+                *ngIf="produit.statutProduit !== StatutProduit.ACTIF"
+                type="button"
+                class="btn-icon btn-enable"
+                (click)="openReactivationModal(produit)"
+                title="Réactiver le produit">
+                <span class="material-symbols-outlined">toggle_on</span>
+              </button>
+
+              <button
+                type="button"
+                class="btn-icon btn-delete"
+                (click)="deleteProduit(produit)"
+                title="Supprimer définitivement">
+                <span class="material-symbols-outlined">delete</span>
+              </button>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div *ngIf="!isLoading && totalPages > 1" class="pagination-bar">
+      <div class="pagination-info">
+        Page <strong>{{ currentPage }}</strong> sur <strong>{{ totalPages }}</strong>
+        ({{ filteredProduits.length }} produit{{ filteredProduits.length > 1 ? 's' : '' }})
+      </div>
+
+      <div class="pagination-controls">
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage === 1"
+          (click)="goToPage(currentPage - 1)">
+          Précédent
+        </button>
+
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage === totalPages"
+          (click)="goToPage(currentPage + 1)">
+          Suivant
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       MODALE 1 : DÉTAILS DU PRODUIT
+       ========================================== -->
+  <div *ngIf="showDetailsModal && selectedProduit" class="modal-overlay" (click)="closeDetailsModal()">
+    <div class="modal-container modal-lg" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-box">
+            <span class="material-symbols-outlined">inventory_2</span>
+          </div>
+          <div>
+            <h2>{{ selectedProduit.nomProduit }}</h2>
+            <p>Code : <strong>{{ selectedProduit.codeProduit }}</strong></p>
+          </div>
+        </div>
+
+        <button type="button" class="btn-modal-close" (click)="closeDetailsModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="details-hero">
+          <div class="details-image-box">
+            <img
+              *ngIf="selectedProduit.imageProduit"
+              [src]="variables.apiImg + selectedProduit.imageProduit"
+              [alt]="selectedProduit.nomProduit" />
+            <div *ngIf="!selectedProduit.imageProduit" class="no-image-large">
+              <span class="material-symbols-outlined">image</span>
+              <span>Aucune image</span>
+            </div>
+          </div>
+
+          <div class="details-specs">
+            <div class="spec-badges">
+              <span class="cat-badge">{{ CategorieLabels[selectedProduit.categorieProduit] }}</span>
+              <span class="type-badge">{{ TypeProduitLabels[selectedProduit.typeProduit] }}</span>
+              <span class="statut-badge" [ngClass]="getStockStatusClass(selectedProduit)">
+                {{ getStockStatusLabel(selectedProduit) }}
+              </span>
+            </div>
+
+            <div class="spec-grid">
+              <div class="spec-item">
+                <span>Prix unitaire / jour</span>
+                <strong>{{ selectedProduit.prixUnitaire | number:'1.2-2' }} TND</strong>
+              </div>
+              <div class="spec-item">
+                <span>Stock disponible</span>
+                <strong>{{ selectedProduit.quantiteDisponible }} / {{ selectedProduit.quantiteInitial }}</strong>
+              </div>
+              <div class="spec-item">
+                <span>Seuil critique</span>
+                <strong>{{ selectedProduit.seuilCritique }}</strong>
+              </div>
+              <div class="spec-item">
+                <span>Maintenance requise</span>
+                <strong>{{ selectedProduit.maintenanceRequise ? 'Oui' : 'Non' }}</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="details-description">
+          <h4>Description</h4>
+          <p>{{ selectedProduit.descriptionProduit || 'Aucune description renseignée.' }}</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="closeDetailsModal()">
+          Fermer
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          (click)="closeDetailsModal(); goToEdit(selectedProduit.idProduit)">
+          <span class="material-symbols-outlined">edit</span>
+          <span>Modifier le produit</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODALE 2 : AJUSTEMENT DE STOCK (EN_QUANTITE)
+       ========================================== -->
+  <div *ngIf="showAjustementModal && produitAjustement" class="modal-overlay" (click)="closeAjustementModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-box">
+            <span class="material-symbols-outlined">tune</span>
+          </div>
+          <div>
+            <h2>Ajuster le stock</h2>
+            <p>Produit : <strong>{{ produitAjustement.nomProduit }}</strong></p>
+          </div>
+        </div>
+
+        <button type="button" class="btn-modal-close" (click)="closeAjustementModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form (ngSubmit)="submitAjustementStock()">
+        <div class="modal-body">
+          <div class="stock-comparison-banner">
+            <div>
+              <span>Stock actuel</span>
+              <strong>{{ produitAjustement.quantiteDisponible }}</strong>
+            </div>
+            <span class="material-symbols-outlined arrow">arrow_forward</span>
+            <div>
+              <span>Nouveau stock</span>
+              <strong>{{ nouvelleQuantite }}</strong>
+            </div>
+            <div
+              class="diff-pill"
+              [class.positive]="differenceAjustement > 0"
+              [class.negative]="differenceAjustement < 0">
+              {{ differenceAjustement > 0 ? '+' + differenceAjustement : differenceAjustement }}
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label>Nouvelle quantité disponible <span class="required">*</span></label>
+            <input
+              type="number"
+              name="nouvelleQuantite"
+              min="0"
+              required
+              [(ngModel)]="nouvelleQuantite" />
+          </div>
+
+          <div class="quick-presets">
+            <span>Ajustement rapide :</span>
+            <div class="preset-buttons">
+              <button type="button" class="preset-btn" (click)="ajusterQuantiteDelta(-5)">-5</button>
+              <button type="button" class="preset-btn" (click)="ajusterQuantiteDelta(-1)">-1</button>
+              <button type="button" class="preset-btn" (click)="ajusterQuantiteDelta(1)">+1</button>
+              <button type="button" class="preset-btn" (click)="ajusterQuantiteDelta(5)">+5</button>
+              <button type="button" class="preset-btn" (click)="ajusterQuantiteDelta(10)">+10</button>
+            </div>
+          </div>
+
+          <div class="form-field mt-1">
+            <label>Motif de l'ajustement <span class="required">*</span></label>
+            <textarea
+              name="motifAjustement"
+              rows="3"
+              required
+              placeholder="Ex: Réception nouveau lot fournisseur, casse constatée lors de l'inventaire..."
+              [(ngModel)]="motifAjustement"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" (click)="closeAjustementModal()">
+            Annuler
+          </button>
+          <button type="submit" class="btn-primary">
+            Valider l'ajustement
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODALE 3 : RÉACTIVER UN PRODUIT
+       ========================================== -->
+  <div *ngIf="showReactivationModal && produitReactivation" class="modal-overlay" (click)="closeReactivationModal()">
+    <div class="modal-container" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-box">
+            <span class="material-symbols-outlined">toggle_on</span>
+          </div>
+          <div>
+            <h2>Réactiver le produit</h2>
+            <p>Produit : <strong>{{ produitReactivation.nomProduit }}</strong></p>
+          </div>
+        </div>
+
+        <button type="button" class="btn-modal-close" (click)="closeReactivationModal()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <form (ngSubmit)="reactiverProduit()">
+        <div class="modal-body">
+          <p class="info-paragraph">
+            Ce produit redeviendra immédiatement visible et réservable sur le catalogue client.
+          </p>
+
+          <div *ngIf="produitReactivation.typeProduit === TypeProduit.EN_QUANTITE" class="form-field">
+            <label>Quantité disponible à la remise en ligne <span class="required">*</span></label>
+            <input
+              type="number"
+              name="quantiteReactivation"
+              min="0"
+              required
+              [(ngModel)]="quantiteReactivation" />
+          </div>
+
+          <div *ngIf="produitReactivation.typeProduit === TypeProduit.AVEC_REFERENCE" class="stock-comparison-banner">
+            <div>
+              <span>Instances disponibles conservées</span>
+              <strong>{{ produitReactivation.quantiteDisponible }} unité(s)</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" (click)="closeReactivationModal()">
+            Annuler
+          </button>
+          <button type="submit" class="btn-primary">
+            Réactiver le produit
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       MODALE 4 : RÉSERVATIONS DU PRODUIT
+       ========================================== -->
+  <div *ngIf="showReservationsModal && produitReservationsTarget" class="modal-overlay" (click)="fermerModalReservationsProduit()">
+    <div class="modal-container modal-xl" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div class="modal-icon-box">
+            <span class="material-symbols-outlined">event_note</span>
+          </div>
+          <div>
+            <h2>Réservations — {{ produitReservationsTarget.nomProduit }}</h2>
+            <p>Code : <strong>{{ produitReservationsTarget.codeProduit }}</strong></p>
+          </div>
+        </div>
+
+        <button type="button" class="btn-modal-close" (click)="fermerModalReservationsProduit()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Mini KPIs Réservations -->
+        <div class="res-mini-kpis">
+          <div class="mini-kpi">
+            <span>À venir / En cours</span>
+            <strong>{{ statsReservationsProduit.nbAVenir }}</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Unités confirmées à venir</span>
+            <strong>{{ statsReservationsProduit.quantiteConfirmeeAVenir }}</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Réservations passées</span>
+            <strong>{{ statsReservationsProduit.nbPassees }}</strong>
+          </div>
+          <div class="mini-kpi">
+            <span>Prochaine sortie</span>
+            <strong>{{ statsReservationsProduit.prochaineDate ? formatDate(statsReservationsProduit.prochaineDate) : 'Aucune' }}</strong>
+          </div>
+        </div>
+
+        <!-- Onglets & Filtre statut -->
+        <div class="res-modal-toolbar">
+          <div class="res-tabs">
+            <button
+              type="button"
+              class="res-tab"
+              [class.active]="ongletReservations === 'A_VENIR'"
+              (click)="ongletReservations = 'A_VENIR'">
+              À venir / En cours
+            </button>
+            <button
+              type="button"
+              class="res-tab"
+              [class.active]="ongletReservations === 'PASSEES'"
+              (click)="ongletReservations = 'PASSEES'">
+              Passées
+            </button>
+            <button
+              type="button"
+              class="res-tab"
+              [class.active]="ongletReservations === 'TOUTES'"
+              (click)="ongletReservations = 'TOUTES'">
+              Toutes
+            </button>
+          </div>
+
+          <select [(ngModel)]="filtreStatutResProduit" class="res-select">
+            <option value="ACTIVES">Actives (Confirmées / En attente)</option>
+            <option value="TOUS">Tous les statuts</option>
+            <option value="CONFIRME">Confirmées uniquement</option>
+            <option value="EN_ATTENTE">En attente</option>
+            <option value="TERMINE">Terminées</option>
+            <option value="ANNULE">Annulées</option>
+          </select>
+        </div>
+
+        <!-- Contenu liste réservations -->
+        <div *ngIf="isLoadingReservationsProduit" class="loading-state">
+          <div class="spinner"></div>
+          <p>Chargement des réservations...</p>
+        </div>
+
+        <div *ngIf="!isLoadingReservationsProduit && lignesProduitFiltrees.length === 0" class="empty-state">
+          <span class="material-symbols-outlined">event_busy</span>
+          <h3>Aucune réservation trouvée</h3>
+          <p>Aucune ligne de réservation ne correspond aux filtres sélectionnés.</p>
+        </div>
+
+        <div *ngIf="!isLoadingReservationsProduit && lignesProduitFiltrees.length > 0" class="table-responsive">
+          <table class="produits-table compact">
+            <thead>
+            <tr>
+              <th>Réservation</th>
+              <th>Client</th>
+              <th>Période</th>
+              <th>Quantité</th>
+              <th>Statut</th>
+              <th>Logistique</th>
+              <th class="text-right">Détail</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr
+              *ngFor="let ligne of lignesProduitFiltrees"
+              [class.highlight-today]="estEnCoursAujourdhui(ligne)"
+              [class.highlight-late]="estEnRetardRetour(ligne)">
+              <td>
+                <strong>{{ getReservationReference(ligne) }}</strong>
+                <span *ngIf="estEnCoursAujourdhui(ligne)" class="live-tag">En cours</span>
+                <span *ngIf="estEnRetardRetour(ligne)" class="late-tag">Retard retour</span>
+              </td>
+              <td>{{ getClientNomLigne(ligne) }}</td>
+              <td>
+                {{ formatDate(ligne.dateDebut) }} → {{ formatDate(ligne.dateFin) }}
+              </td>
+              <td>
+                <span class="code-pill">{{ ligne.quantite }}</span>
+              </td>
+              <td>
+                <span class="cat-badge">{{ getStatutReservationLabel(ligne.statutReservation) }}</span>
+              </td>
+              <td>
+                <span class="type-badge">{{ getStatutLivraisonLabel(ligne.statutLivraisonLigne) }}</span>
+              </td>
+              <td class="actions-col">
+                <button
+                  type="button"
+                  class="btn-icon btn-info"
+                  (click)="allerVersReservation(ligne.idReservation)"
+                  title="Ouvrir la réservation">
+                  <span class="material-symbols-outlined">open_in_new</span>
+                </button>
+              </td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="fermerModalReservationsProduit()">
+          Fermer
+        </button>
+      </div>
     </div>
   </div>
 </div>

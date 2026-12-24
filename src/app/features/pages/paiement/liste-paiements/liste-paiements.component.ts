@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { Component, DestroyRef, HostListener, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -53,7 +53,6 @@ export interface GroupePaiementsReservationAdmin {
   styleUrls: ['./liste-paiements.component.scss']
 })
 export class ListePaiementsComponent implements OnInit {
-
   paiements: PaiementResponseDto[] = [];
   paiementsFiltres: PaiementResponseDto[] = [];
 
@@ -65,11 +64,13 @@ export class ListePaiementsComponent implements OnInit {
   filtreMontantMax: number | null = null;
   filtreDateDebut: string = '';
   filtreDateFin: string = '';
+  periodeFiltreeActive: boolean = false;
 
   // Tri (groupé par réservation par défaut)
   triSelectionne: TriPaiementAdminOption = 'reservation-desc';
 
   loading: boolean = false;
+  isRefreshing: boolean = false;
   erreur: string | null = null;
 
   page: number = 1;
@@ -82,7 +83,14 @@ export class ListePaiementsComponent implements OnInit {
   readonly ModePaiement = ModePaiement;
   readonly modePaiementLabels = ModePaiementLabels;
 
-  // Modal détails
+  readonly motifsRefusRapides: string[] = [
+    'Capture de preuve illisible ou incomplète',
+    'Montant versé non conforme au paiement déclaré',
+    'Référence de transaction introuvable',
+    'Virement bancaire non encore crédité'
+  ];
+
+  // Modal détails & Lightbox
   showModalDetails: boolean = false;
   paiementDetails: PaiementResponseDto | null = null;
   showCaptureModal: boolean = false;
@@ -103,6 +111,21 @@ export class ListePaiementsComponent implements OnInit {
     private actionSensibleService: ActionSensibleService
   ) {}
 
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showCaptureModal) {
+      this.showCaptureModal = false;
+      return;
+    }
+    if (this.showModalRefus) {
+      this.fermerModalRefus();
+      return;
+    }
+    if (this.showModalDetails) {
+      this.fermerModalDetails();
+    }
+  }
+
   ngOnInit(): void {
     this.chargerPaiements();
 
@@ -110,7 +133,7 @@ export class ListePaiementsComponent implements OnInit {
       .onModuleUpdate('PAIEMENT')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((event) => {
-        if (!this.showModalRefus) {
+        if (!this.showModalRefus && !this.showCaptureModal) {
           this.chargerPaiements(true);
         }
         if (event.message) {
@@ -119,40 +142,112 @@ export class ListePaiementsComponent implements OnInit {
       });
   }
 
+  // ==================== INDICATEURS KPI ====================
+  get nombreTotalPaiements(): number {
+    return this.paiements.length;
+  }
+
+  get montantTotalTransactions(): number {
+    return this.paiements.reduce((sum, p) => sum + (p.montantPaiement || 0), 0);
+  }
+
+  get nombreEnAttente(): number {
+    return this.paiements.filter(p => p.statutPaiement === StatutPaiement.EN_ATTENTE).length;
+  }
+
+  get montantEnAttente(): number {
+    return this.paiements
+      .filter(p => p.statutPaiement === StatutPaiement.EN_ATTENTE)
+      .reduce((sum, p) => sum + (p.montantPaiement || 0), 0);
+  }
+
+  get nombreValides(): number {
+    return this.paiements.filter(p => p.statutPaiement === StatutPaiement.VALIDE).length;
+  }
+
+  get montantTotalValide(): number {
+    return this.paiements
+      .filter(p => p.statutPaiement === StatutPaiement.VALIDE)
+      .reduce((sum, p) => sum + (p.montantPaiement || 0), 0);
+  }
+
+  get nombreRefuses(): number {
+    return this.paiements.filter(p => p.statutPaiement === StatutPaiement.REFUSE).length;
+  }
+
+  get montantTotalRefuse(): number {
+    return this.paiements
+      .filter(p => p.statutPaiement === StatutPaiement.REFUSE)
+      .reduce((sum, p) => sum + (p.montantPaiement || 0), 0);
+  }
+
   // ==================== CHARGEMENT ====================
   chargerPaiements(silent: boolean = false): void {
     if (!silent) {
       this.loading = true;
+    } else {
+      this.isRefreshing = true;
     }
     this.erreur = null;
 
-    this.paiementService.getAllPaiements().subscribe({
+    const requete$ =
+      this.periodeFiltreeActive && this.filtreDateDebut && this.filtreDateFin
+        ? this.paiementService.getPaiementsByPeriode(
+          new Date(this.filtreDateDebut + 'T00:00:00'),
+          new Date(this.filtreDateFin + 'T23:59:59')
+        )
+        : this.paiementService.getAllPaiements();
+
+    requete$.subscribe({
       next: (data) => {
-        this.paiements = data;
+        this.paiements = data || [];
         this.appliquerFiltres();
+        if (this.paiementDetails) {
+          const misAJour = this.paiements.find(
+            p => p.idPaiement === this.paiementDetails!.idPaiement
+          );
+          if (misAJour) {
+            this.paiementDetails = misAJour;
+          }
+        }
         this.loading = false;
+        this.isRefreshing = false;
       },
       error: (error) => {
         console.error('Erreur lors du chargement des paiements:', error);
-        this.erreur = 'Impossible de charger les paiements';
+        if (!silent) {
+          this.erreur = 'Impossible de charger les paiements.';
+        }
         this.loading = false;
+        this.isRefreshing = false;
       }
     });
   }
 
+  filtrerParStatutRapide(statut: StatutPaiement | 'TOUS'): void {
+    if (this.filtreStatut === statut && statut !== 'TOUS') {
+      this.filtreStatut = 'TOUS';
+    } else {
+      this.filtreStatut = statut;
+    }
+    this.onFiltreChange();
+  }
+
   chargerPaiementsEnAttente(): void {
     this.loading = true;
+    this.erreur = null;
+    this.periodeFiltreeActive = false;
     this.filtreStatut = StatutPaiement.EN_ATTENTE;
 
     this.paiementService.getPaiementsEnAttente().subscribe({
       next: (data) => {
-        this.paiements = data;
+        this.paiements = data || [];
         this.appliquerFiltres();
         this.loading = false;
       },
       error: (error) => {
         console.error('Erreur:', error);
-        this.erreur = 'Impossible de charger les paiements en attente';
+        this.erreur = 'Impossible de charger les paiements en attente.';
         this.loading = false;
       }
     });
@@ -167,22 +262,39 @@ export class ListePaiementsComponent implements OnInit {
       return;
     }
 
+    if (this.filtreDateDebut > this.filtreDateFin) {
+      this.notificationService.show({
+        message: 'La date de début doit être antérieure ou égale à la date de fin.',
+        type: 'warning'
+      });
+      return;
+    }
+
     this.loading = true;
+    this.erreur = null;
+    this.periodeFiltreeActive = true;
     const dateDebut = new Date(this.filtreDateDebut + 'T00:00:00');
     const dateFin = new Date(this.filtreDateFin + 'T23:59:59');
 
     this.paiementService.getPaiementsByPeriode(dateDebut, dateFin).subscribe({
       next: (data) => {
-        this.paiements = data;
+        this.paiements = data || [];
         this.appliquerFiltres();
         this.loading = false;
       },
       error: (error) => {
         console.error('Erreur:', error);
-        this.erreur = 'Impossible de charger les paiements pour cette période';
+        this.erreur = 'Impossible de charger les paiements pour cette période.';
         this.loading = false;
       }
     });
+  }
+
+  effacerFiltrePeriode(): void {
+    this.filtreDateDebut = '';
+    this.filtreDateFin = '';
+    this.periodeFiltreeActive = false;
+    this.chargerPaiements();
   }
 
   // ==================== FILTRAGE & TRI ====================
@@ -203,7 +315,8 @@ export class ListePaiementsComponent implements OnInit {
         p.codePaiement.toLowerCase().includes(recherche) ||
         p.referenceReservation.toLowerCase().includes(recherche) ||
         `${p.prenomClient} ${p.nomClient}`.toLowerCase().includes(recherche) ||
-        (p.emailClient && p.emailClient.toLowerCase().includes(recherche))
+        (p.emailClient && p.emailClient.toLowerCase().includes(recherche)) ||
+        (p.referenceExterne && p.referenceExterne.toLowerCase().includes(recherche))
       );
     }
 
@@ -259,13 +372,15 @@ export class ListePaiementsComponent implements OnInit {
   basculerTriRapide(categorie: 'reservation' | 'date' | 'montant' | 'client'): void {
     switch (categorie) {
       case 'reservation':
-        this.triSelectionne = this.triSelectionne === 'reservation-desc' ? 'reservation-asc' : 'reservation-desc';
+        this.triSelectionne =
+          this.triSelectionne === 'reservation-desc' ? 'reservation-asc' : 'reservation-desc';
         break;
       case 'date':
         this.triSelectionne = this.triSelectionne === 'date-desc' ? 'date-asc' : 'date-desc';
         break;
       case 'montant':
-        this.triSelectionne = this.triSelectionne === 'montant-desc' ? 'montant-asc' : 'montant-desc';
+        this.triSelectionne =
+          this.triSelectionne === 'montant-desc' ? 'montant-asc' : 'montant-desc';
         break;
       case 'client':
         this.triSelectionne = 'client-asc';
@@ -291,6 +406,7 @@ export class ListePaiementsComponent implements OnInit {
     this.filtreMontantMax = null;
     this.filtreDateDebut = '';
     this.filtreDateFin = '';
+    this.periodeFiltreeActive = false;
     this.triSelectionne = 'reservation-desc';
     this.chargerPaiements();
   }
@@ -357,6 +473,15 @@ export class ListePaiementsComponent implements OnInit {
     return Math.ceil(this.paiementsFiltres.length / this.pageSize);
   }
 
+  get pagesVisibles(): number[] {
+    const total = this.nombrePages;
+    if (total <= 5) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    const debut = Math.max(1, Math.min(this.page - 2, total - 4));
+    return Array.from({ length: 5 }, (_, i) => debut + i);
+  }
+
   changerPage(page: number): void {
     if (page >= 1 && page <= this.nombrePages) {
       this.page = page;
@@ -368,35 +493,44 @@ export class ListePaiementsComponent implements OnInit {
     const confirmed = await this.confirmationService.confirm({
       title: 'Validation du paiement',
       message: `Confirmer la validation du paiement <strong>${paiement.codePaiement}</strong> de <strong>${formatMontantTND(paiement.montantPaiement)}</strong> ?`,
-      confirmText: 'Valider',
+      confirmText: 'Valider le paiement',
       cancelText: 'Annuler',
       type: 'info'
     });
 
     if (!confirmed) return;
 
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour valider le paiement ${paiement.codePaiement} (${formatMontantTND(paiement.montantPaiement)}) :`,
-      (headers) => this.paiementService.validerPaiement(paiement.idPaiement, headers)
-    ).subscribe({
-      next: () => {
-        this.notificationService.success('Paiement validé avec succès.');
-        this.chargerPaiements();
-      },
-      error: (error) => {
-        console.error('Erreur lors de la validation:', error);
-        this.notificationService.error(
-          error.error?.message || 'Erreur lors de la validation du paiement'
-        );
-      }
-    });
+    this.actionSensibleService
+      .executer(
+        'Vérification de sécurité',
+        `Saisissez votre mot de passe pour valider le paiement ${paiement.codePaiement} (${formatMontantTND(paiement.montantPaiement)}) :`,
+        (headers) => this.paiementService.validerPaiement(paiement.idPaiement, headers)
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.success('Paiement validé avec succès.');
+          if (this.showModalDetails && this.paiementDetails?.idPaiement === paiement.idPaiement) {
+            this.fermerModalDetails();
+          }
+          this.chargerPaiements();
+        },
+        error: (error) => {
+          console.error('Erreur lors de la validation:', error);
+          this.notificationService.error(
+            error.error?.message || 'Erreur lors de la validation du paiement'
+          );
+        }
+      });
   }
 
   ouvrirModalRefus(paiement: PaiementResponseDto): void {
     this.paiementARefuser = paiement;
     this.motifRefus = '';
     this.showModalRefus = true;
+  }
+
+  appliquerMotifRapide(motif: string): void {
+    this.motifRefus = motif;
   }
 
   fermerModalRefus(): void {
@@ -419,23 +553,28 @@ export class ListePaiementsComponent implements OnInit {
     const paiement = this.paiementARefuser;
     const motif = this.motifRefus.trim();
 
-    this.actionSensibleService.executer(
-      'Vérification de sécurité',
-      `Saisissez votre mot de passe pour refuser le paiement ${paiement.codePaiement} :`,
-      (headers) => this.paiementService.refuserPaiement(paiement.idPaiement, motif, headers)
-    ).subscribe({
-      next: () => {
-        this.notificationService.success('Paiement refusé avec succès.');
-        this.fermerModalRefus();
-        this.chargerPaiements();
-      },
-      error: (error) => {
-        console.error('Erreur lors du refus:', error);
-        this.notificationService.error(
-          error.error?.message || 'Erreur lors du refus du paiement'
-        );
-      }
-    });
+    this.actionSensibleService
+      .executer(
+        'Vérification de sécurité',
+        `Saisissez votre mot de passe pour refuser le paiement ${paiement.codePaiement} :`,
+        (headers) => this.paiementService.refuserPaiement(paiement.idPaiement, motif, headers)
+      )
+      .subscribe({
+        next: () => {
+          this.notificationService.success('Paiement refusé avec succès.');
+          this.fermerModalRefus();
+          if (this.showModalDetails && this.paiementDetails?.idPaiement === paiement.idPaiement) {
+            this.fermerModalDetails();
+          }
+          this.chargerPaiements();
+        },
+        error: (error) => {
+          console.error('Erreur lors du refus:', error);
+          this.notificationService.error(
+            error.error?.message || 'Erreur lors du refus du paiement'
+          );
+        }
+      });
   }
 
   ouvrirModalDetails(paiement: PaiementResponseDto): void {

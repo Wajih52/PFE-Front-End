@@ -1,17 +1,23 @@
-// src/app/components/manage-user-roles-modal/manage-user-roles-modal.component.ts
-
-import {Component, OnInit, Input, Output, EventEmitter, inject} from '@angular/core';
+import { Component, OnInit, Input, Output, EventEmitter, HostListener, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin } from 'rxjs';
+import {
+  LucideAngularModule,
+  FileUser,
+  ShieldCheck,
+  Plus,
+  Trash2
+} from 'lucide-angular';
 import { UtilisateurRoleService } from '../../../../services/utilisateur-role.service';
 import { UtilisateurRoleResponse } from '../../../../core/models/utilisateur-role-response.model';
 import { RoleResponse } from '../../../../core/models';
-import {ConfirmationService} from '../../../../core/services/confirmation.service';
+import { ConfirmationService } from '../../../../core/services/confirmation.service';
 
 @Component({
   selector: 'app-manage-user-roles-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, LucideAngularModule],
   templateUrl: './manage-user-roles-modal.component.html',
   styleUrls: ['./manage-user-roles-modal.component.scss']
 })
@@ -21,105 +27,80 @@ export class ManageUserRolesModalComponent implements OnInit {
   @Output() close = new EventEmitter<void>();
   @Output() rolesUpdated = new EventEmitter<void>();
 
+  private utilisateurRoleService = inject(UtilisateurRoleService);
+  private confirmationService = inject(ConfirmationService);
+
+  readonly FileUser = FileUser;
+  readonly ShieldCheck = ShieldCheck;
+  readonly Plus = Plus;
+  readonly Trash2 = Trash2;
+
   isVisible = false;
   isLoading = false;
 
-  // Données
   utilisateurRoles: UtilisateurRoleResponse[] = [];
   allRolesDisponibles: RoleResponse[] = [];
   rolesNonAttribues: RoleResponse[] = [];
 
-  // Formulaire d'ajout
   selectedRoleIdToAdd: number | null = null;
-
-  // Messages
   errorMessage = '';
   successMessage = '';
-  private confirmationService = inject(ConfirmationService);
 
-  constructor(private utilisateurRoleService: UtilisateurRoleService) {}
+  ngOnInit(): void {}
 
-  ngOnInit(): void {
-
+  @HostListener('document:keydown.escape')
+  onEscapePress(): void {
+    if (this.isVisible) {
+      this.closeModal();
+    }
   }
 
-  /**
-   * Ouvre le modal
-   */
   open(): void {
-    console.log('utilisateurId:', this.utilisateurId);
-    console.log('utilisateurPseudo:', this.utilisateurPseudo);
-
-    // Vérification avant d'ouvrir
-    if (!this.utilisateurId) {
-      console.error('Impossible d\'ouvrir le modal : utilisateurId est null/undefined');
-      return;
-    }
-
     this.isVisible = true;
+    this.selectedRoleIdToAdd = null;
+    this.clearMessages();
     this.loadData();
   }
 
-  /**
-   * Ferme le modal
-   */
   closeModal(): void {
     this.isVisible = false;
-    this.clearMessages();
-    this.utilisateurRoles = [];
-    this.rolesNonAttribues = [];
     this.selectedRoleIdToAdd = null;
+    this.clearMessages();
     this.close.emit();
   }
 
-  /**
-   * Charge les données initiales
-   */
   loadData(): void {
-
-    if (!this.utilisateurId) {
-      this.errorMessage = 'Erreur : ID utilisateur manquant';
-      return;
-    }
+    if (!this.utilisateurId) return;
 
     this.isLoading = true;
-    this.clearMessages();
-
-    // Charger en parallèle les rôles de l'utilisateur et tous les rôles disponibles
-    Promise.all([
-      this.utilisateurRoleService.getRolesWithDetailsByUtilisateur(this.utilisateurId).toPromise(),
-      this.utilisateurRoleService.getAllRolesDisponibles().toPromise()
-    ])
-      .then(([userRoles, allRoles]) => {
+    forkJoin({
+      userRoles: this.utilisateurRoleService.getRolesWithDetailsByUtilisateur(this.utilisateurId),
+      allRoles: this.utilisateurRoleService.getAllRolesDisponibles()
+    }).subscribe({
+      next: ({ userRoles, allRoles }) => {
         this.utilisateurRoles = userRoles || [];
         this.allRolesDisponibles = allRoles || [];
         this.updateRolesNonAttribues();
-      })
-      .catch(error => {
-        this.errorMessage = 'Erreur lors du chargement des données';
-        console.error('Erreur:', error);
-      })
-      .finally(() => {
         this.isLoading = false;
-      });
+      },
+      error: (error) => {
+        this.errorMessage = error.error?.message || 'Erreur lors du chargement des rôles';
+        console.error('Erreur chargement rôles:', error);
+        this.isLoading = false;
+      }
+    });
   }
 
-  /**
-   * Met à jour la liste des rôles non encore attribués à l'utilisateur
-   */
   updateRolesNonAttribues(): void {
     const rolesAttribuesIds = this.utilisateurRoles.map(ur => ur.idRole);
     this.rolesNonAttribues = this.allRolesDisponibles.filter(
-      role => !rolesAttribuesIds.includes(role.id)
+      role => !rolesAttribuesIds.includes(role.id) && role.active !== false
     );
   }
 
-  /**
-   * Ajoute un rôle à l'utilisateur
-   */
   addRole(): void {
     if (!this.selectedRoleIdToAdd) {
-      this.errorMessage = 'Veuillez sélectionner un rôle';
+      this.errorMessage = 'Veuillez sélectionner un rôle à attribuer';
       return;
     }
 
@@ -127,33 +108,30 @@ export class ManageUserRolesModalComponent implements OnInit {
     this.clearMessages();
 
     this.utilisateurRoleService
-      .addRoleToUtilisateur(this.utilisateurId, this.selectedRoleIdToAdd)
+      .addRoleToUtilisateur(this.utilisateurId, Number(this.selectedRoleIdToAdd))
       .subscribe({
         next: () => {
-          this.successMessage = 'Rôle ajouté avec succès';
+          this.successMessage = 'Rôle attribué avec succès';
           this.selectedRoleIdToAdd = null;
           this.loadData();
           this.rolesUpdated.emit();
         },
         error: (error) => {
-          this.errorMessage = error.error?.message || 'Erreur lors de l\'ajout du rôle';
+          this.errorMessage = error.error?.message || 'Erreur lors de l\'attribution du rôle';
           this.isLoading = false;
         }
       });
   }
 
-  /**
-   * Supprime un rôle de l'utilisateur (avec confirmation)
-   */
   async deleteRole(utilisateurRole: UtilisateurRoleResponse): Promise<void> {
     if (this.utilisateurRoles.length <= 1) {
-      this.errorMessage = 'L\'utilisateur doit avoir au moins un rôle';
+      this.errorMessage = 'L\'utilisateur doit conserver au moins un rôle';
       return;
     }
 
     const confirmed = await this.confirmationService.confirm({
       title: 'Retirer le rôle',
-      message: `Êtes-vous sûr de vouloir retirer le rôle <strong>"${utilisateurRole.nomRole}"</strong> ?`,
+      message: `Êtes-vous sûr de vouloir retirer le rôle <strong>"${utilisateurRole.nomRole}"</strong> à <strong>${this.utilisateurPseudo}</strong> ?`,
       confirmText: 'Retirer',
       cancelText: 'Annuler',
       type: 'danger'
@@ -163,11 +141,12 @@ export class ManageUserRolesModalComponent implements OnInit {
 
     this.isLoading = true;
     this.clearMessages();
+
     this.utilisateurRoleService
       .deleteUtilisateurRole(utilisateurRole.idUtilisateurRole)
       .subscribe({
         next: () => {
-          this.successMessage = 'Rôle supprimé avec succès';
+          this.successMessage = 'Rôle retiré avec succès';
           this.loadData();
           this.rolesUpdated.emit();
         },
@@ -178,10 +157,17 @@ export class ManageUserRolesModalComponent implements OnInit {
       });
   }
 
-  /**
-   * Formate la date pour l'affichage
-   */
+  getRoleBadgeClass(nomRole: string): string {
+    const role = (nomRole || '').toUpperCase();
+    if (role === 'ADMIN') return 'role-admin';
+    if (role === 'CLIENT') return 'role-client';
+    if (role === 'EMPLOYE') return 'role-employe';
+    if (role === 'MANAGER') return 'role-manager';
+    return 'role-custom';
+  }
+
   formatDate(dateString: string): string {
+    if (!dateString) return '—';
     const date = new Date(dateString);
     return date.toLocaleDateString('fr-FR', {
       day: '2-digit',
@@ -192,9 +178,6 @@ export class ManageUserRolesModalComponent implements OnInit {
     });
   }
 
-  /**
-   * Efface les messages d'erreur et de succès
-   */
   clearMessages(): void {
     this.errorMessage = '';
     this.successMessage = '';

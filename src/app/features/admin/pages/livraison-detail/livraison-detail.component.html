@@ -1,542 +1,772 @@
-<!-- livraison-detail.component.html -->
+<div class="livraison-detail-container">
+  <!-- ==================== EN-TÊTE ==================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <button
+        type="button"
+        class="btn-back"
+        (click)="retourListe()"
+        title="Retour à la liste des livraisons"
+      >
+        <span class="material-symbols-outlined">arrow_back</span>
+      </button>
 
-<div class="detail-container">
-  <!-- En-tête -->
-  <div class="page-header">
-    @if(peutModifier()){
-    <button class="btn-back" (click)="retourListe()">
-      <i class="bi bi-arrow-left"></i>
-    </button>
-    }
-    <div class="header-title">
-      @if (livraison()) {
-        <h2><span class="material-symbols-outlined md-48 cl-dark">local_shipping</span> {{ livraison()!.titreLivraison }}</h2>
-        <p><i class="bi bi-hash"></i>Livraison {{ livraison()!.idLivraison }}</p>
-      }
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">local_shipping</span>
+      </div>
+
+      <div class="header-info">
+        @if (livraison()) {
+          <div class="meta-chips-row">
+            <span class="id-chip">N°{{ livraison()!.idLivraison }}</span>
+
+            @if (peutModifier()) {
+              <a
+                class="ref-res-chip"
+                [routerLink]="['/admin/reservations']"
+                [queryParams]="{ search: livraison()!.referenceReservation }"
+                title="Ouvrir la réservation associée"
+              >
+                <span class="material-symbols-outlined">event_note</span>
+                <span>{{ livraison()!.referenceReservation }}</span>
+              </a>
+            } @else {
+              <span class="ref-res-chip static">
+                <span class="material-symbols-outlined">event_note</span>
+                <span>{{ livraison()!.referenceReservation }}</span>
+              </span>
+            }
+
+            <span class="status-badge" [ngClass]="getStatutBadgeClass(livraison()!.statutLivraison)">
+              <span class="material-symbols-outlined">
+                {{ getStatutIcon(livraison()!.statutLivraison) }}
+              </span>
+              <span>{{ statutLabels[livraison()!.statutLivraison] }}</span>
+            </span>
+          </div>
+
+          <h1>{{ livraison()!.titreLivraison }}</h1>
+
+          <p class="subtitle">
+            <span class="sub-item">
+              <span class="material-symbols-outlined">calendar_today</span>
+              {{ formatDate(livraison()!.dateLivraison) }} à {{ formatHeure(livraison()!.heureLivraison) }}
+            </span>
+            <span class="sub-sep">•</span>
+            <span class="sub-item">
+              <span class="material-symbols-outlined">location_on</span>
+              {{ livraison()!.adresseLivraison }}
+            </span>
+          </p>
+        } @else {
+          <h1>Détails de la livraison</h1>
+          <p class="subtitle">Suivi logistique, matériel affecté et équipe terrain</p>
+        }
+      </div>
     </div>
-    @if (peutModifier()){
-    <button
-      class="btn-edit"
-      [routerLink]="['/admin/livraisons', livraison()!.idLivraison, 'edit']" >
-      <i class="bi bi-pencil-square me-2"></i>
-      Modifier
-    </button>
-      }
 
     @if (livraison()) {
-      <div class="action-buttons">
+      <div class="header-actions">
+        @if (peutModifier() && canModifier(livraison()!)) {
+          <button
+            type="button"
+            class="btn-header-ghost"
+            [routerLink]="['/admin/livraisons', livraison()!.idLivraison, 'edit']"
+            title="Modifier les informations de la tournée"
+          >
+            <span class="material-symbols-outlined">edit</span>
+            <span>Modifier</span>
+          </button>
+        }
+
         @if (canMarquerEnCoursFunc(livraison()!)) {
           <button
-            class="btn-action btn-primary"
+            type="button"
+            class="btn-header-info"
             (click)="marquerEnCours()"
-            [disabled]="isActionEnCours('marquer-en-cours')">
-            <i class="bi bi-play-circle"></i>
+            [disabled]="isActionEnCours('marquer-en-cours')"
+          >
+            <span class="material-symbols-outlined">play_arrow</span>
             <span>Marquer en cours</span>
           </button>
         }
+
         @if (canMarquerLivreeFunc(livraison()!)) {
           <button
             type="button"
-            class="btn-action btn-success"
+            class="btn-header-success"
             (click)="marquerLivree()"
-            [disabled]="isActionEnCours('marquer-livree') || isActionEnCours('lignes-batch')">
-            <i class="bi bi-check-circle"></i>
+            [disabled]="isActionEnCours('marquer-livree') || isActionEnCours('lignes-batch')"
+          >
+            <span class="material-symbols-outlined">check_circle</span>
             <span>Marquer livrée</span>
           </button>
         }
+
         @if (canMarquerEnRetourFunc(livraison()!)) {
           <button
             type="button"
-            class="btn-action btn-warning"
+            class="btn-header-warning"
             (click)="marquerEnRetour()"
-            [disabled]="isActionEnCours('marquer-en-retour') || isActionEnCours('lignes-retour-batch')">
-            <i class="bi bi-arrow-return-left"></i>
+            [disabled]="isActionEnCours('marquer-en-retour') || isActionEnCours('lignes-retour-batch')"
+          >
+            <span class="material-symbols-outlined">assignment_return</span>
             <span>Commencer le retour</span>
           </button>
         }
+
         <button
-          class="btn-action btn-secondary"
-          (click)="telechargerBonLivraison()">
-          <i class="bi bi-file-pdf"></i>
+          type="button"
+          class="btn-header-gold"
+          (click)="telechargerBonLivraison()"
+          title="Télécharger le Bon de Livraison officiel (PDF)"
+        >
+          <span class="material-symbols-outlined">picture_as_pdf</span>
           <span>Bon de livraison</span>
         </button>
       </div>
     }
-  </div>
+  </header>
 
-  <!-- Messages -->
-  @if (successMessage()) {
-    <div class="alert alert-success">
-      <i class="bi bi-check-circle"></i>
-      <span>{{ successMessage() }}</span>
-      <button class="btn-close" (click)="successMessage.set('')">×</button>
-    </div>
-  }
-
-  @if (errorMessage()) {
-    <div class="alert alert-danger">
-      <i class="bi bi-exclamation-triangle"></i>
-      <span>{{ errorMessage() }}</span>
-      <button class="btn-close" (click)="errorMessage.set('')">×</button>
-    </div>
-  }
-
-  <!-- Chargement -->
+  <!-- ==================== ÉTAT CHARGEMENT ==================== -->
   @if (isLoading()) {
-    <div class="loading-container">
-      <div class="spinner"></div>
-      <p>Chargement des détails...</p>
+    <div class="state-card">
+      <div class="spinner-gold"></div>
+      <p>Chargement des détails de la livraison...</p>
     </div>
-  }
-
-  <!-- Contenu principal -->
-  @if (!isLoading() && livraison()) {
-
-    <!-- Carte 1: Informations de Livraison -->
-    <div class="info-card">
-      <div class="card-header header-primary">
-        <h5><i class="bi bi-info-circle"></i> Informations de Livraison</h5>
+  } @else if (errorMessage()) {
+    <!-- ==================== ÉTAT ERREUR ==================== -->
+    <div class="state-card error">
+      <span class="material-symbols-outlined state-icon">error</span>
+      <h3>Impossible d'afficher la livraison</h3>
+      <p>{{ errorMessage() }}</p>
+      <div class="state-actions">
+        <button type="button" class="btn-header-ghost dark" (click)="retourListe()">
+          <span class="material-symbols-outlined">arrow_back</span>
+          <span>Retour à la liste</span>
+        </button>
+        <button type="button" class="btn-header-gold" (click)="chargerLivraison()">
+          <span class="material-symbols-outlined">refresh</span>
+          <span>Réessayer</span>
+        </button>
       </div>
-      <div class="card-body">
-        <div class="info-grid">
-          <div class="info-item">
-            <label>Date & Heure</label>
-            <div class="value">
-              <i class="bi bi-calendar3"></i>
-              {{ formatDateHeure(livraison()!.dateLivraison, livraison()!.heureLivraison) }}
+    </div>
+  } @else if (livraison()) {
+    <!-- ==================== FRISE DE PROGRESSION LOGISTIQUE ==================== -->
+    @if (livraison()!.statutLivraison === 'ANNULEE') {
+      <div class="cancelled-banner">
+        <span class="material-symbols-outlined">cancel</span>
+        <div>
+          <strong>Livraison annulée</strong>
+          <p>Cette tournée a été annulée. Aucune opération logistique supplémentaire n'est requise.</p>
+        </div>
+      </div>
+    } @else {
+      <section class="workflow-stepper-card">
+        <div class="stepper-track">
+          @for (step of etapesWorkflow(); track step.key; let last = $last) {
+            <div class="step-item" [ngClass]="'step-' + step.state">
+              <div class="step-circle">
+                <span class="material-symbols-outlined">
+                  {{ step.state === 'done' ? 'check' : step.icon }}
+                </span>
+              </div>
+              <span class="step-label">{{ step.label }}</span>
             </div>
-          </div>
+            @if (!last) {
+              <div class="step-connector" [class.filled]="step.state === 'done'"></div>
+            }
+          }
+        </div>
+      </section>
+    }
 
-          <div class="info-item">
-            <label>Statut</label>
-            <div class="value">
-              <span [class]="'badge badge-' + livraison()!.statutLivraison.toLowerCase()">
-                {{ statutLabels[livraison()!.statutLivraison] }}
+    <!-- ==================== GRILLE PRINCIPALE 2 COLONNES ==================== -->
+    <div class="detail-layout-grid">
+      <!-- COLONNE GAUCHE : INFORMATIONS & MATÉRIEL -->
+      <div class="main-column">
+        <!-- CARTE 1 : INFOS TOURNÉE & CLIENT -->
+        <div class="info-split-grid">
+          <!-- Sous-carte Tournée -->
+          <section class="surface-card">
+            <div class="card-header-bar">
+              <div class="card-title-group">
+                <span class="card-icon slate">
+                  <span class="material-symbols-outlined">route</span>
+                </span>
+                <h2>Informations de la tournée</h2>
+              </div>
+            </div>
+
+            <div class="card-content">
+              <div class="data-list">
+                <div class="data-row">
+                  <span class="data-label">Date &amp; Heure prévues</span>
+                  <span class="data-value strong">
+                    <span class="material-symbols-outlined">schedule</span>
+                    {{ formatDateHeure(livraison()!.dateLivraison, livraison()!.heureLivraison) }}
+                  </span>
+                </div>
+
+                <div class="data-row">
+                  <span class="data-label">Adresse de livraison</span>
+                  <span class="data-value">
+                    <span class="material-symbols-outlined">location_on</span>
+                    {{ livraison()!.adresseLivraison }}
+                  </span>
+                </div>
+
+                <div class="data-row">
+                  <span class="data-label">Créée le</span>
+                  <span class="data-value muted">
+                    {{ formatDate(livraison()!.dateCreation) }}
+                  </span>
+                </div>
+              </div>
+
+              @if (livraison()!.observations) {
+                <div class="observations-box">
+                  <div class="obs-header">
+                    <span class="material-symbols-outlined">sticky_note_2</span>
+                    <span>Observations &amp; consignes</span>
+                  </div>
+                  <p>{{ livraison()!.observations }}</p>
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- Sous-carte Client -->
+          <section class="surface-card">
+            <div class="card-header-bar">
+              <div class="card-title-group">
+                <span class="card-icon gold">
+                  <span class="material-symbols-outlined">person</span>
+                </span>
+                <h2>Client &amp; Dossier</h2>
+              </div>
+            </div>
+
+            <div class="card-content">
+              <div class="client-profile-banner">
+                <div class="client-avatar-lg">
+                  {{ getInitiales(livraison()!.nomClient, livraison()!.prenomClient) }}
+                </div>
+                <div>
+                  <h3>{{ livraison()!.prenomClient }} {{ livraison()!.nomClient }}</h3>
+                </div>
+              </div>
+
+              <div class="data-list">
+                <div class="data-row">
+                  <span class="data-label">Téléphone</span>
+                  @if (livraison()!.telephoneClient) {
+                    <a class="data-link" [href]="'tel:' + livraison()!.telephoneClient">
+                      <span class="material-symbols-outlined">call</span>
+                      <span>{{ livraison()!.telephoneClient }}</span>
+                    </a>
+                  } @else {
+                    <span class="data-value muted">Non renseigné</span>
+                  }
+                </div>
+
+                <div class="data-row">
+                  <span class="data-label">Email</span>
+                  @if (livraison()!.emailClient) {
+                    <a class="data-link" [href]="'mailto:' + livraison()!.emailClient">
+                      <span class="material-symbols-outlined">mail</span>
+                      <span>{{ livraison()!.emailClient }}</span>
+                    </a>
+                  } @else {
+                    <span class="data-value muted">Non renseigné</span>
+                  }
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- CARTE 2 : PRODUITS À LIVRER / SUIVI DES LIGNES -->
+        <section class="surface-card">
+          <div class="card-header-bar">
+            <div class="card-title-group">
+              <span class="card-icon success">
+                <span class="material-symbols-outlined">inventory_2</span>
               </span>
+              <div>
+                <h2>Matériel à livrer &amp; Suivi des lignes</h2>
+                <p class="card-sub">
+                  {{ statsLignes().totalLignes }} ligne(s) • {{ livraison()!.nombreTotalArticles }} article(s) au total
+                </p>
+              </div>
+            </div>
+
+            <div class="header-counters">
+              @if (statsLignes().livrees > 0) {
+                <span class="mini-pill success">{{ statsLignes().livrees }} livrée(s)</span>
+              }
+              @if (statsLignes().enRetour > 0) {
+                <span class="mini-pill warning">{{ statsLignes().enRetour }} en retour</span>
+              }
+              @if (statsLignes().retournees > 0) {
+                <span class="mini-pill purple">{{ statsLignes().retournees }} retournée(s)</span>
+              }
             </div>
           </div>
 
-          <div class="info-item full-width">
-            <label>Adresse de livraison</label>
-            <div class="value">
-              <i class="bi bi-geo-alt"></i>
-              {{ livraison()!.adresseLivraison }}
-            </div>
-          </div>
+          <!-- Barre d'action groupée -->
+          @if (lignesSelectionnees().size > 0) {
+            <div class="batch-action-bar">
+              <div class="batch-left">
+                <span class="material-symbols-outlined">checklist</span>
+                <span>
+                  <strong>{{ lignesSelectionnees().size }}</strong> ligne(s) sélectionnée(s)
+                </span>
+              </div>
 
-          @if (livraison()!.observations) {
-            <div class="info-item full-width">
-              <label>Observations</label>
-              <div class="value observations">
-                {{ livraison()!.observations }}
+              <div class="batch-buttons">
+                <button
+                  type="button"
+                  class="btn-batch btn-batch-ghost"
+                  (click)="annulerSelection()"
+                >
+                  Annuler
+                </button>
+
+                @if (livraison()!.statutLivraison === 'EN_COURS') {
+                  <button
+                    type="button"
+                    class="btn-batch btn-batch-success"
+                    [disabled]="isActionEnCours('lignes-batch')"
+                    (click)="marquerSelectionLivree()"
+                  >
+                    <span class="material-symbols-outlined">check_circle</span>
+                    <span>Livrer la sélection ({{ lignesSelectionnees().size }})</span>
+                  </button>
+                }
+
+                @if (
+                  livraison()!.statutLivraison === 'LIVREE' ||
+                  livraison()!.statutLivraison === 'RETOUR' ||
+                  livraison()!.statutLivraison === 'RETOUR_PARTIEL'
+                  ) {
+                  <button
+                    type="button"
+                    class="btn-batch btn-batch-warning"
+                    [disabled]="isActionEnCours('lignes-retour-batch')"
+                    (click)="marquerSelectionEnRetour()"
+                  >
+                    <span class="material-symbols-outlined">assignment_return</span>
+                    <span>Mettre en retour ({{ lignesSelectionnees().size }})</span>
+                  </button>
+                }
+
+                @if (
+                  livraison()!.statutLivraison === 'RETOUR' ||
+                  livraison()!.statutLivraison === 'RETOUR_PARTIEL'
+                  ) {
+                  <button
+                    type="button"
+                    class="btn-batch btn-batch-info"
+                    [disabled]="isActionEnCours('lignes-retournees-batch')"
+                    (click)="marquerSelectionRetournee()"
+                  >
+                    <span class="material-symbols-outlined">inventory</span>
+                    <span>Confirmer retour stock ({{ lignesSelectionnees().size }})</span>
+                  </button>
+                }
               </div>
             </div>
           }
-        </div>
+
+          <div class="table-responsive">
+            <table class="detail-table">
+              <thead>
+              <tr>
+                @if (getLignesActionnables().length > 0) {
+                  <th class="text-center col-check">
+                    <input
+                      type="checkbox"
+                      class="custom-checkbox"
+                      [checked]="
+                          getLignesActionnables().length > 0 &&
+                          lignesSelectionnees().size === getLignesActionnables().length
+                        "
+                      (change)="toggleToutesLignes()"
+                      title="Tout sélectionner / désélectionner"
+                    />
+                  </th>
+                }
+                <th>Produit</th>
+                <th class="text-center">Quantité</th>
+                <th>Période de location</th>
+                <th>Statut ligne</th>
+                <th>Références / N° Série</th>
+                @if (
+                  livraison()!.statutLivraison !== 'NOT_TODAY' &&
+                  livraison()!.statutLivraison !== 'EN_ATTENTE' &&
+                  livraison()!.statutLivraison !== 'RETOURNEE' &&
+                  livraison()!.statutLivraison !== 'ANNULEE'
+                  ) {
+                  <th class="text-end">Action</th>
+                }
+              </tr>
+              </thead>
+
+              <tbody>
+                @for (ligne of livraison()!.lignesReservation; track ligne.idLigne) {
+                  <tr
+                    [class.row-selected]="isLigneSelectionnee(ligne.idLigne)"
+                    [class.row-done]="
+                      ligne.statutLivraisonLigne === 'LIVREE' ||
+                      ligne.statutLivraisonLigne === 'RETOURNEE'
+                    "
+                  >
+                    @if (getLignesActionnables().length > 0) {
+                      <td class="text-center">
+                        @if (isLigneActionnable(ligne)) {
+                          <input
+                            type="checkbox"
+                            class="custom-checkbox"
+                            [checked]="isLigneSelectionnee(ligne.idLigne)"
+                            (change)="toggleSelectionLigne(ligne.idLigne)"
+                          />
+                        }
+                      </td>
+                    }
+
+                    <td>
+                      <div class="product-cell">
+                        <span class="product-name">{{ ligne.nomProduit }}</span>
+                        <span class="product-type-tag">
+                          {{
+                            ligne.typeProduit === 'AVEC_REFERENCE'
+                              ? 'Matériel sérialisé'
+                              : 'Lot en quantité'
+                          }}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td class="text-center">
+                      <span class="qty-badge">{{ ligne.quantite }}</span>
+                    </td>
+
+                    <td>
+                      <div class="period-cell">
+                        <span class="material-symbols-outlined">date_range</span>
+                        <span>{{ formatDate(ligne.dateDebut) }} → {{ formatDate(ligne.dateFin) }}</span>
+                      </div>
+                    </td>
+
+                    <td>
+                      <span
+                        class="status-badge sm"
+                        [ngClass]="getStatutBadgeClass(ligne.statutLivraisonLigne)"
+                      >
+                        <span class="material-symbols-outlined">
+                          {{ getStatutIcon(ligne.statutLivraisonLigne) }}
+                        </span>
+                        <span>{{ statutLabels[ligne.statutLivraisonLigne] || ligne.statutLivraisonLigne }}</span>
+                      </span>
+                    </td>
+
+                    <td>
+                      @if (getInstancesList(ligne.instancesReservees).length > 0) {
+                        <div class="serial-chips">
+                          @for (sn of getInstancesList(ligne.instancesReservees); track sn) {
+                            <code class="serial-chip">{{ sn }}</code>
+                          }
+                        </div>
+                      } @else {
+                        <span class="muted-text">
+                          {{
+                            ligne.typeProduit === 'AVEC_REFERENCE'
+                              ? 'Non affectées'
+                              : 'Sans numéro de série'
+                          }}
+                        </span>
+                      }
+                    </td>
+
+                    @if (
+                      livraison()!.statutLivraison !== 'NOT_TODAY' &&
+                      livraison()!.statutLivraison !== 'EN_ATTENTE' &&
+                      livraison()!.statutLivraison !== 'RETOURNEE' &&
+                      livraison()!.statutLivraison !== 'ANNULEE'
+                      ) {
+                      <td class="text-end">
+                        @if (livraison()!.statutLivraison === 'EN_COURS') {
+                          @if (canMarquerLigneLivree(ligne)) {
+                            <button
+                              type="button"
+                              class="btn-row-action success"
+                              (click)="marquerLigneLivree(ligne.idLigne)"
+                              [disabled]="isLigneActionEnCours(ligne.idLigne)"
+                              title="Confirmer la remise de cet article"
+                            >
+                              @if (isLigneActionEnCours(ligne.idLigne)) {
+                                <span class="spinner-xs"></span>
+                              } @else {
+                                <span class="material-symbols-outlined">check</span>
+                              }
+                              <span>Livrer</span>
+                            </button>
+                          } @else {
+                            <span class="done-label">
+                              <span class="material-symbols-outlined">done_all</span>
+                              Remis
+                            </span>
+                          }
+                        } @else if (ligne.statutLivraisonLigne === 'LIVREE') {
+                          <button
+                            type="button"
+                            class="btn-row-action warning"
+                            [disabled]="isLigneActionDisabled(ligne) || isLigneActionEnCours(ligne.idLigne)"
+                            (click)="marquerLigneEnRetour(ligne.idLigne)"
+                            title="Déclarer le retour de cet article"
+                          >
+                            @if (isLigneActionEnCours(ligne.idLigne)) {
+                              <span class="spinner-xs"></span>
+                            } @else {
+                              <span class="material-symbols-outlined">assignment_return</span>
+                            }
+                            <span>En retour</span>
+                          </button>
+                        } @else if (ligne.statutLivraisonLigne === 'RETOUR') {
+                          <button
+                            type="button"
+                            class="btn-row-action info"
+                            [disabled]="isLigneActionDisabled(ligne) || isLigneActionEnCours(ligne.idLigne)"
+                            (click)="marquerLigneRetournee(ligne.idLigne)"
+                            title="Valider la réception au dépôt et réintégrer le stock"
+                          >
+                            @if (isLigneActionEnCours(ligne.idLigne)) {
+                              <span class="spinner-xs"></span>
+                            } @else {
+                              <span class="material-symbols-outlined">inventory</span>
+                            }
+                            <span>Confirmer retour</span>
+                          </button>
+                        } @else if (ligne.statutLivraisonLigne === 'RETOURNEE') {
+                          <span class="done-label">
+                            <span class="material-symbols-outlined">verified</span>
+                            Réintégré
+                          </span>
+                        }
+                      </td>
+                    }
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="7" class="empty-table-cell">
+                      Aucun article associé à cette livraison.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (livraison()!.statutLivraison === 'EN_COURS') {
+            <div class="card-footer-hint info">
+              <span class="material-symbols-outlined">info</span>
+              <span>
+                Validez la remise ligne par ligne avec <strong>Livrer</strong>, ou utilisez
+                <strong>Marquer livrée</strong> en haut pour valider toute la tournée d'un coup.
+              </span>
+            </div>
+          }
+          @if (
+            livraison()!.statutLivraison === 'RETOUR' ||
+            livraison()!.statutLivraison === 'RETOUR_PARTIEL'
+            ) {
+            <div class="card-footer-hint warning">
+              <span class="material-symbols-outlined">inventory_2</span>
+              <span>
+                Cliquez sur <strong>Confirmer retour</strong> dès le retour du matériel au dépôt pour le réintégrer au stock disponible.
+              </span>
+            </div>
+          }
+        </section>
       </div>
-    </div>
 
-    <!-- Carte 2: Informations Client -->
-    <div class="info-card">
-      <div class="card-header header-secondary">
-        <h5><i class="bi bi-person"></i> Informations Client</h5>
-      </div>
-      <div class="card-body">
-        <div class="info-grid">
-          <div class="info-item">
-            <label>Nom </label>
-            <div class="value">
-              {{ livraison()!.nomClient }} {{ livraison()!.prenomClient }}
+      <!-- COLONNE DROITE : ÉQUIPE AFFECTÉE (STICKY) -->
+      <aside class="side-column">
+        <section class="surface-card sticky-panel">
+          <div class="card-header-bar">
+            <div class="card-title-group">
+              <span class="card-icon gold">
+                <span class="material-symbols-outlined">groups</span>
+              </span>
+              <div>
+                <h2>Équipe affectée</h2>
+                <p class="card-sub">{{ livraison()!.affectations.length }} membre(s)</p>
+              </div>
             </div>
-          </div>
 
-          <div class="info-item">
-            <label>Numéro Télephone </label>
-            <div class="value">
-              <i class="bi bi-telephone"></i>
-              {{ livraison()!.telephoneClient }}
-            </div>
-          </div>
-
-          <div class="info-item">
-            <label>adresse Email</label>
-            <div class="value">
-              <i class="bi bi-envelope"></i>
-              {{ livraison()!.emailClient }}
-            </div>
-          </div>
-
-
-          <div class="info-item">
-            <label>Référence réservation</label>
-            <div class="value highlight">
-              {{ livraison()!.referenceReservation }}
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Section Employés Affectés -->
-    <div class="employes-section">
-      <div class="employes-card sticky-card">
-        <div class="card-header header-warning">
-          <div class="header-flex">
-            <h5>
-              <i class="bi bi-people"></i>
-              Employés Affectés
-            </h5>
-
-            @if (peutModifier()) {
-            <button
-              class="btn-add"
-              (click)="ouvrirModalAffectation()"
-              [disabled]="livraison()!.statutLivraison === 'LIVREE' || livraison()!.statutLivraison === 'RETOURNEE'">
-              <i class="bi bi-plus"></i>
-            </button>
+            @if (peutModifier() && canModifier(livraison()!)) {
+              <button
+                type="button"
+                class="btn-add-member"
+                (click)="ouvrirModalAffectation()"
+                title="Affecter un employé à cette tournée"
+              >
+                <span class="material-symbols-outlined">person_add</span>
+                <span>Affecter</span>
+              </button>
             }
           </div>
-        </div>
 
-        <div class="card-body">
-          @if (livraison()!.affectations.length === 0) {
-            <div class="empty-state">
-              <i class="bi bi-person-x"></i>
-              <p>Aucun employé affecté</p>
-            </div>
-          } @else {
-            @for (affectation of livraison()!.affectations; track affectation.idAffectation) {
-              <div class="affectation-card">
-                <div class="affectation-content">
-                  <div class="employe-info">
-                    <h6 class="employe-name">
-                      {{ affectation.nomEmploye }} {{ affectation.prenomEmploye }}
-                    </h6>
-                    <div class="employe-contact">
-                  <span class="contact-item">
-                    <i class="bi bi-envelope"></i>
-                    {{ affectation.emailEmploye }}
-                  </span>
-                      @if (affectation.telephoneEmploye) {
-                        <span class="contact-item">
-                      <i class="bi bi-telephone"></i>
-                          {{ affectation.telephoneEmploye }}
-                    </span>
+          <div class="card-content">
+            @if (livraison()!.affectations.length === 0) {
+              <div class="empty-team-box">
+                <div class="empty-team-icon">
+                  <span class="material-symbols-outlined">person_off</span>
+                </div>
+                <h4>Aucun employé affecté</h4>
+                <p>Assignez un ou plusieurs livreurs/techniciens pour assurer cette tournée.</p>
+              </div>
+            } @else {
+              <div class="team-cards-list">
+                @for (affectation of livraison()!.affectations; track affectation.idAffectation) {
+                  <div class="member-card">
+                    <div class="member-top">
+                      <div class="member-avatar">
+                        {{ getInitiales(affectation.nomEmploye, affectation.prenomEmploye) }}
+                      </div>
+
+                      <div class="member-identity">
+                        <h4>{{ affectation.prenomEmploye }} {{ affectation.nomEmploye }}</h4>
+                        <span class="member-date">
+                          Affecté le {{ formatDate(affectation.dateAffectation) }}
+                        </span>
+                      </div>
+
+                      @if (peutModifier() && canModifier(livraison()!)) {
+                        <button
+                          type="button"
+                          class="btn-remove-member"
+                          (click)="retirerAffectation(affectation.idAffectation)"
+                          [disabled]="isActionEnCours('retirer-' + affectation.idAffectation)"
+                          title="Retirer cet employé"
+                        >
+                          <span class="material-symbols-outlined">delete</span>
+                        </button>
                       }
                     </div>
-                    <div class="affectation-datetime">
-                  <span class="datetime-item">
-                    <i class="bi bi-calendar3"></i>
-                    {{ affectation.dateAffectation }}
-                  </span>
-                      <span class="datetime-item">
-                    <i class="bi bi-clock"></i>
-                        {{ affectation.heureAffectation }}
-                  </span>
+
+                    <div class="member-contacts">
+                      <a [href]="'mailto:' + affectation.emailEmploye" class="contact-pill">
+                        <span class="material-symbols-outlined">mail</span>
+                        <span>{{ affectation.emailEmploye }}</span>
+                      </a>
+                      @if (affectation.telephoneEmploye) {
+                        <a [href]="'tel:' + affectation.telephoneEmploye" class="contact-pill">
+                          <span class="material-symbols-outlined">call</span>
+                          <span>{{ affectation.telephoneEmploye }}</span>
+                        </a>
+                      }
                     </div>
+
                     @if (affectation.notes) {
-                      <div class="affectation-notes">
-                        <i class="bi bi-sticky"></i>
-                        {{ affectation.notes }}
+                      <div class="member-note">
+                        <span class="material-symbols-outlined">notes</span>
+                        <span>{{ affectation.notes }}</span>
                       </div>
                     }
                   </div>
-                  @if (peutModifier()) {
-                  <button
-                    class="btn-remove"
-                    (click)="retirerAffectation(affectation.idAffectation)"
-                    [disabled]="isActionEnCours('retirer-' + affectation.idAffectation)"
-                    title="Retirer l'affectation">
-                    <i class="bi bi-trash"></i>
-                  </button>
-                  }
-                </div>
+                }
               </div>
             }
-          }
-        </div>
-      </div>
+          </div>
+        </section>
+      </aside>
     </div>
-
-    <!-- Carte 3: Produits à Livrer -->
-    <div class="info-card">
-      <div class="card-header header-success">
-        <h5><i class="bi bi-box-seam"></i> Produits à Livrer</h5>
-        <span class="badge">{{ livraison()!.nombreTotalArticles }} article(s)</span>
-      </div>
-    <!-- Barre d'action multisélection -->
-    @if (lignesSelectionnees().size > 0) {
-      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1.25rem; background: #f8f9fa; border-bottom: 1px solid #e9ecef;">
-    <span>
-      <strong>{{ lignesSelectionnees().size }}</strong> ligne(s) sélectionnée(s)
-    </span>
-        <div style="display: flex; gap: 0.5rem;">
-          <button
-            type="button"
-            class="btn-action-small btn-secondary"
-            (click)="annulerSelection()">
-            Annuler la sélection
-          </button>
-
-          <!-- Étape 1 : Livraison en cours -> Livrer la sélection -->
-          @if (livraison()!.statutLivraison === 'EN_COURS') {
-            <button
-              type="button"
-              class="btn-action-small btn-success"
-              [disabled]="isActionEnCours('lignes-batch')"
-              (click)="marquerSelectionLivree()">
-              <i class="bi bi-check-all"></i>
-              Livrer la sélection ({{ lignesSelectionnees().size }})
-            </button>
-          }
-
-          <!-- Étape 2 : Livraison livrée -> Démarrer le retour sur la sélection -->
-          @if (livraison()!.statutLivraison === 'LIVREE') {
-            <button
-              type="button"
-              class="btn-action-small btn-warning"
-              [disabled]="isActionEnCours('lignes-retour-batch')"
-              (click)="marquerSelectionEnRetour()">
-              <i class="bi bi-arrow-return-left"></i>
-              Mettre en retour ({{ lignesSelectionnees().size }})
-            </button>
-          }
-
-          <!-- Étape 3 : En retour / Retour partiel -> Réintégrer au stock -->
-          @if (livraison()!.statutLivraison === 'RETOUR' || livraison()!.statutLivraison === 'RETOUR_PARTIEL') {
-            <button
-              type="button"
-              class="btn-action-small btn-info"
-              [disabled]="isActionEnCours('lignes-retournees-batch')"
-              (click)="marquerSelectionRetournee()">
-              <i class="bi bi-box-arrow-in-down"></i>
-              Confirmer retour au stock ({{ lignesSelectionnees().size }})
-            </button>
-          }
-        </div>
-      </div>
-    }
-
-    <div class="card-body no-padding">
-      <table class="custom-table">
-        <thead>
-        <tr>
-          @if (getLignesActionnables().length > 0) {
-            <th class="text-center" style="width: 45px;">
-              <input
-                type="checkbox"
-                [checked]="getLignesActionnables().length > 0 && lignesSelectionnees().size === getLignesActionnables().length"
-                (change)="toggleToutesLignes()"
-                style="width: 18px; height: 18px; cursor: pointer;"
-              />
-            </th>
-          }
-          <th>Produit</th>
-          <th>Quantité</th>
-          <th>Période</th>
-          <th>Statut</th>
-          <th>Références</th>
-          @if (livraison()!.statutLivraison !== 'NOT_TODAY' && livraison()!.statutLivraison !== 'EN_ATTENTE' && livraison()!.statutLivraison !== 'RETOURNEE' && livraison()!.statutLivraison !== 'ANNULEE') {
-            <th class="text-center">Actions</th>
-          }
-        </tr>
-        </thead>
-        <tbody>
-          @for (ligne of livraison()!.lignesReservation; track ligne.idLigne) {
-            <tr [class.row-success]="ligne.statutLivraisonLigne === 'LIVREE' || ligne.statutLivraisonLigne === 'RETOURNEE'">
-              @if (getLignesActionnables().length > 0) {
-                <td class="text-center">
-                  @if (isLigneActionnable(ligne)) {
-                    <input
-                      type="checkbox"
-                      [checked]="isLigneSelectionnee(ligne.idLigne)"
-                      (change)="toggleSelectionLigne(ligne.idLigne)"
-                      style="width: 18px; height: 18px; cursor: pointer;"
-                    />
-                  }
-                </td>
-              }
-                <!-- Produit -->
-                <td>
-                  <div class="product-name">{{ ligne.nomProduit }}</div>
-                  <div class="product-type">{{ ligne.typeProduit }}</div>
-                </td>
-
-                <!-- Quantité -->
-                <td>
-                  <span class="badge-quantity">
-                    {{ ligne.quantite }} {{ ligne.quantite > 1 ? 'unités' : 'unité' }}
-                  </span>
-                </td>
-
-                <!-- Période -->
-                <td>
-                  <div class="date-range">
-                    <div><i class="bi bi-calendar3"></i> {{ ligne.dateDebut | date:'dd/MM/yyyy' }}</div>
-                    <div><i class="bi bi-calendar3"></i> {{ ligne.dateFin | date:'dd/MM/yyyy' }}</div>
-                  </div>
-                </td>
-
-                <!-- Statut -->
-                <td>
-                  <span [class]="'badge badge-' + ligne.statutLivraisonLigne.toLowerCase()">
-                    <i [class]="'bi bi-' + (ligne.statutLivraisonLigne === 'LIVREE' ? 'check-circle' :
-                                            ligne.statutLivraisonLigne === 'EN_COURS' ? 'truck' :
-                                            ligne.statutLivraisonLigne === 'EN_ATTENTE' ? 'hourglass-split' :
-                                            ligne.statutLivraisonLigne === 'RETOUR' ? 'arrow-return-left' :
-                                            'check-circle')"></i>
-                    {{ ligne.statutLivraisonLigne }}
-                  </span>
-                </td>
-
-                <!-- Références -->
-                <td>{{ ligne.instancesReservees || 'Non spécifiées' }}</td>
-
-                <!-- Actions -->
-                @if (livraison()!.statutLivraison === 'EN_COURS') {
-                  <td class="text-center">
-                    @if (canMarquerLigneLivree(ligne)) {
-                      <button
-                        class="btn-action-small btn-success"
-                        (click)="marquerLigneLivree(ligne.idLigne)"
-                        [disabled]="isLigneActionEnCours(ligne.idLigne)"
-                        title="Marquer comme livrée">
-                        @if (isLigneActionEnCours(ligne.idLigne)) {
-                          <span class="spinner-small"></span>
-                        } @else {
-                          <i class="bi bi-check-circle"></i>
-                        }
-                        Livrer
-                      </button>
-                    }
-                  </td>
-                }
-                @if (ligne.statutLivraisonLigne === 'LIVREE') {
-                  <!-- Bouton Début retour -->
-                  <td class="text-center">
-                    <button
-                      class="btn-action-small btn-warning"
-                      [disabled]="isLigneActionDisabled(ligne)"
-                      (click)="marquerLigneEnRetour(ligne.idLigne)">
-                      @if (isLigneActionEnCours(ligne.idLigne)) {
-                        <span class="spinner-small"></span>
-                      }
-                      <i class="bi bi-arrow-return-left"></i>
-                      En Retour
-                    </button>
-                  </td>
-                }
-                @if (ligne.statutLivraisonLigne === 'RETOUR') {
-                  <td class="text-center">
-                    <!-- Bouton Confirmer retour -->
-                    <button
-                      class="btn-action-small btn-info"
-                      [disabled]="isLigneActionDisabled(ligne)"
-                      (click)="marquerLigneRetournee(ligne.idLigne)">
-                      @if (isLigneActionEnCours(ligne.idLigne)) {
-                        <span class="spinner-small"></span>
-                      }
-                      <i class="bi bi-check-circle"></i>
-                      Confirmer retour
-                    </button>
-                  </td>
-                }
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Note explicative -->
-    @if (livraison()!.statutLivraison === 'EN_COURS') {
-      <div class="alert alert-info">
-        <i class="bi bi-info-circle"></i>
-        <span>
-          <strong>Information :</strong> Cliquez sur le bouton "Livrer" pour chaque ligne une fois que le matériel a été
-          livré. Lorsque toutes les lignes sont marquées comme livrées, la livraison sera automatiquement marquée comme
-          LIVREE.
-        </span>
-      </div>
-    }
   }
 </div>
 
-<!-- Modal Affectation Employé -->
+<!-- ==================== MODALE AFFECTATION EMPLOYÉ ==================== -->
 @if (showAffectationModal()) {
   <div class="modal-overlay" (click)="fermerModalAffectation()">
-    <div class="modal-container" (click)="$event.stopPropagation()">
-      <div class="modal-content">
-        <div class="modal-header header-warning">
-          <h5 class="modal-title">
-            <i class="bi bi-person-plus"></i>
-            Affecter un Employé
-          </h5>
-          <button type="button" class="btn-close" (click)="fermerModalAffectation()">
-            <i class="bi bi-x"></i>
-          </button>
+    <div class="modal-dialog-card" (click)="$event.stopPropagation()">
+      <div class="modal-header-slate">
+        <div class="modal-title-group">
+          <div class="modal-icon-box">
+            <span class="material-symbols-outlined">person_add</span>
+          </div>
+          <div>
+            <h3>Affecter un employé</h3>
+            <p>Assigner un membre de l'équipe à cette tournée</p>
+          </div>
         </div>
 
-        <form [formGroup]="affectationForm" (ngSubmit)="affecterEmploye()">
-          <div class="modal-body">
-            <div class="form-group">
-              <label for="idEmploye" class="form-label">
-                Employé <span class="required">*</span>
-              </label>
-              <select
-                class="form-control"
-                id="idEmploye"
-                formControlName="idEmploye"
-                [class.invalid]="submittedAffectation() && af['idEmploye'].errors">
-                <option value="">-- Sélectionner un employé --</option>
-                @for (employe of employes(); track employe.idUtilisateur) {
-                  <option [value]="employe.idUtilisateur">
-                    {{ employe.nom }} {{ employe.prenom }} ({{ employe.email }})
-                  </option>
-                }
-              </select>
-              @if (submittedAffectation() && af['idEmploye'].errors) {
-                <div class="error-message">
-                  <i class="bi bi-exclamation-circle"></i>
-                  Veuillez sélectionner un employé
-                </div>
-              }
-            </div>
-
-            <div class="form-group">
-              <label for="notes" class="form-label">Notes / Instructions</label>
-              <textarea
-                class="form-control"
-                id="notes"
-                formControlName="notes"
-                rows="4"
-                placeholder="Instructions spécifiques pour cet employé..."></textarea>
-            </div>
-          </div>
-
-          <div class="modal-footer">
-            <button
-              type="button"
-              class="btn btn-secondary"
-              (click)="fermerModalAffectation()"
-              [disabled]="isActionEnCours('affecter-employe')">
-              Annuler
-            </button>
-            <button
-              type="submit"
-              class="btn btn-primary"
-              [disabled]="isActionEnCours('affecter-employe')">
-              @if (isActionEnCours('affecter-employe')) {
-                <span class="spinner"></span>
-                Affectation...
-              } @else {
-                <i class="bi bi-check-circle"></i>
-                Affecter
-              }
-            </button>
-          </div>
-        </form>
+        <button type="button" class="btn-modal-close" (click)="fermerModalAffectation()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
       </div>
+
+      <form [formGroup]="affectationForm" (ngSubmit)="affecterEmploye()">
+        <div class="modal-body-content">
+          <div class="form-field">
+            <label for="idEmploye">
+              Employé à affecter <span class="required">*</span>
+            </label>
+            <select
+              id="idEmploye"
+              formControlName="idEmploye"
+              class="form-control-modern"
+              [class.is-invalid]="submittedAffectation() && af['idEmploye'].invalid"
+            >
+              <option value="">-- Sélectionner un membre de l'équipe --</option>
+              @for (emp of employesAvecDisponibilite(); track emp.idUtilisateur) {
+                <option [value]="emp.idUtilisateur" [disabled]="emp.dejaAffecte">
+                  {{ emp.prenom }} {{ emp.nom }} ({{ emp.email }}){{ emp.dejaAffecte ? ' — Déjà affecté' : '' }}
+                </option>
+              }
+            </select>
+            @if (submittedAffectation() && af['idEmploye'].invalid) {
+              <span class="field-error">Veuillez sélectionner un employé.</span>
+            }
+          </div>
+
+          <div class="form-field">
+            <label for="notes">Consignes ou rôle (optionnel)</label>
+            <textarea
+              id="notes"
+              formControlName="notes"
+              class="form-control-modern"
+              rows="3"
+              placeholder="Ex. Chauffeur principal, montage sonorisation, contact sur place..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer-bar">
+          <button
+            type="button"
+            class="btn-modal-cancel"
+            (click)="fermerModalAffectation()"
+            [disabled]="isActionEnCours('affecter-employe')"
+          >
+            Annuler
+          </button>
+
+          <button
+            type="submit"
+            class="btn-header-gold"
+            [disabled]="isActionEnCours('affecter-employe')"
+          >
+            @if (isActionEnCours('affecter-employe')) {
+              <span class="spinner-xs"></span>
+              <span>Affectation...</span>
+            } @else {
+              <span class="material-symbols-outlined">check_circle</span>
+              <span>Confirmer l'affectation</span>
+            }
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 }

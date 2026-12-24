@@ -1,248 +1,495 @@
 <div class="historique-container">
-  <!-- En-tête -->
-  <div class="header">
-    <button class="btn-back" (click)="goBack()">
-      <span class="material-symbols-outlined  cl-dark">arrow_left_alt</span> <strong>Retour</strong>
-    </button>
-    <div class="header-content">
-      <h1><span class="material-symbols-outlined md-48 cl-dark">view_timeline</span> Historique des mouvements</h1>
-      <div class="produit-info" *ngIf="produit">
-        <span class="code">{{ produit.codeProduit }}</span>
-        <span class="nom">{{ produit.nomProduit }}</span>
+  <!-- En-tête  -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">view_timeline</span>
       </div>
-    </div>
-  </div>
-
-  <!-- Statistiques -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">insert_chart</span></div>
-      <div class="stat-content">
-        <div class="stat-label">Total mouvements</div>
-        <div class="stat-value">{{ stats.totalMouvements }}</div>
-      </div>
-    </div>
-    <div class="stat-card entree">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">arrow_downward</span></div>
-      <div class="stat-content">
-        <div class="stat-label">Entrées</div>
-        <div class="stat-value">{{ stats.totalEntrees }}</div>
-      </div>
-    </div>
-    <div class="stat-card sortie">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">arrow_upward</span></div>
-      <div class="stat-content">
-        <div class="stat-label">Sorties</div>
-        <div class="stat-value">{{ stats.totalSorties }}</div>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-48 cl-dark">alarm</span></div>
-      <div class="stat-content">
-        <div class="stat-label">Dernier mouvement</div>
-        <div class="stat-value-small" *ngIf="stats.dernierMouvement">
-          {{ formatDate(stats.dernierMouvement) }}
+      <div class="header-title-group">
+        <h1>Historique des mouvements</h1>
+        <div class="produit-meta" *ngIf="produit; else loadingSubtitle">
+          <code class="code-pill">{{ produit.codeProduit }}</code>
+          <span class="produit-name">{{ produit.nomProduit }}</span>
+          <span class="type-pill">
+            {{ TypeProduitLabels[produit.typeProduit] }}
+          </span>
+          <span class="stock-pill">
+            Stock : <strong>{{ produit.quantiteDisponible }}</strong> / {{ produit.quantiteInitial }}
+          </span>
         </div>
-        <div class="stat-value-small" *ngIf="!stats.dernierMouvement">
-          Aucun
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Filtres -->
-  <div class="filters-section">
-    <h3><span class="material-symbols-outlined  cl-dark">search</span> Filtres</h3>
-    <div class="filters-grid">
-      <div class="filter-item full-width">
-        <label>Recherche</label>
-        <input
-          type="text"
-          [(ngModel)]="searchTerm"
-          (ngModelChange)="applyFilters()"
-          placeholder="Motif, numéro de série, utilisateur..."
-        />
-      </div>
-
-      <div class="filter-item">
-        <label>Type de mouvement</label>
-        <select [(ngModel)]="filterType" (ngModelChange)="applyFilters()">
-          <option value="">Tous les types</option>
-          <option *ngFor="let type of typesList" [value]="type">
-            {{ getMouvementIcon(type) }} {{ TypeMouvementLabels[type] }}
-          </option>
-        </select>
-      </div>
-
-      <div class="filter-item">
-        <label>Date de début</label>
-        <input
-          type="date"
-          [(ngModel)]="filterDateDebut"
-          (ngModelChange)="applyFilters()"
-        />
-      </div>
-
-      <div class="filter-item">
-        <label>Date de fin</label>
-        <input
-          type="date"
-          [(ngModel)]="filterDateFin"
-          (ngModelChange)="applyFilters()"
-        />
-      </div>
-
-      <div class="filter-item">
-        <label>Utilisateur</label>
-        <input
-          type="text"
-          [(ngModel)]="filterUtilisateur"
-          (ngModelChange)="applyFilters()"
-          placeholder="Nom d'utilisateur"
-        />
+        <ng-template #loadingSubtitle>
+          <p class="subtitle">Journal complet des entrées, sorties, réservations et maintenances</p>
+        </ng-template>
       </div>
     </div>
 
-    <div class="filter-actions">
-      <button class="btn-reset" (click)="resetFilters()">
-        <span class="material-symbols-outlined  cl-dark">restart_alt</span> Réinitialiser
-      </button>
-      <button class="btn-export" (click)="exportToCSV()">
-        <span class="material-symbols-outlined  cl-dark">assignment</span> Exporter CSV
-      </button>
-    </div>
-  </div>
-
-  <!-- Messages -->
-  <div class="alert alert-danger" *ngIf="errorMessage">
-    <span class="material-symbols-outlined md-48 cl-dark">error</span> {{ errorMessage }}
-  </div>
-
-  <!-- Loader -->
-  <div class="loader" *ngIf="isLoading">
-    <div class="spinner"></div>
-    <p>Chargement de l'historique...</p>
-  </div>
-
-  <!-- Liste des mouvements -->
-  <div class="mouvements-section" *ngIf="!isLoading">
-    <div class="section-header">
-      <h3><span class="material-symbols-outlined md-48 cl-dark">assignment</span> Mouvements ({{ filteredMouvements.length }})</h3>
-    </div>
-
-    <div class="empty-state" *ngIf="filteredMouvements.length === 0">
-      <div class="empty-icon"><span class="material-symbols-outlined md-48 cl-dark">inbox</span></div>
-      <p>Aucun mouvement trouvé</p>
-      <button class="btn-reset" (click)="resetFilters()">Réinitialiser les filtres</button>
-    </div>
-
-    <!-- Timeline -->
-    <div class="timeline" *ngIf="filteredMouvements.length > 0">
-      <div
-        *ngFor="let mouvement of paginatedMouvements"
-        class="timeline-item"
-        [ngClass]="getMouvementClass(mouvement.typeMouvement)"
-      >
-        <div class="timeline-marker">
-          <span class="marker-icon">{{ getMouvementIcon(mouvement.typeMouvement) }}</span>
-        </div>
-
-        <div class="timeline-content">
-          <div class="content-header">
-            <div class="header-left">
-              <span class="type-badge">
-                {{ TypeMouvementLabels[mouvement.typeMouvement] }}
-              </span>
-              <span class="quantite">
-                <strong>Quantité:</strong> {{ mouvement.quantite }}
-              </span>
-            </div>
-            <div class="header-right">
-              <span class="date">{{ formatDate(mouvement.dateMouvement) }}</span>
-            </div>
-          </div>
-
-          <div class="content-details">
-            <!-- Informations de stock (pour tous les types sauf RESERVATION) -->
-            <div class="detail-row" *ngIf="mouvement.typeMouvement !== TypeMouvement.RESERVATION">
-              <span class="label">Stock:</span>
-              <span class="value stock-change">
-      {{ mouvement.quantiteAvant }}
-                <span class="arrow">→</span>
-      <strong [class.stock-up]="mouvement.quantiteApres > mouvement.quantiteAvant"
-              [class.stock-down]="mouvement.quantiteApres < mouvement.quantiteAvant">
-        {{ mouvement.quantiteApres }}
-      </strong>
-    </span>
-            </div>
-
-            <!-- Informations spécifiques pour les RESERVATIONS -->
-            <ng-container *ngIf="mouvement.typeMouvement === TypeMouvement.RESERVATION">
-              <div class="detail-row">
-                <span class="label">Réservation</span>
-                <span class="value reservation-link">{{ mouvement.referenceReservation }}</span>
-              </div>
-
-              <div class="detail-row">
-                <span class="label">Quantité réservée  </span>
-                <span class="value quantite-reservee">
-                    {{ mouvement.quantite }} unité(s)
-                </span>
-              </div>
-            </ng-container>
-
-            <div class="detail-row" *ngIf="mouvement.motif">
-              <span class="label">Motif</span>
-              <span class="value">{{ mouvement.motif }}</span>
-            </div>
-
-            <div class="detail-row" *ngIf="mouvement.effectuePar">
-              <span class="label">Par</span>
-              <span class="value"><span class="material-symbols-outlined  cl-dark">person</span> {{ mouvement.effectuePar }}</span>
-            </div>
-            <div class="detail-row" *ngIf="mouvement.codeInstance">
-              <span class="label">Instance</span>
-              <span class="value instance"><span class="material-symbols-outlined  cl-dark">shoppingmode</span> {{ mouvement.codeInstance }}</span>
-            </div>
-
-            <div class="detail-row"
-                 *ngIf="mouvement.idReservation && mouvement.typeMouvement !== TypeMouvement.RESERVATION">
-              <span class="label">Réservation</span>
-              <span class="value">{{ mouvement.referenceReservation }}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pagination -->
-    <div class="pagination" *ngIf="totalPages > 1">
+    <div class="header-actions">
       <button
-        class="page-btn"
-        [disabled]="currentPage === 1"
-        (click)="goToPage(currentPage - 1)"
-      >
-        ← Précédent
+        type="button"
+        class="btn-header btn-icon-only"
+        (click)="rafraichir()"
+        [disabled]="isLoading || isRefreshing"
+        title="Actualiser l'historique">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing">refresh</span>
       </button>
 
-      <div class="page-numbers">
+      <button
+        type="button"
+        class="btn-header btn-gold"
+        (click)="exportToCSV()"
+        [disabled]="isLoading || filteredMouvements.length === 0">
+        <span class="material-symbols-outlined">download</span>
+        <span>Exporter CSV</span>
+      </button>
+
+      <button
+        *ngIf="produit?.typeProduit === TypeProduit.AVEC_REFERENCE"
+        type="button"
+        class="btn-header btn-outline-light"
+        (click)="goToInstances()">
+        <span class="material-symbols-outlined">qr_code_2</span>
+        <span>Instances</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-header btn-outline-light"
+        (click)="goBack()">
+        <span class="material-symbols-outlined">arrow_back</span>
+        <span>Retour</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- État de chargement -->
+  <div *ngIf="isLoading" class="state-card">
+    <div class="spinner"></div>
+    <p>Chargement de l'historique des mouvements...</p>
+  </div>
+
+  <!-- Message d'erreur -->
+  <div *ngIf="!isLoading && errorMessage" class="alert-banner alert-error">
+    <span class="material-symbols-outlined">error</span>
+    <span>{{ errorMessage }}</span>
+  </div>
+
+  <!-- Contenu principal -->
+  <ng-container *ngIf="!isLoading && !errorMessage">
+    <!-- Cartes KPI interactives -->
+    <section class="stats-grid">
+      <div
+        class="stat-card"
+        [class.selected]="activeKpiFilter === 'ALL'"
+        (click)="setKpiFilter('ALL')"
+        title="Afficher tous les mouvements">
+        <div class="stat-icon slate">
+          <span class="material-symbols-outlined">analytics</span>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">{{ stats.totalMouvements }}</span>
+          <span class="stat-label">Mouvements totaux</span>
+        </div>
+      </div>
+
+      <div
+        class="stat-card"
+        [class.selected]="activeKpiFilter === 'ENTREES'"
+        (click)="setKpiFilter('ENTREES')"
+        title="Filtrer les entrées et retours">
+        <div class="stat-icon emerald">
+          <span class="material-symbols-outlined">arrow_downward</span>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">+{{ stats.totalEntrees }}</span>
+          <span class="stat-label">Unités entrées / retournées</span>
+        </div>
+      </div>
+
+      <div
+        class="stat-card"
+        [class.selected]="activeKpiFilter === 'SORTIES'"
+        (click)="setKpiFilter('SORTIES')"
+        title="Filtrer les sorties et livraisons">
+        <div class="stat-icon rose">
+          <span class="material-symbols-outlined">arrow_upward</span>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value">-{{ stats.totalSorties }}</span>
+          <span class="stat-label">Unités sorties / livrées</span>
+        </div>
+      </div>
+
+      <div class="stat-card non-clickable">
+        <div class="stat-icon gold">
+          <span class="material-symbols-outlined">schedule</span>
+        </div>
+        <div class="stat-content">
+          <span class="stat-value-date">
+            {{ stats.dernierMouvement ? formatDate(stats.dernierMouvement) : 'Aucun' }}
+          </span>
+          <span class="stat-label">Dernier mouvement enregistré</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Barre de filtres -->
+    <section class="filters-card">
+      <div class="filters-header">
+        <div class="filters-title">
+          <span class="material-symbols-outlined">tune</span>
+          <h2>Filtres de recherche</h2>
+        </div>
+
         <button
-          *ngFor="let page of [].constructor(totalPages); let i = index"
-          class="page-number"
-          [class.active]="currentPage === i + 1"
-          (click)="goToPage(i + 1)"
-        >
-          {{ i + 1 }}
+          *ngIf="hasActiveFilters()"
+          type="button"
+          class="btn-reset"
+          (click)="resetFilters()">
+          <span class="material-symbols-outlined">restart_alt</span>
+          <span>Réinitialiser</span>
         </button>
       </div>
 
-      <button
-        class="page-btn"
-        [disabled]="currentPage === totalPages"
-        (click)="goToPage(currentPage + 1)"
-      >
-        Suivant →
+      <div class="filters-grid">
+        <div class="filter-item search-wide">
+          <label for="search-mouvement">Recherche globale</label>
+          <div class="input-with-icon">
+            <span class="material-symbols-outlined">search</span>
+            <input
+              id="search-mouvement"
+              type="text"
+              [(ngModel)]="searchTerm"
+              (ngModelChange)="applyFilters()"
+              placeholder="Motif, réservation (RES-...), n° de série, utilisateur..." />
+          </div>
+        </div>
+
+        <div class="filter-item">
+          <label for="filter-type">Type de mouvement</label>
+          <select
+            id="filter-type"
+            [(ngModel)]="filterType"
+            (ngModelChange)="applyFilters()">
+            <option value="">Tous les types</option>
+            <option *ngFor="let type of typesList" [value]="type">
+              {{ TypeMouvementLabels[type] }}
+            </option>
+          </select>
+        </div>
+
+        <div class="filter-item">
+          <label for="filter-user">Effectué par</label>
+          <input
+            id="filter-user"
+            type="text"
+            [(ngModel)]="filterUtilisateur"
+            (ngModelChange)="applyFilters()"
+            placeholder="Pseudo ou nom..." />
+        </div>
+
+        <div class="filter-item">
+          <label for="filter-debut">Du</label>
+          <input
+            id="filter-debut"
+            type="date"
+            [(ngModel)]="filterDateDebut"
+            (ngModelChange)="applyFilters()" />
+        </div>
+
+        <div class="filter-item">
+          <label for="filter-fin">Au</label>
+          <input
+            id="filter-fin"
+            type="date"
+            [(ngModel)]="filterDateFin"
+            (ngModelChange)="applyFilters()" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Barre d'outils des résultats (compteur + mode d'affichage + taille de page) -->
+    <section class="results-toolbar" *ngIf="allMouvements.length > 0">
+      <div class="results-summary">
+        <span class="results-count">
+          <strong>{{ filteredMouvements.length }}</strong>
+          mouvement{{ filteredMouvements.length > 1 ? 's' : '' }}
+          <ng-container *ngIf="filteredMouvements.length !== allMouvements.length">
+            sur {{ allMouvements.length }}
+          </ng-container>
+        </span>
+      </div>
+
+      <div class="toolbar-controls">
+        <div class="page-size-control">
+          <label for="items-per-page">Afficher</label>
+          <select
+            id="items-per-page"
+            [(ngModel)]="itemsPerPage"
+            (ngModelChange)="onPageSizeChange()">
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="15">15</option>
+            <option [ngValue]="25">25</option>
+            <option [ngValue]="50">50</option>
+          </select>
+        </div>
+
+        <div class="view-switcher" role="group" aria-label="Mode d'affichage">
+          <button
+            type="button"
+            class="switch-btn"
+            [class.active]="viewMode === 'timeline'"
+            (click)="viewMode = 'timeline'"
+            title="Vue Chronologie">
+            <span class="material-symbols-outlined">timeline</span>
+            <span>Chronologie</span>
+          </button>
+
+          <button
+            type="button"
+            class="switch-btn"
+            [class.active]="viewMode === 'table'"
+            (click)="viewMode = 'table'"
+            title="Vue Tableau">
+            <span class="material-symbols-outlined">table_rows</span>
+            <span>Tableau</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- État vide initial -->
+    <div *ngIf="allMouvements.length === 0" class="state-card empty-state">
+      <div class="empty-icon">
+        <span class="material-symbols-outlined">history_toggle_off</span>
+      </div>
+      <h3>Aucun mouvement enregistré</h3>
+      <p>Ce produit n'a pas encore d'historique de stock ou de réservation.</p>
+    </div>
+
+    <!-- État vide après filtrage -->
+    <div
+      *ngIf="allMouvements.length > 0 && filteredMouvements.length === 0"
+      class="state-card empty-state">
+      <div class="empty-icon">
+        <span class="material-symbols-outlined">search_off</span>
+      </div>
+      <h3>Aucun mouvement correspondant</h3>
+      <p>Aucun enregistrement ne correspond aux filtres sélectionnés.</p>
+      <button type="button" class="btn-reset" (click)="resetFilters()">
+        <span class="material-symbols-outlined">restart_alt</span>
+        <span>Réinitialiser les filtres</span>
       </button>
     </div>
-  </div>
+
+    <!-- ===================================================== -->
+    <!-- VUE 1 : CHRONOLOGIE (TIMELINE)                        -->
+    <!-- ===================================================== -->
+    <section
+      *ngIf="filteredMouvements.length > 0 && viewMode === 'timeline'"
+      class="timeline-wrapper">
+      <div class="timeline">
+        <article
+          *ngFor="let mouvement of paginatedMouvements"
+          class="timeline-item"
+          [ngClass]="'cat-' + getMouvementCategory(mouvement.typeMouvement)">
+
+          <div class="timeline-marker">
+            <span class="material-symbols-outlined">
+              {{ getMouvementIcon(mouvement.typeMouvement) }}
+            </span>
+          </div>
+
+          <div class="timeline-card">
+            <div class="card-top">
+              <div class="card-badges">
+                <span
+                  class="type-badge"
+                  [ngClass]="'badge-' + getMouvementCategory(mouvement.typeMouvement)">
+                  {{ TypeMouvementLabels[mouvement.typeMouvement] }}
+                </span>
+
+                <span class="qty-pill">
+                  Quantité : <strong>{{ mouvement.quantite }}</strong>
+                </span>
+
+                <span
+                  *ngIf="mouvement.typeMouvement !== TypeMouvement.RESERVATION"
+                  class="stock-evolution-pill">
+                  <span>Stock :</span>
+                  <span>{{ mouvement.quantiteAvant }}</span>
+                  <span class="material-symbols-outlined arrow">arrow_forward</span>
+                  <strong
+                    [class.up]="mouvement.quantiteApres > mouvement.quantiteAvant"
+                    [class.down]="mouvement.quantiteApres < mouvement.quantiteAvant">
+                    {{ mouvement.quantiteApres }}
+                  </strong>
+                </span>
+              </div>
+
+              <time class="mouvement-date">
+                <span class="material-symbols-outlined">event</span>
+                {{ formatDate(mouvement.dateMouvement) }}
+              </time>
+            </div>
+
+            <p class="mouvement-motif" *ngIf="mouvement.motif">
+              {{ mouvement.motif }}
+            </p>
+
+            <div class="card-meta-grid">
+              <div class="meta-chip" *ngIf="mouvement.effectuePar">
+                <span class="material-symbols-outlined">person</span>
+                <span>Par : <strong>{{ mouvement.effectuePar }}</strong></span>
+              </div>
+
+              <div class="meta-chip reservation" *ngIf="mouvement.referenceReservation || mouvement.idReservation">
+                <span class="material-symbols-outlined">receipt_long</span>
+                <span>
+                  Réservation :
+                  <strong>{{ mouvement.referenceReservation || ('#' + mouvement.idReservation) }}</strong>
+                </span>
+                <span class="period-text" *ngIf="mouvement.dateDebut && mouvement.dateFin">
+                  ({{ mouvement.dateDebut | date:'dd/MM/yyyy' }} → {{ mouvement.dateFin | date:'dd/MM/yyyy' }})
+                </span>
+              </div>
+
+              <div class="meta-chip instance" *ngIf="getInstanceLabel(mouvement) as instCode">
+                <span class="material-symbols-outlined">shoppingmode</span>
+                <span>Instance : <code>{{ instCode }}</code></span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================================================== -->
+    <!-- VUE 2 : TABLEAU COMPACT                               -->
+    <!-- ===================================================== -->
+    <section
+      *ngIf="filteredMouvements.length > 0 && viewMode === 'table'"
+      class="table-card">
+      <div class="table-responsive">
+        <table class="mouvements-table">
+          <thead>
+          <tr>
+            <th>Date &amp; Heure</th>
+            <th>Type</th>
+            <th>Quantité</th>
+            <th>Évolution Stock</th>
+            <th>Réservation / Instance</th>
+            <th>Motif</th>
+            <th>Effectué par</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr *ngFor="let mouvement of paginatedMouvements">
+            <td class="date-col">{{ formatDate(mouvement.dateMouvement) }}</td>
+
+            <td>
+                <span
+                  class="type-badge"
+                  [ngClass]="'badge-' + getMouvementCategory(mouvement.typeMouvement)">
+                  <span class="material-symbols-outlined">
+                    {{ getMouvementIcon(mouvement.typeMouvement) }}
+                  </span>
+                  <span>{{ TypeMouvementLabels[mouvement.typeMouvement] }}</span>
+                </span>
+            </td>
+
+            <td>
+              <strong>{{ mouvement.quantite }}</strong>
+            </td>
+
+            <td>
+                <span
+                  *ngIf="mouvement.typeMouvement !== TypeMouvement.RESERVATION; else reservedOnly"
+                  class="stock-inline">
+                  {{ mouvement.quantiteAvant }} →
+                  <strong
+                    [class.up]="mouvement.quantiteApres > mouvement.quantiteAvant"
+                    [class.down]="mouvement.quantiteApres < mouvement.quantiteAvant">
+                    {{ mouvement.quantiteApres }}
+                  </strong>
+                </span>
+              <ng-template #reservedOnly>
+                <span class="muted">Calendrier</span>
+              </ng-template>
+            </td>
+
+            <td>
+              <div class="refs-cell">
+                  <span
+                    *ngIf="mouvement.referenceReservation || mouvement.idReservation"
+                    class="ref-tag">
+                    {{ mouvement.referenceReservation || ('#' + mouvement.idReservation) }}
+                  </span>
+                <code *ngIf="getInstanceLabel(mouvement) as instCode" class="inst-tag">
+                  {{ instCode }}
+                </code>
+                <span
+                  *ngIf="!mouvement.referenceReservation && !mouvement.idReservation && !getInstanceLabel(mouvement)"
+                  class="muted">
+                    —
+                  </span>
+              </div>
+            </td>
+
+            <td class="motif-col">{{ mouvement.motif || '—' }}</td>
+
+            <td>
+                <span class="user-tag" *ngIf="mouvement.effectuePar; else noUser">
+                  {{ mouvement.effectuePar }}
+                </span>
+              <ng-template #noUser>
+                <span class="muted">Système</span>
+              </ng-template>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Pagination -->
+    <nav class="pagination-bar" *ngIf="filteredMouvements.length > 0 && totalPages > 1">
+      <span class="pagination-info">
+        Page <strong>{{ currentPage }}</strong> sur <strong>{{ totalPages }}</strong>
+      </span>
+
+      <div class="pagination-controls">
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage === 1"
+          (click)="goToPage(currentPage - 1)">
+          <span class="material-symbols-outlined">chevron_left</span>
+          <span>Précédent</span>
+        </button>
+
+        <div class="page-numbers">
+          <ng-container *ngFor="let p of getVisiblePages()">
+            <span *ngIf="p === '...'" class="page-ellipsis">…</span>
+            <button
+              *ngIf="p !== '...'"
+              type="button"
+              class="page-number"
+              [class.active]="currentPage === p"
+              (click)="goToPage(+p)">
+              {{ p }}
+            </button>
+          </ng-container>
+        </div>
+
+        <button
+          type="button"
+          class="page-btn"
+          [disabled]="currentPage === totalPages"
+          (click)="goToPage(currentPage + 1)">
+          <span>Suivant</span>
+          <span class="material-symbols-outlined">chevron_right</span>
+        </button>
+      </div>
+    </nav>
+  </ng-container>
 </div>

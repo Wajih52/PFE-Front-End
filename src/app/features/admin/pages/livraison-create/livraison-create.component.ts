@@ -1,15 +1,15 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
+import { ToastrService } from 'ngx-toastr';
 import { LivraisonService } from '../../../../services/livraison.service';
 import { ReservationService } from '../../../../services/reservation.service';
+import { NotificationPersistantService } from '../../../../services/notification-persistant.service';
 import { LivraisonRequestDto } from '../../../../core/models/livraison.model';
 import {
   ReservationResponseDto,
   LigneReservationResponseDto
 } from '../../../../core/models/reservation.model';
-import { NotificationPersistantService } from '../../../../services/notification-persistant.service';
 
 interface LigneAvecReference extends LigneReservationResponseDto {
   referenceReservation: string;
@@ -18,7 +18,7 @@ interface LigneAvecReference extends LigneReservationResponseDto {
 @Component({
   selector: 'app-livraison-create',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule],
+  imports: [FormsModule, ReactiveFormsModule],
   templateUrl: './livraison-create.component.html',
   styleUrls: ['./livraison-create.component.scss']
 })
@@ -29,6 +29,7 @@ export class LivraisonCreateComponent implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private notificationPersist = inject(NotificationPersistantService);
+  private toastr = inject(ToastrService);
 
   livraisonForm!: FormGroup;
   submitted = signal<boolean>(false);
@@ -36,7 +37,7 @@ export class LivraisonCreateComponent implements OnInit {
   reservations = signal<ReservationResponseDto[]>([]);
   selectedReservationId = signal<number | null>(null);
 
-  // Uniquement les réservations confirmées ayant au moins une ligne non encore livrée
+  // Réservations confirmées ayant au moins une ligne non encore rattachée à une livraison
   reservationsEligibles = computed<ReservationResponseDto[]>(() => {
     return this.reservations().filter(
       r =>
@@ -45,14 +46,14 @@ export class LivraisonCreateComponent implements OnInit {
     );
   });
 
-  // Réservation actuellement sélectionnée
+  // Réservation actuellement choisie
   reservationSelectionnee = computed<ReservationResponseDto | null>(() => {
     const id = this.selectedReservationId();
     if (!id) return null;
     return this.reservationsEligibles().find(r => r.idReservation === id) || null;
   });
 
-  // Lignes disponibles UNIQUEMENT pour la réservation sélectionnée
+  // Lignes restantes à livrer pour la réservation choisie
   lignesDisponibles = computed<LigneAvecReference[]>(() => {
     const reservation = this.reservationSelectionnee();
     if (!reservation) return [];
@@ -65,17 +66,39 @@ export class LivraisonCreateComponent implements OnInit {
       }));
   });
 
+  // Lignes filtrées par la barre de recherche produit
+  lignesFiltrees = computed<LigneAvecReference[]>(() => {
+    const lignes = this.lignesDisponibles();
+    const recherche = this.filtreProduit().trim().toLowerCase();
+    if (!recherche) return lignes;
+
+    return lignes.filter(
+      l =>
+        l.nomProduit.toLowerCase().includes(recherche) ||
+        (l.codeProduit && l.codeProduit.toLowerCase().includes(recherche))
+    );
+  });
+
   lignesSelectionnees = signal<Set<number>>(new Set());
+
+  // Détails des lignes sélectionnées pour le récapitulatif latéral
+  lignesSelectionneesDetails = computed<LigneAvecReference[]>(() => {
+    const selection = this.lignesSelectionnees();
+    return this.lignesDisponibles().filter(l => selection.has(l.idLigneReservation));
+  });
+
+  // Nombre total d'unités sélectionnées
+  totalArticlesSelectionnes = computed<number>(() => {
+    return this.lignesSelectionneesDetails().reduce((acc, l) => acc + (l.quantite || 0), 0);
+  });
 
   isLoading = signal<boolean>(true);
   isSaving = signal<boolean>(false);
   errorMessage = signal<string>('');
   successMessage = signal<string>('');
-
-  // Filtre produit sur les lignes de la réservation choisie
   filtreProduit = signal<string>('');
 
-  private titreAutoGenere: string = '';
+  private titreAutoGenere = '';
 
   ngOnInit(): void {
     this.initForm();
@@ -84,7 +107,6 @@ export class LivraisonCreateComponent implements OnInit {
 
   initForm(): void {
     const todayStr = new Date().toISOString().split('T')[0];
-
     this.livraisonForm = this.fb.group({
       titreLivraison: ['', [Validators.required, Validators.minLength(3)]],
       adresseLivraison: ['', [Validators.required, Validators.minLength(5)]],
@@ -100,7 +122,7 @@ export class LivraisonCreateComponent implements OnInit {
 
     this.reservationService.getAllReservations().subscribe({
       next: (data) => {
-        this.reservations.set(data);
+        this.reservations.set(data || []);
         this.isLoading.set(false);
 
         // Pré-sélection si ?idReservation=... est présent dans l'URL
@@ -114,16 +136,13 @@ export class LivraisonCreateComponent implements OnInit {
         }
       },
       error: (error) => {
-        console.error('Erreur:', error);
-        this.errorMessage.set('Impossible de charger les réservations.');
+        console.error('Erreur chargement réservations:', error);
+        this.errorMessage.set('Impossible de charger les réservations confirmées.');
         this.isLoading.set(false);
       }
     });
   }
 
-  /**
-   * Appelé lors du changement de réservation dans le sélecteur
-   */
   onReservationChange(idReservation: number | null): void {
     const id = idReservation ? Number(idReservation) : null;
     this.selectedReservationId.set(id);
@@ -155,6 +174,10 @@ export class LivraisonCreateComponent implements OnInit {
     }
   }
 
+  onFiltreProduitChange(valeur: string): void {
+    this.filtreProduit.set(valeur);
+  }
+
   getNombreLignesRestantes(reservation: ReservationResponseDto): number {
     return (reservation.lignesReservation || []).filter(l => !l.idLivraison).length;
   }
@@ -174,9 +197,8 @@ export class LivraisonCreateComponent implements OnInit {
   }
 
   selectionnerToutesLignes(): void {
-    const lignesFiltrees = this.getLignesFiltrees();
     const selection = new Set(this.lignesSelectionnees());
-    lignesFiltrees.forEach(ligne => selection.add(ligne.idLigneReservation));
+    this.lignesFiltrees().forEach(ligne => selection.add(ligne.idLigneReservation));
     this.lignesSelectionnees.set(selection);
   }
 
@@ -184,34 +206,28 @@ export class LivraisonCreateComponent implements OnInit {
     this.lignesSelectionnees.set(new Set());
   }
 
-  getLignesFiltrees(): LigneAvecReference[] {
-    let lignes = this.lignesDisponibles();
-
-    if (this.filtreProduit()) {
-      const recherche = this.filtreProduit().toLowerCase();
-      lignes = lignes.filter(l =>
-        l.nomProduit.toLowerCase().includes(recherche)
-      );
-    }
-
-    return lignes;
-  }
-
   onSubmit(): void {
     this.submitted.set(true);
+    this.livraisonForm.markAllAsTouched();
 
     if (!this.selectedReservationId()) {
-      this.errorMessage.set('Veuillez sélectionner une réservation à livrer.');
+      const msg = 'Veuillez sélectionner une réservation confirmée à livrer.';
+      this.errorMessage.set(msg);
+      this.toastr.warning(msg);
       return;
     }
 
     if (this.livraisonForm.invalid) {
-      this.errorMessage.set('Veuillez remplir tous les champs obligatoires.');
+      const msg = 'Veuillez remplir correctement tous les champs obligatoires.';
+      this.errorMessage.set(msg);
+      this.toastr.warning(msg);
       return;
     }
 
     if (this.lignesSelectionnees().size === 0) {
-      this.errorMessage.set('Veuillez sélectionner au moins une ligne de réservation.');
+      const msg = 'Veuillez sélectionner au moins un article à inclure dans la livraison.';
+      this.errorMessage.set(msg);
+      this.toastr.warning(msg);
       return;
     }
 
@@ -225,27 +241,26 @@ export class LivraisonCreateComponent implements OnInit {
 
     const formValue = this.livraisonForm.value;
     const request: LivraisonRequestDto = {
-      titreLivraison: formValue.titreLivraison,
-      adresseLivraison: formValue.adresseLivraison,
+      titreLivraison: formValue.titreLivraison.trim(),
+      adresseLivraison: formValue.adresseLivraison.trim(),
       dateLivraison: formValue.dateLivraison,
       heureLivraison: this.livraisonService.formatTimeForApi(formValue.heureLivraison),
       idLignesReservation: Array.from(this.lignesSelectionnees()),
-      observations: formValue.observations || undefined
+      observations: formValue.observations?.trim() || undefined
     };
 
     this.livraisonService.creerLivraison(request).subscribe({
       next: (livraison) => {
         this.successMessage.set('Livraison créée avec succès !');
+        this.toastr.success('Livraison planifiée avec succès');
         this.notificationPersist.refreshCount();
-        setTimeout(() => {
-          this.router.navigate(['/admin/livraisons', livraison.idLivraison]);
-        }, 1000);
+        this.router.navigate(['/admin/livraisons', livraison.idLivraison]);
       },
       error: (error) => {
-        console.error('Erreur:', error);
-        this.errorMessage.set(
-          error.error?.message || 'Erreur lors de la création de la livraison.'
-        );
+        console.error('Erreur création livraison:', error);
+        const msg = error.error?.message || 'Erreur lors de la création de la livraison.';
+        this.errorMessage.set(msg);
+        this.toastr.error(msg);
         this.isSaving.set(false);
       }
     });
@@ -253,6 +268,13 @@ export class LivraisonCreateComponent implements OnInit {
 
   annuler(): void {
     this.router.navigate(['/admin/livraisons']);
+  }
+
+  formatDateFr(dateStr: string): string {
+    if (!dateStr) return '—';
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return dateStr;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
 
   get f() {

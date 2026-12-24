@@ -1,195 +1,812 @@
-<!-- src/app/features/employee/livraisons-employe/livraisons-employe.component.html -->
-
-<div class="livraisons-employe">
-  <div class="page-header">
-    <h1><span class="material-symbols-outlined md-48 cl-dark">local_shipping</span> Mes Livraisons</h1>
-    <p class="subtitle">Gérez vos livraisons affectées</p>
-  </div>
-
-  <!-- Statistiques Rapides -->
-  <div class="stats-cards">
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">numbers</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().total }}</h3>
-        <p>Total livraisons</p>
-      </div>
-    </div>
-
-    <div class="stat-card highlight">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-white">timer</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().aujourdhui }}</h3>
-        <p>Aujourd'hui</p>
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">calendar_month</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().aVenir }}</h3>
-        <p>À venir</p>
-      </div>
-    </div>
-
-    <div class="stat-card">
-      <div class="stat-icon"><span class="material-symbols-outlined md-36 cl-dark">check_box</span></div>
-      <div class="stat-content">
-        <h3>{{ stats().terminees }}</h3>
-        <p>Terminées</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Filtres -->
-  <div class="filters-section">
-    <div class="filter-group">
-      <label>Période :</label>
-      <div class="filter-buttons">
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'toutes'"
-          (click)="changerPeriode('toutes')">
-          Toutes
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'aujourdhui'"
-          (click)="changerPeriode('aujourdhui')">
-          Aujourd'hui
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'a-venir'"
-          (click)="changerPeriode('a-venir')">
-          À venir
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtrePeriode() === 'passees'"
-          (click)="changerPeriode('passees')">
-          Passées
-        </button>
-      </div>
-    </div>
-
-    <div class="filter-group">
-      <label>Statut :</label>
-      <div class="filter-buttons">
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === 'TOUS'"
-          (click)="changerStatut('TOUS')">
-          Tous
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === StatutLivraison.EN_ATTENTE"
-          (click)="changerStatut(StatutLivraison.EN_ATTENTE)">
-          En attente
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === StatutLivraison.EN_COURS"
-          (click)="changerStatut(StatutLivraison.EN_COURS)">
-          En cours
-        </button>
-        <button
-          class="filter-btn"
-          [class.active]="filtreStatut() === StatutLivraison.LIVREE"
-          (click)="changerStatut(StatutLivraison.LIVREE)">
-          Livrées
-        </button>
-      </div>
-    </div>
-
-    <div class="search-box">
-      <input
-        type="text"
-        placeholder="🔍 Rechercher par titre ou adresse..."
-        [value]="filtreRecherche()"
-        (input)="changerRecherche($event)"
-        class="search-input">
-    </div>
-  </div>
-
-  <!-- Loading State -->
-  <div *ngIf="isLoading()" class="loading-container">
-    <div class="spinner"></div>
-    <p>Chargement de vos livraisons...</p>
-  </div>
-
-  <!-- Liste des Livraisons -->
-  <div *ngIf="!isLoading()" class="livraisons-list">
-
-    <div *ngIf="livraisonsFiltrees().length === 0" class="empty-state">
-      <p><span class="material-symbols-outlined md-36 cl-dark">inbox</span> Aucune livraison ne correspond à vos critères</p>
-    </div>
-
-    <div *ngFor="let livraison of livraisonsFiltrees()"
-         class="livraison-card"
-         [routerLink]="['/admin/livraisons', livraison.idLivraison]">
-
-      <div class="livraison-header">
-        <div class="livraison-info">
-          <span class="statut-icon"><span class="material-symbols-outlined md-36 cl-dark">{{ getStatutIcon(livraison.statutLivraison) }}</span></span>
-          <div>
-            <h3>{{ livraison.titreLivraison }}</h3>
-            <span class="badge"
-                  [ngStyle]="{'background-color': getStatutColor(livraison.statutLivraison)}">
-              {{ getStatutLabel(livraison.statutLivraison) }}
+<div class="livraisons-page theme-employe">
+  <div class="livraisons-container">
+    <!-- ==================== HERO ==================== -->
+    <header class="page-hero">
+      <div class="hero-left">
+        <div class="hero-meta">
+          <span class="role-badge">
+            <span class="material-symbols-outlined">badge</span>
+            <span>Espace Employé</span>
+          </span>
+          <span
+            class="live-indicator"
+            [class.offline]="!realtimeConnecte()"
+            role="status"
+            [attr.title]="
+              realtimeConnecte()
+                ? 'Synchronisation temps réel active'
+                : 'Reconnexion WebSocket en cours'
+            "
+          >
+            <span class="live-dot"></span>
+            <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
+          </span>
+          @if (currentUser()?.poste) {
+            <span class="poste-chip">
+              <span class="material-symbols-outlined">work</span>
+              <span>{{ currentUser()?.poste }}</span>
             </span>
-          </div>
+          }
+        </div>
+
+        <h1 class="hero-title">
+          @if (userDisplayName()) {
+            Mes livraisons · <span class="user-name">{{ userDisplayName() }}</span>
+          } @else {
+            Mes Livraisons
+          }
+        </h1>
+        <p class="hero-subtitle">
+          Suivez vos tournées affectées, démarrez les livraisons, gérez les retours matériel et téléchargez vos bons de livraison.
+        </p>
+      </div>
+
+      <div class="hero-right">
+        @if (lastUpdated()) {
+          <span class="sync-stamp">
+            <span class="material-symbols-outlined">schedule</span>
+            <span>Mis à jour à {{ lastUpdated() | date:'HH:mm' }}</span>
+          </span>
+        }
+        <div class="hero-actions">
+          <a [routerLink]="['/employe/dashboard']" class="btn-hero btn-hero-outline">
+            <span class="material-symbols-outlined">dashboard</span>
+            <span>Tableau de bord</span>
+          </a>
+          <button
+            type="button"
+            class="btn-hero btn-hero-ghost"
+            (click)="chargerLivraisons(false)"
+            [disabled]="isLoading() || isRefreshing()"
+          >
+            <span
+              class="material-symbols-outlined"
+              [class.spin]="isLoading() || isRefreshing()"
+            >
+              refresh
+            </span>
+            <span>Actualiser</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== ALERTE ERREUR ==================== -->
+    @if (errorMessage()) {
+      <div class="alert-banner alert-danger" role="alert">
+        <span class="material-symbols-outlined">error</span>
+        <span class="alert-text">{{ errorMessage() }}</span>
+        <button type="button" class="btn-retry" (click)="chargerLivraisons(false)">
+          <span class="material-symbols-outlined">refresh</span>
+          <span>Réessayer</span>
+        </button>
+      </div>
+    }
+
+    <!-- ==================== KPI INTERACTIFS ==================== -->
+    <section class="kpi-grid" aria-label="Indicateurs de livraisons">
+      <button
+        type="button"
+        class="kpi-card kpi-total"
+        [class.active]="!hasFiltresActifs()"
+        (click)="selectionnerKpi('TOUS')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">inventory_2</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().total }}</span>
+          <span class="kpi-label">Total affectées</span>
+          <span class="kpi-hint">{{ stats().totalArticles }} article(s) engagé(s)</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-today"
+        [class.active]="filtrePeriode() === 'aujourdhui' && filtreStatut() === 'TOUS'"
+        (click)="selectionnerKpi('AUJOURDHUI')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">today</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().aujourdhui }}</span>
+          <span class="kpi-label">Aujourd'hui</span>
+          <span class="kpi-hint">Missions du jour</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-waiting"
+        [class.active]="filtreStatut() === 'EN_ATTENTE'"
+        (click)="selectionnerKpi('EN_ATTENTE')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">schedule</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().enAttente }}</span>
+          <span class="kpi-label">En attente</span>
+          <span class="kpi-hint">Prêtes au départ</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-progress"
+        [class.active]="filtreStatut() === 'EN_COURS'"
+        (click)="selectionnerKpi('EN_COURS')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">local_shipping</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().enCours }}</span>
+          <span class="kpi-label">En cours</span>
+          <span class="kpi-hint">Sur le terrain</span>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="kpi-card kpi-done"
+        [class.active]="filtreStatut() === 'LIVREE'"
+        (click)="selectionnerKpi('LIVREE')"
+      >
+        <div class="kpi-icon">
+          <span class="material-symbols-outlined">check_circle</span>
+        </div>
+        <div class="kpi-body">
+          <span class="kpi-value mono">{{ stats().livrees }}</span>
+          <span class="kpi-label">Livrées</span>
+          <span class="kpi-hint">{{ stats().retours }} retour(s) suivi(s)</span>
+        </div>
+      </button>
+    </section>
+
+    <!-- ==================== BARRE DE FILTRES ==================== -->
+    <section class="card filters-card" aria-label="Filtres et recherche">
+      <div class="filters-top-row">
+        <div class="period-tabs" role="tablist" aria-label="Filtrer par période">
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'toutes'"
+            [attr.aria-selected]="filtrePeriode() === 'toutes'"
+            (click)="changerPeriode('toutes')"
+          >
+            <span>Toutes</span>
+            <span class="tab-count">{{ periodCounts().toutes }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'aujourdhui'"
+            [attr.aria-selected]="filtrePeriode() === 'aujourdhui'"
+            (click)="changerPeriode('aujourdhui')"
+          >
+            <span>Aujourd'hui</span>
+            <span class="tab-count">{{ periodCounts().aujourdhui }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'a-venir'"
+            [attr.aria-selected]="filtrePeriode() === 'a-venir'"
+            (click)="changerPeriode('a-venir')"
+          >
+            <span>À venir</span>
+            <span class="tab-count">{{ periodCounts().avenir }}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="period-tab"
+            [class.active]="filtrePeriode() === 'passees'"
+            [attr.aria-selected]="filtrePeriode() === 'passees'"
+            (click)="changerPeriode('passees')"
+          >
+            <span>Passées</span>
+            <span class="tab-count">{{ periodCounts().passees }}</span>
+          </button>
+        </div>
+
+        <div class="view-toggle" role="group" aria-label="Mode d'affichage">
+          <button
+            type="button"
+            class="toggle-btn"
+            [class.active]="modeAffichage() === 'cartes'"
+            (click)="modeAffichage.set('cartes')"
+            title="Vue cartes"
+          >
+            <span class="material-symbols-outlined">grid_view</span>
+            <span>Cartes</span>
+          </button>
+          <button
+            type="button"
+            class="toggle-btn"
+            [class.active]="modeAffichage() === 'tableau'"
+            (click)="modeAffichage.set('tableau')"
+            title="Vue tableau"
+          >
+            <span class="material-symbols-outlined">view_list</span>
+            <span>Tableau</span>
+          </button>
         </div>
       </div>
 
-      <div class="livraison-body">
-        <div class="info-row">
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined  cl-dark">calendar_month</span></span>
-            <div class="info-content">
-              <span class="label">Date</span>
-              <span class="value">{{ formatDate(livraison.dateLivraison) }}</span>
-            </div>
-          </div>
-
-          <div class="info-item">
-            <span class="icon"><span class="material-symbols-outlined  cl-dark">timer</span></span>
-            <div class="info-content">
-              <span class="label">Heure</span>
-              <span class="value">{{ formatHeure(livraison.heureLivraison) }}</span>
-            </div>
-          </div>
+      <div class="filters-controls-row">
+        <div class="search-box">
+          <span class="material-symbols-outlined search-icon">search</span>
+          <input
+            type="text"
+            [ngModel]="filtreRecherche()"
+            (ngModelChange)="changerRecherche($event)"
+            placeholder="Rechercher par titre, référence (RES-...), client, téléphone, adresse ou article..."
+            aria-label="Rechercher une livraison"
+          />
+          @if (filtreRecherche()) {
+            <button
+              type="button"
+              class="btn-clear-search"
+              (click)="changerRecherche('')"
+              aria-label="Effacer la recherche"
+            >
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
         </div>
 
-        <div class="info-row">
-          <div class="info-item full-width">
-            <span class="icon"><span class="material-symbols-outlined  cl-dark">location_on</span></span>
-            <div class="info-content">
-              <span class="label">Adresse</span>
-              <span class="value">{{ livraison.adresseLivraison }}</span>
-            </div>
-          </div>
+        <div class="sort-group">
+          <label for="tri-livraisons" class="sort-label">
+            <span class="material-symbols-outlined">sort</span>
+          </label>
+          <select
+            id="tri-livraisons"
+            [ngModel]="triSelectionne()"
+            (ngModelChange)="changerTri($event)"
+          >
+            <option value="date-asc">Date (plus proche)</option>
+            <option value="date-desc">Date (plus récente)</option>
+            <option value="creation-desc">Création (récentes)</option>
+            <option value="statut">Statut</option>
+            <option value="client-asc">Client (A → Z)</option>
+          </select>
         </div>
 
-
-        <div class="info-row" *ngIf="livraison.observations">
-          <div class="info-item full-width">
-            <span class="icon"><span class="material-symbols-outlined  cl-dark">chat</span></span>
-            <div class="info-content">
-              <span class="label">Observations</span>
-              <span class="value">{{ livraison.observations }}</span>
-            </div>
-          </div>
-        </div>
+        @if (hasFiltresActifs()) {
+          <button
+            type="button"
+            class="btn-reset"
+            (click)="reinitialiserFiltres()"
+          >
+            <span class="material-symbols-outlined">filter_alt_off</span>
+            <span>Réinitialiser</span>
+          </button>
+        }
       </div>
 
-      <div class="livraison-footer">
-        <span class="footer-info">
-          Créée le {{ formatDate(livraison.dateCreation) }}
+      <div class="status-pills" aria-label="Filtrer par statut">
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'TOUS'"
+          (click)="changerStatut('TOUS')"
+        >
+          <span>Tous</span>
+          <span class="pill-count">{{ stats().total }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'EN_ATTENTE'"
+          (click)="changerStatut('EN_ATTENTE')"
+        >
+          <span>En attente</span>
+          <span class="pill-count">{{ stats().enAttente }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'EN_COURS'"
+          (click)="changerStatut('EN_COURS')"
+        >
+          <span>En cours</span>
+          <span class="pill-count">{{ stats().enCours }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'LIVREE'"
+          (click)="changerStatut('LIVREE')"
+        >
+          <span>Livrées</span>
+          <span class="pill-count">{{ stats().livrees }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'RETOURS_GROUPES'"
+          (click)="changerStatut('RETOURS_GROUPES')"
+        >
+          <span>Retours</span>
+          <span class="pill-count">{{ stats().retours }}</span>
+        </button>
+        <button
+          type="button"
+          class="status-pill"
+          [class.active]="filtreStatut() === 'NOT_TODAY'"
+          (click)="changerStatut('NOT_TODAY')"
+        >
+          <span>Planifiées</span>
+          <span class="pill-count">{{ stats().notToday }}</span>
+        </button>
+        @if (stats().annulees > 0) {
+          <button
+            type="button"
+            class="status-pill"
+            [class.active]="filtreStatut() === 'ANNULEE'"
+            (click)="changerStatut('ANNULEE')"
+          >
+            <span>Annulées</span>
+            <span class="pill-count">{{ stats().annulees }}</span>
+          </button>
+        }
+      </div>
+    </section>
+
+    <!-- ==================== RÉSULTATS ==================== -->
+    @if (isLoading()) {
+      <section class="card state-card" role="status" aria-live="polite">
+        <div class="spinner"></div>
+        <p>Chargement de vos missions de livraison...</p>
+      </section>
+    } @else if (livraisonsFiltrees().length === 0) {
+      <section class="card state-card empty-state">
+        <span class="material-symbols-outlined empty-icon">local_shipping</span>
+        <h3>Aucune livraison trouvée</h3>
+        <p>
+          @if (hasFiltresActifs()) {
+            Aucune de vos livraisons ne correspond aux filtres ou à la recherche en cours.
+          } @else {
+            Vous n'avez aucune livraison affectée à votre compte pour le moment.
+          }
+        </p>
+        @if (hasFiltresActifs()) {
+          <button
+            type="button"
+            class="btn-primary-soft"
+            (click)="reinitialiserFiltres()"
+          >
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>Afficher toutes mes livraisons</span>
+          </button>
+        }
+      </section>
+    } @else {
+      <div class="results-summary">
+        <span class="results-left">
+          Affichage de <strong>{{ indexDebut() }}</strong>–<strong>{{ indexFin() }}</strong>
+          sur <strong>{{ livraisonsFiltrees().length }}</strong> livraison(s)
         </span>
-        <span class="link-arrow">Voir détails →</span>
+        @if (hasFiltresActifs()) {
+          <span class="results-badge">Filtres actifs</span>
+        }
       </div>
-    </div>
+
+      <!-- ==================== VUE CARTES ==================== -->
+      @if (modeAffichage() === 'cartes') {
+        <section class="livraisons-grid" aria-label="Liste des livraisons en cartes">
+          @for (livraison of livraisonsPaginees(); track livraison.idLivraison) {
+            <article
+              class="livraison-card"
+              [class]="getStatutClass(livraison.statutLivraison)"
+              (click)="voirDetails(livraison.idLivraison)"
+            >
+              <div class="card-accent"></div>
+
+              <div class="card-top">
+                <div class="card-ref-group">
+                  <span class="ref-badge mono">
+                    {{ livraison.referenceReservation || ('LIV-' + livraison.idLivraison) }}
+                  </span>
+                  @if (getIndicateurTemporel(livraison); as ind) {
+                    <span class="time-badge" [class]="ind.cssClass">
+                      {{ ind.label }}
+                    </span>
+                  }
+                </div>
+                <span class="status-badge" [class]="getStatutClass(livraison.statutLivraison)">
+                  <span class="material-symbols-outlined">
+                    {{ getStatutIcon(livraison.statutLivraison) }}
+                  </span>
+                  <span>{{ getStatutLabel(livraison.statutLivraison) }}</span>
+                </span>
+              </div>
+
+              <div class="card-title-row">
+                <a
+                  [routerLink]="['/admin/livraisons', livraison.idLivraison]"
+                  class="card-title-link"
+                  (click)="$event.stopPropagation()"
+                >
+                  {{ livraison.titreLivraison }}
+                </a>
+              </div>
+
+              <div class="card-body">
+                <div class="meta-grid">
+                  <div class="meta-item">
+                    <span class="material-symbols-outlined meta-icon">calendar_month</span>
+                    <div class="meta-content">
+                      <span class="meta-label">Date &amp; heure</span>
+                      <span class="meta-value mono">
+                        {{ formatDate(livraison.dateLivraison) }} · {{ formatHeure(livraison.heureLivraison) }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="meta-item">
+                    <span class="material-symbols-outlined meta-icon">location_on</span>
+                    <div class="meta-content">
+                      <span class="meta-label">Adresse</span>
+                      <span class="meta-value" [title]="livraison.adresseLivraison">
+                        {{ livraison.adresseLivraison }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Client -->
+                <div class="client-block">
+                  <div class="client-avatar">{{ getInitialesClient(livraison) }}</div>
+                  <div class="client-info">
+                    <span class="client-name">{{ getNomCompletClient(livraison) }}</span>
+                    <div class="client-links">
+                      @if (getTelephoneClient(livraison); as tel) {
+                        <a
+                          [href]="'tel:' + tel"
+                          class="contact-chip mono"
+                          (click)="$event.stopPropagation()"
+                          title="Appeler le client"
+                        >
+                          <span class="material-symbols-outlined">call</span>
+                          <span>{{ tel }}</span>
+                        </a>
+                      }
+                      @if (livraison.emailClient) {
+                        <a
+                          [href]="'mailto:' + livraison.emailClient"
+                          class="contact-chip"
+                          (click)="$event.stopPropagation()"
+                          [title]="livraison.emailClient"
+                        >
+                          <span class="material-symbols-outlined">mail</span>
+                          <span>E-mail</span>
+                        </a>
+                      }
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Matériel -->
+                <div class="materials-box">
+                  <div class="materials-header">
+                    <span class="material-symbols-outlined">inventory_2</span>
+                    <strong>{{ getNbArticles(livraison) }} article(s)</strong>
+                  </div>
+                  <p class="materials-preview" [title]="getApercuProduits(livraison)">
+                    {{ getApercuProduits(livraison) }}
+                  </p>
+                  @if (getInstancesApercu(livraison).length > 0) {
+                    <div class="serial-chips">
+                      @for (code of getInstancesApercu(livraison).slice(0, 3); track code) {
+                        <span class="serial-chip mono">{{ code }}</span>
+                      }
+                      @if (getInstancesApercu(livraison).length > 3) {
+                        <span class="more-chip">
+                          +{{ getInstancesApercu(livraison).length - 3 }}
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+
+                @if (livraison.observations) {
+                  <div class="obs-box">
+                    <span class="material-symbols-outlined">sticky_note_2</span>
+                    <p>{{ livraison.observations }}</p>
+                  </div>
+                }
+
+                @if (livraison.affectations && livraison.affectations.length > 1) {
+                  <div class="team-row">
+                    <span class="material-symbols-outlined">groups</span>
+                    @for (aff of livraison.affectations; track aff.idAffectation) {
+                      <span class="team-chip" [class.is-me]="estMoi(aff.idEmploye)">
+                        {{ estMoi(aff.idEmploye) ? 'Vous' : (aff.prenomEmploye + ' ' + aff.nomEmploye) }}
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+
+              <footer class="card-footer">
+                <span class="footer-meta">
+                  Créée le {{ formatDateCourte(livraison.dateCreation) }}
+                </span>
+
+                <div class="footer-actions" (click)="$event.stopPropagation()">
+                  @if (canMarquerEnCoursFunc(livraison)) {
+                    <button
+                      type="button"
+                      class="btn-action btn-start"
+                      [disabled]="isActionEnCours(livraison.idLivraison)"
+                      (click)="marquerEnCours(livraison, $event)"
+                      title="Démarrer la livraison"
+                    >
+                      @if (isActionEnCours(livraison.idLivraison)) {
+                        <span class="spinner-xs"></span>
+                      } @else {
+                        <span class="material-symbols-outlined">play_arrow</span>
+                      }
+                      <span>Démarrer</span>
+                    </button>
+                  }
+
+                  @if (canMarquerLivreeFunc(livraison)) {
+                    <button
+                      type="button"
+                      class="btn-action btn-deliver"
+                      [disabled]="isActionEnCours(livraison.idLivraison)"
+                      (click)="marquerLivree(livraison, $event)"
+                      title="Marquer la livraison comme livrée"
+                    >
+                      @if (isActionEnCours(livraison.idLivraison)) {
+                        <span class="spinner-xs"></span>
+                      } @else {
+                        <span class="material-symbols-outlined">check</span>
+                      }
+                      <span>Livrée</span>
+                    </button>
+                  }
+
+                  @if (canMarquerEnRetourFunc(livraison)) {
+                    <button
+                      type="button"
+                      class="btn-action btn-return"
+                      [disabled]="isActionEnCours(livraison.idLivraison)"
+                      (click)="marquerEnRetour(livraison, $event)"
+                      title="Commencer le retour matériel"
+                    >
+                      @if (isActionEnCours(livraison.idLivraison)) {
+                        <span class="spinner-xs"></span>
+                      } @else {
+                        <span class="material-symbols-outlined">assignment_return</span>
+                      }
+                      <span>Retour</span>
+                    </button>
+                  }
+
+                  <button
+                    type="button"
+                    class="btn-action btn-pdf"
+                    [disabled]="isPdfEnCours(livraison.idLivraison)"
+                    (click)="telechargerBonLivraison(livraison, $event)"
+                    title="Télécharger le bon de livraison PDF"
+                  >
+                    @if (isPdfEnCours(livraison.idLivraison)) {
+                      <span class="spinner-xs"></span>
+                    } @else {
+                      <span class="material-symbols-outlined">picture_as_pdf</span>
+                    }
+                  </button>
+
+                  <a
+                    [routerLink]="['/admin/livraisons', livraison.idLivraison]"
+                    class="btn-action btn-detail"
+                    title="Voir le détail et gérer les articles"
+                  >
+                    <span>Détails</span>
+                    <span class="material-symbols-outlined">arrow_forward</span>
+                  </a>
+                </div>
+              </footer>
+            </article>
+          }
+        </section>
+      } @else {
+        <!-- ==================== VUE TABLEAU ==================== -->
+        <section class="card table-wrapper" aria-label="Liste des livraisons en tableau">
+          <table class="livraisons-table">
+            <thead>
+            <tr>
+              <th>Mission</th>
+              <th>Planification</th>
+              <th>Client</th>
+              <th>Matériel</th>
+              <th>Statut</th>
+              <th class="text-right">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (livraison of livraisonsPaginees(); track livraison.idLivraison) {
+                <tr (click)="voirDetails(livraison.idLivraison)">
+                  <td>
+                    <div class="cell-stack">
+                      <span class="cell-title">{{ livraison.titreLivraison }}</span>
+                      <div class="cell-inline">
+                        <span class="ref-badge mono">
+                          {{ livraison.referenceReservation || ('LIV-' + livraison.idLivraison) }}
+                        </span>
+                        @if (getIndicateurTemporel(livraison); as ind) {
+                          <span class="time-badge" [class]="ind.cssClass">
+                            {{ ind.label }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="cell-stack">
+                      <span class="mono">
+                        <strong>{{ formatDate(livraison.dateLivraison) }}</strong> ·
+                        {{ formatHeure(livraison.heureLivraison) }}
+                      </span>
+                      <span class="cell-sub" [title]="livraison.adresseLivraison">
+                        {{ livraison.adresseLivraison }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="client-cell">
+                      <div class="client-avatar small">
+                        {{ getInitialesClient(livraison) }}
+                      </div>
+                      <div class="cell-stack">
+                        <span class="cell-title">{{ getNomCompletClient(livraison) }}</span>
+                        @if (getTelephoneClient(livraison); as tel) {
+                          <a
+                            [href]="'tel:' + tel"
+                            class="cell-sub phone-link mono"
+                            (click)="$event.stopPropagation()"
+                          >
+                            {{ tel }}
+                          </a>
+                        }
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div class="cell-stack">
+                      <span class="cell-title">{{ getNbArticles(livraison) }} article(s)</span>
+                      <span class="cell-sub" [title]="getApercuProduits(livraison)">
+                        {{ getApercuProduits(livraison) }}
+                      </span>
+                    </div>
+                  </td>
+
+                  <td>
+                    <span class="status-badge" [class]="getStatutClass(livraison.statutLivraison)">
+                      <span class="material-symbols-outlined">
+                        {{ getStatutIcon(livraison.statutLivraison) }}
+                      </span>
+                      <span>{{ getStatutLabel(livraison.statutLivraison) }}</span>
+                    </span>
+                  </td>
+
+                  <td class="text-right" (click)="$event.stopPropagation()">
+                    <div class="table-actions">
+                      @if (canMarquerEnCoursFunc(livraison)) {
+                        <button
+                          type="button"
+                          class="icon-btn btn-start"
+                          [disabled]="isActionEnCours(livraison.idLivraison)"
+                          (click)="marquerEnCours(livraison, $event)"
+                          title="Démarrer la livraison"
+                        >
+                          <span class="material-symbols-outlined">play_arrow</span>
+                        </button>
+                      }
+                      @if (canMarquerLivreeFunc(livraison)) {
+                        <button
+                          type="button"
+                          class="icon-btn btn-deliver"
+                          [disabled]="isActionEnCours(livraison.idLivraison)"
+                          (click)="marquerLivree(livraison, $event)"
+                          title="Marquer comme livrée"
+                        >
+                          <span class="material-symbols-outlined">check</span>
+                        </button>
+                      }
+                      @if (canMarquerEnRetourFunc(livraison)) {
+                        <button
+                          type="button"
+                          class="icon-btn btn-return"
+                          [disabled]="isActionEnCours(livraison.idLivraison)"
+                          (click)="marquerEnRetour(livraison, $event)"
+                          title="Démarrer le retour matériel"
+                        >
+                          <span class="material-symbols-outlined">assignment_return</span>
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        class="icon-btn btn-pdf"
+                        [disabled]="isPdfEnCours(livraison.idLivraison)"
+                        (click)="telechargerBonLivraison(livraison, $event)"
+                        title="Télécharger le bon de livraison PDF"
+                      >
+                        @if (isPdfEnCours(livraison.idLivraison)) {
+                          <span class="spinner-xs"></span>
+                        } @else {
+                          <span class="material-symbols-outlined">picture_as_pdf</span>
+                        }
+                      </button>
+                      <a
+                        [routerLink]="['/admin/livraisons', livraison.idLivraison]"
+                        class="icon-btn btn-detail"
+                        title="Voir les détails"
+                      >
+                        <span class="material-symbols-outlined">arrow_forward</span>
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+      }
+
+      <!-- ==================== PAGINATION ==================== -->
+      <nav class="card pagination-bar" aria-label="Pagination">
+        <div class="pagination-info">
+          <span>Afficher</span>
+          <select
+            class="page-size-select"
+            [ngModel]="pageSize()"
+            (ngModelChange)="changerTaillePage($event)"
+            aria-label="Nombre de livraisons par page"
+          >
+            <option [ngValue]="6">6</option>
+            <option [ngValue]="12">12</option>
+            <option [ngValue]="24">24</option>
+          </select>
+          <span>par page</span>
+        </div>
+
+        <div class="page-buttons">
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="page() <= 1"
+            (click)="allerPage(page() - 1)"
+            aria-label="Page précédente"
+          >
+            <span class="material-symbols-outlined">chevron_left</span>
+          </button>
+          <span class="page-indicator mono">
+            Page <strong>{{ page() }}</strong> / {{ nombrePages() }}
+          </span>
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="page() >= nombrePages()"
+            (click)="allerPage(page() + 1)"
+            aria-label="Page suivante"
+          >
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </div>
+      </nav>
+    }
   </div>
 </div>

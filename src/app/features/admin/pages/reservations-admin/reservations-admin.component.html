@@ -1,398 +1,940 @@
-<!-- src/app/features/admin/reservations-admin/reservations-admin.component.html -->
 <div class="reservations-admin-container">
-  <!-- Header -->
-  <div class="page-header">
-    <div>
-      <h1>
-        <i class="fas fa-list"></i>
-        Toutes les Réservations
-      </h1>
-      <p class="subtitle">Gérez et consultez toutes les réservations avec filtres avancés</p>
+  <!-- ==========================================
+       EN-TÊTE ARDOISE & OR
+       ========================================== -->
+  <header class="admin-header">
+    <div class="header-left">
+      <div class="header-icon-box">
+        <span class="material-symbols-outlined">event_note</span>
+      </div>
+      <div>
+        <div class="title-row">
+          <h1>Gestion des Réservations</h1>
+          <span class="live-sync-pill" title="Synchronisation temps réel active">
+            <span class="pulse-dot"></span>
+            En direct
+          </span>
+        </div>
+        <p class="subtitle">
+          Supervision complète des événements, devis, encaissements et expéditions matériel
+        </p>
+      </div>
     </div>
-    <button class="btn btn-export" (click)="exporterCSV()" [disabled]="reservationsFiltrees().length === 0">
-      <i class="fas fa-download"></i>
-      Exporter CSV
-    </button>
-  </div>
 
-  <!-- Statistiques -->
-  <div class="stats-cards">
-    <div class="stat-card">
-      <i class="fas fa-clipboard-list"></i>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.total }}</span>
-        <span class="stat-label">Total</span>
-      </div>
-    </div>
-    <div class="stat-card warning">
-      <i class="fas fa-clock"></i>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.enAttente }}</span>
-        <span class="stat-label">En attente</span>
-      </div>
-    </div>
-    <div class="stat-card success">
-      <i class="fas fa-check-circle"></i>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.confirmees }}</span>
-        <span class="stat-label">Confirmées</span>
-      </div>
-    </div>
-    <div class="stat-card secondary">
-      <span class="material-symbols-outlined md-36 cl-dark">exit_to_app</span>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.terminees }}</span>
-        <span class="stat-label">Terminées</span>
-      </div>
-    </div>
-    <div class="stat-card primary">
-      <span class="material-symbols-outlined md-36 cl-dark">payments</span>
-      <div class="stat-content">
-        <span class="stat-value">{{ stats.chiffreAffaires | number:'1.0-0' }} DT </span>
-        <span class="stat-label">Chiffre d'affaire Total </span>
-      </div>
-    </div>
-  </div>
+    <div class="header-actions">
+      <button
+        type="button"
+        class="btn-action btn-refresh-icon"
+        (click)="chargerReservations(true)"
+        [disabled]="isRefreshing() || isLoading()"
+        title="Actualiser les réservations">
+        <span class="material-symbols-outlined" [class.spin]="isRefreshing()">refresh</span>
+      </button>
 
-  <!-- Messages -->
-  @if (errorMessage()) {
-    <div class="alert alert-error">
-      <i class="fas fa-exclamation-triangle"></i>
-      {{ errorMessage() }}
-    </div>
-  }
+      <a routerLink="/admin/devis-validation" class="btn-action btn-ghost-gold">
+        <span class="material-symbols-outlined">request_quote</span>
+        <span>Devis en attente</span>
+        @if (stats().enAttente > 0) {
+          <span class="badge-counter">{{ stats().enAttente }}</span>
+        }
+      </a>
 
-  <!-- Filtres avancés -->
-  <div class="filtres-container">
-    <div class="filtres-header">
-      <h2>
-        <i class="fas fa-filter"></i>
-        Filtres de recherche
-      </h2>
-      <button class="btn-reset" (click)="reinitialiserFiltres()">
-        <i class="fas fa-redo"></i>
-        Réinitialiser
+      <a routerLink="/admin/calendrier" class="btn-action btn-ghost-gold">
+        <span class="material-symbols-outlined">calendar_month</span>
+        <span>Calendrier</span>
+      </a>
+
+      <button
+        type="button"
+        class="btn-action btn-primary"
+        (click)="exporterCSV()"
+        [disabled]="reservationsFiltrees().length === 0">
+        <span class="material-symbols-outlined">download</span>
+        <span>Exporter CSV</span>
       </button>
     </div>
+  </header>
 
-    <div class="filtres-grid">
-      <!-- Statut -->
-      <div class="filtre-group">
-        <label for="statut">Statut</label>
-        <select
-          id="statut"
-          [(ngModel)]="filtreStatut"
-          (change)="appliquerFiltres()"
-          class="form-select"
-        >
-          @for (statut of statuts; track statut) {
-            <option [value]="statut">{{ getStatutLabel(statut) }}</option>
-          }
-        </select>
+  <!-- ==========================================
+       CARTES KPI BENTO INTERACTIVES
+       ========================================== -->
+  <section class="kpi-bento-grid">
+    <!-- KPI 1 : Total -->
+    <div
+      class="stat-card stat-total"
+      [class.selected]="filtreStatut() === 'TOUS' && filtreRapide() === 'TOUS'"
+      (click)="reinitialiserFiltres()">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">inventory_2</span>
       </div>
-
-      <!-- Référence -->
-      <div class="filtre-group">
-        <label for="reference">Référence</label>
-        <input
-          type="text"
-          id="reference"
-          [(ngModel)]="rechercheReference"
-          (input)="appliquerFiltres()"
-          placeholder="RES-2025-001"
-          class="form-input"
-        />
-      </div>
-
-      <!-- Nom client -->
-      <div class="filtre-group">
-        <label for="nom">Nom client</label>
-        <input
-          type="text"
-          id="nom"
-          [(ngModel)]="rechercheNom"
-          (input)="appliquerFiltres()"
-          placeholder="Nom ou prénom"
-          class="form-input"
-        />
-      </div>
-
-      <!-- Email -->
-      <div class="filtre-group">
-        <label for="email">Email</label>
-        <input
-          type="email"
-          id="email"
-          [(ngModel)]="rechercheEmail"
-          (input)="appliquerFiltres()"
-          placeholder="email@example.com"
-          class="form-input"
-        />
-      </div>
-
-      <!-- Date début -->
-      <div class="filtre-group">
-        <label for="dateDebut">Date début (après)</label>
-        <input
-          type="date"
-          id="dateDebut"
-          [(ngModel)]="filtreDateDebut"
-          (change)="appliquerFiltres()"
-          class="form-input"
-        />
-      </div>
-
-      <!-- Date fin -->
-      <div class="filtre-group">
-        <label for="dateFin">Date fin (avant)</label>
-        <input
-          type="date"
-          id="dateFin"
-          [(ngModel)]="filtreDateFin"
-          (change)="appliquerFiltres()"
-          class="form-input"
-        />
-      </div>
-
-      <!-- Montant min -->
-      <div class="filtre-group">
-        <label for="montantMin">Montant min (DT)</label>
-        <input
-          type="number"
-          id="montantMin"
-          [(ngModel)]="filtreMontantMin"
-          (input)="appliquerFiltres()"
-          placeholder="0"
-          class="form-input"
-        />
-      </div>
-
-      <!-- Montant max -->
-      <div class="filtre-group">
-        <label for="montantMax">Montant max (DT)</label>
-        <input
-          type="number"
-          id="montantMax"
-          [(ngModel)]="filtreMontantMax"
-          (input)="appliquerFiltres()"
-          placeholder="10000"
-          class="form-input"
-        />
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().total }}</div>
+        <div class="stat-label">Total dossiers</div>
       </div>
     </div>
 
-    <div class="filtres-footer">
-      <span class="resultats-count">
-        <i class="fas fa-search"></i>
-        {{ reservationsFiltrees().length }} résultat(s) trouvé(s)
-      </span>
+    <!-- KPI 2 : En attente -->
+    <div
+      class="stat-card stat-attente"
+      [class.selected]="filtreStatut() === 'EN_ATTENTE'"
+      (click)="selectionnerStatut('EN_ATTENTE')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">hourglass_top</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().enAttente }}</div>
+        <div class="stat-label">En attente</div>
+      </div>
+    </div>
+
+    <!-- KPI 3 : Confirmées -->
+    <div
+      class="stat-card stat-confirme"
+      [class.selected]="filtreStatut() === 'CONFIRME'"
+      (click)="selectionnerStatut('CONFIRME')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">verified</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().confirmees }}</div>
+        <div class="stat-label">Confirmées</div>
+      </div>
+    </div>
+
+    <!-- KPI 4 : Terminées -->
+    <div
+      class="stat-card stat-termine"
+      [class.selected]="filtreStatut() === 'TERMINE'"
+      (click)="selectionnerStatut('TERMINE')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">task_alt</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().terminees }}</div>
+        <div class="stat-label">Terminées</div>
+      </div>
+    </div>
+
+    <!-- KPI 5 : Annulées -->
+    <div
+      class="stat-card stat-annule"
+      [class.selected]="filtreStatut() === 'ANNULE'"
+      (click)="selectionnerStatut('ANNULE')">
+      <div class="stat-icon">
+        <span class="material-symbols-outlined">cancel</span>
+      </div>
+      <div class="stat-content">
+        <div class="stat-value">{{ stats().annulees }}</div>
+        <div class="stat-label">Annulées</div>
+      </div>
+    </div>
+
+    <!-- KPI 6 : Chiffre d'affaires & Recouvrement -->
+    <div class="stat-card stat-revenue">
+      <div class="revenue-top">
+        <div class="stat-icon">
+          <span class="material-symbols-outlined">payments</span>
+        </div>
+        <div class="stat-content">
+          <div class="stat-value">{{ stats().chiffreAffaires | number:'1.0-0' }} <span>DT</span></div>
+          <div class="stat-label">Volume d'affaires actif</div>
+        </div>
+      </div>
+      <div class="revenue-progress">
+        <div class="progress-labels">
+          <span>Encaissé : <strong>{{ stats().montantEncaisse | number:'1.0-0' }} DT</strong></span>
+          <span class="gold-pct">{{ stats().tauxRecouvrement }}%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" [style.width.%]="stats().tauxRecouvrement"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       BARRE D'ONGLETS STATUT & SÉLECTEUR DE VUE
+       ========================================== -->
+  <div class="controls-bar">
+    <nav class="status-tabs" aria-label="Filtrer par statut">
+      @for (st of statutsDisponibles; track st) {
+        <button
+          type="button"
+          class="status-tab"
+          [class.active]="filtreStatut() === st"
+          (click)="selectionnerStatut(st)">
+          <span>{{ getStatutLabel(st) }}</span>
+          <span class="tab-badge">
+            @switch (st) {
+              @case ('TOUS') { {{ stats().total }} }
+              @case ('EN_ATTENTE') { {{ stats().enAttente }} }
+              @case ('CONFIRME') { {{ stats().confirmees }} }
+              @case ('TERMINE') { {{ stats().terminees }} }
+              @case ('ANNULE') { {{ stats().annulees }} }
+            }
+          </span>
+        </button>
+      }
+    </nav>
+
+    <div class="right-controls">
+      <!-- Filtres rapides opérationnels -->
+      <div class="quick-chips">
+        <button
+          type="button"
+          class="chip-btn"
+          [class.active]="filtreRapide() === 'AUJOURDHUI'"
+          (click)="selectionnerFiltreRapide('AUJOURDHUI')">
+          <span class="material-symbols-outlined">today</span>
+          <span>En cours ({{ stats().activesAujourdhui }})</span>
+        </button>
+
+        <button
+          type="button"
+          class="chip-btn"
+          [class.active]="filtreRapide() === 'A_PLANIFIER'"
+          (click)="selectionnerFiltreRapide('A_PLANIFIER')">
+          <span class="material-symbols-outlined">local_shipping</span>
+          <span>À livrer ({{ stats().aPlanifier }})</span>
+        </button>
+
+        <button
+          type="button"
+          class="chip-btn warning"
+          [class.active]="filtreRapide() === 'IMPAYES'"
+          (click)="selectionnerFiltreRapide('IMPAYES')">
+          <span class="material-symbols-outlined">account_balance_wallet</span>
+          <span>Solde dû ({{ stats().impayees }})</span>
+        </button>
+      </div>
+
+      <!-- Sélecteur de vue Tableau / Cartes -->
+      <div class="view-switcher" role="group" aria-label="Mode d'affichage">
+        <button
+          type="button"
+          class="switch-btn"
+          [class.active]="modeAffichage() === 'tableau'"
+          (click)="modeAffichage.set('tableau')"
+          title="Vue Tableau">
+          <span class="material-symbols-outlined">table_rows</span>
+        </button>
+        <button
+          type="button"
+          class="switch-btn"
+          [class.active]="modeAffichage() === 'cartes'"
+          (click)="modeAffichage.set('cartes')"
+          title="Vue Cartes Événements">
+          <span class="material-symbols-outlined">grid_view</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <!-- Loader -->
-  @if (isLoading()) {
-    <div class="loading-container">
-      <div class="loader"></div>
-      <p>Chargement des réservations...</p>
+  <!-- ==========================================
+       BARRE DE RECHERCHE & FILTRES AVANCÉS
+       ========================================== -->
+  <section class="card filters-card">
+    <div class="search-main-row">
+      <div class="search-input-wrapper">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input
+          type="text"
+          placeholder="Rechercher par référence (RES-...), client, email, téléphone ou article..."
+          [ngModel]="filtreRecherche()"
+          (ngModelChange)="filtreRecherche.set($event); onFiltreChange()" />
+        @if (filtreRecherche()) {
+          <button
+            type="button"
+            class="btn-clear-input"
+            (click)="filtreRecherche.set(''); onFiltreChange()"
+            title="Effacer la recherche">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
+      </div>
+
+      <div class="filter-toolbar-actions">
+        <button
+          type="button"
+          class="btn-toggle-advanced"
+          [class.open]="afficherFiltresAvances()"
+          (click)="afficherFiltresAvances.set(!afficherFiltresAvances())">
+          <span class="material-symbols-outlined">tune</span>
+          <span>Filtres avancés</span>
+          @if (nombreFiltresActifs() > 0) {
+            <span class="active-dot">{{ nombreFiltresActifs() }}</span>
+          }
+          <span class="material-symbols-outlined chevron">
+            {{ afficherFiltresAvances() ? 'expand_less' : 'expand_more' }}
+          </span>
+        </button>
+
+        @if (nombreFiltresActifs() > 0) {
+          <button
+            type="button"
+            class="btn-reset-filters"
+            (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>Réinitialiser</span>
+          </button>
+        }
+      </div>
+    </div>
+
+    @if (afficherFiltresAvances()) {
+      <div class="advanced-filters-grid">
+        <div class="filter-field">
+          <label for="filtrePaiement">Situation financière</label>
+          <select
+            id="filtrePaiement"
+            [ngModel]="filtrePaiement()"
+            (ngModelChange)="filtrePaiement.set($event); onFiltreChange()">
+            <option value="TOUS">Tous les paiements</option>
+            <option value="COMPLET">Totalement payées</option>
+            <option value="INCOMPLET">Paiement partiel / Impayé</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="dateDebut">Événement à partir du</label>
+          <input
+            id="dateDebut"
+            type="date"
+            [ngModel]="filtreDateDebut()"
+            (ngModelChange)="filtreDateDebut.set($event); onFiltreChange()" />
+        </div>
+
+        <div class="filter-field">
+          <label for="dateFin">Jusqu'au</label>
+          <input
+            id="dateFin"
+            type="date"
+            [ngModel]="filtreDateFin()"
+            (ngModelChange)="filtreDateFin.set($event); onFiltreChange()" />
+        </div>
+
+        <div class="filter-field">
+          <label for="montantMin">Montant min (DT)</label>
+          <input
+            id="montantMin"
+            type="number"
+            min="0"
+            placeholder="0"
+            [ngModel]="filtreMontantMin()"
+            (ngModelChange)="filtreMontantMin.set($event === '' ? null : +$event); onFiltreChange()" />
+        </div>
+
+        <div class="filter-field">
+          <label for="montantMax">Montant max (DT)</label>
+          <input
+            id="montantMax"
+            type="number"
+            min="0"
+            placeholder="10 000"
+            [ngModel]="filtreMontantMax()"
+            (ngModelChange)="filtreMontantMax.set($event === '' ? null : +$event); onFiltreChange()" />
+        </div>
+      </div>
+    }
+  </section>
+
+  <!-- ==========================================
+       MESSAGES D'ALERTE
+       ========================================== -->
+  @if (errorMessage()) {
+    <div class="alert-banner error">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ errorMessage() }}</span>
     </div>
   }
 
-  <!-- Tableau des réservations -->
-  @if (!isLoading() && reservationsFiltrees().length > 0) {
-    <div class="table-container">
-      <table class="reservations-table">
-        <thead>
-        <tr>
-          <th (click)="changerTri('reference')" class="sortable">
-            Référence
-            @if (triColonne() === 'reference') {
-              <i class="fas" [class.fa-sort-up]="triOrdre() === 'asc'" [class.fa-sort-down]="triOrdre() === 'desc'"></i>
-            } @else {
-              <i class="fas fa-sort"></i>
-            }
-          </th>
-          <th (click)="changerTri('client')" class="sortable">
-            Client
-            @if (triColonne() === 'client') {
-              <i class="fas" [class.fa-sort-up]="triOrdre() === 'asc'" [class.fa-sort-down]="triOrdre() === 'desc'"></i>
-            } @else {
-              <i class="fas fa-sort"></i>
-            }
-          </th>
-          <th (click)="changerTri('dateDebut')" class="sortable">
-            Date événement
-            @if (triColonne() === 'dateDebut') {
-              <i class="fas" [class.fa-sort-up]="triOrdre() === 'asc'" [class.fa-sort-down]="triOrdre() === 'desc'"></i>
-            } @else {
-              <i class="fas fa-sort"></i>
-            }
-          </th>
-          <th>Statut</th>
-          <th (click)="changerTri('montant')" class="sortable">
-            Montant
-            @if (triColonne() === 'montant') {
-              <i class="fas" [class.fa-sort-up]="triOrdre() === 'asc'" [class.fa-sort-down]="triOrdre() === 'desc'"></i>
-            } @else {
-              <i class="fas fa-sort"></i>
-            }
-          </th>
-          <th (click)="changerTri('dateCreation')" class="sortable">
-            Créée le
-            @if (triColonne() === 'dateCreation') {
-              <i class="fas" [class.fa-sort-up]="triOrdre() === 'asc'" [class.fa-sort-down]="triOrdre() === 'desc'"></i>
-            } @else {
-              <i class="fas fa-sort"></i>
-            }
-          </th>
-          <th>Actions</th>
-        </tr>
-        </thead>
-        <tbody>
-          @for (reservation of reservationsFiltrees(); track reservation.idReservation) {
+  <!-- ==========================================
+       CONTENU PRINCIPAL : CHARGEMENT / VIDE / LISTE
+       ========================================== -->
+  @if (isLoading()) {
+    <section class="card">
+      <div class="loading-state">
+        <div class="spinner"></div>
+        <h3>Chargement des réservations...</h3>
+        <p>Récupération des dossiers événements et statuts logistiques</p>
+      </div>
+    </section>
+  } @else if (reservationsFiltrees().length === 0) {
+    <section class="card">
+      <div class="empty-state">
+        <div class="empty-icon-ring">
+          <span class="material-symbols-outlined">event_busy</span>
+        </div>
+        <h3>Aucune réservation trouvée</h3>
+        <p>Aucun dossier ne correspond aux critères de recherche ou filtres actifs.</p>
+        @if (nombreFiltresActifs() > 0) {
+          <button type="button" class="btn-action btn-primary" (click)="reinitialiserFiltres()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            <span>Afficher toutes les réservations</span>
+          </button>
+        }
+      </div>
+    </section>
+  } @else {
+    <!-- Barre de synthèse des résultats -->
+    <div class="results-meta-bar">
+      <span class="results-count">
+        Affichage de <strong>{{ reservationsPaginees().length }}</strong> sur
+        <strong>{{ reservationsFiltrees().length }}</strong> réservation(s)
+      </span>
+
+      <div class="sort-inline">
+        <label for="triRapide">Trier par :</label>
+        <select
+          id="triRapide"
+          [ngModel]="triColonne()"
+          (ngModelChange)="changerTri($event)">
+          <option value="dateCreation">Date de création</option>
+          <option value="dateDebut">Date d'événement</option>
+          <option value="montant">Montant TTC</option>
+          <option value="client">Client (A-Z)</option>
+          <option value="reference">Référence</option>
+        </select>
+
+        <button
+          type="button"
+          class="btn-sort-dir"
+          (click)="triOrdre.set(triOrdre() === 'asc' ? 'desc' : 'asc')"
+          [title]="triOrdre() === 'asc' ? 'Ordre croissant' : 'Ordre décroissant'">
+          <span class="material-symbols-outlined">
+            {{ triOrdre() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==========================================
+         MODE 1 : VUE TABLEAU HAUTE DENSITÉ
+         ========================================== -->
+    @if (modeAffichage() === 'tableau') {
+      <section class="card table-card">
+        <div class="table-responsive">
+          <table class="reservations-table">
+            <thead>
             <tr>
-              <td>
-                <strong>{{ reservation.referenceReservation }}</strong>
-                @if (reservation.estDevis) {
-                  <span class="badge-devis">Devis</span>
+              <th (click)="changerTri('reference')" class="sortable">
+                Dossier
+                @if (triColonne() === 'reference') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
                 }
-              </td>
-              <td>
-                <div class="client-cell">
-                  <strong>{{ reservation.prenomClient }} {{ reservation.nomClient }}</strong>
-                  <small>{{ reservation.emailClient }}</small>
-                </div>
-              </td>
-              <td>
-                <div class="dates-cell">
-                  <span>{{ formatDate(reservation.dateDebut) }}</span>
-                  <i class="fas fa-arrow-right"></i>
-                  <span>{{ formatDate(reservation.dateFin) }}</span>
-                  <small>({{ reservation.joursLocation }} jours)</small>
-                </div>
-              </td>
-              <td>
-                <span
-                  class="badge"
-                  [ngClass]="getStatutBadgeClass(reservation.statutReservation)"
-                >
-                  {{ statutLabels[reservation.statutReservation] }}
-                </span>
-              </td>
-              <td>
-                <div class="montant-cell">
-                  <strong>{{ reservation.montantTotal | number:'1.2-2' }} DT</strong>
-                  @if (!reservation.paiementComplet) {
-                    <small class="impaye">Impayé: {{ reservation.montantRestant | number:'1.2-2' }} DT</small>
-                  }
-                  @if (reservation.paiementComplet) {
-                    <small class="paye">Totalement Payé</small>
-                  }
-                </div>
-              </td>
-              <td>
-                <small>{{ formatDateTime(reservation.dateCreation) }}</small>
-              </td>
-              <td>
-                <div class="actions-buttons">
-                <button
-                  class="btn-action btn-details"
-                  (click)="voirDetails(reservation.idReservation)"
-                  title="Voir détails"
-                >
-                  <span class="material-symbols-outlined  cl-white">menu_open</span>
-                </button>
-                  <!-- Bouton DEVIS pour EN_ATTENTE -->
-                  @if (reservation.statutReservation === 'EN_ATTENTE') {
-                    <button
-                      class="btn-action btn-devis"
-                      (click)="genererFacture(reservation, TypeFacture.DEVIS)"
-                      [disabled]="isGenerating(reservation.idReservation, TypeFacture.DEVIS)"
-                      title="Générer la facture Devis"
-                      aria-label="Générer la facture Devis"
-                    >
-                      @if (isGenerating(reservation.idReservation, TypeFacture.DEVIS)) {
-                        <i class="fas fa-spinner fa-spin"></i>
-                      } @else {
-                        <i class="fas fa-file-invoice"></i>
-                      }
-                    </button>
-                  }
+              </th>
+              <th (click)="changerTri('client')" class="sortable">
+                Client
+                @if (triColonne() === 'client') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+              <th (click)="changerTri('dateDebut')" class="sortable">
+                Période Événement
+                @if (triColonne() === 'dateDebut') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+              <th>Statut &amp; Logistique</th>
+              <th (click)="changerTri('montant')" class="sortable">
+                Finances &amp; Règlement
+                @if (triColonne() === 'montant') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+              <th (click)="changerTri('dateCreation')" class="sortable">
+                Créée le
+                @if (triColonne() === 'dateCreation') {
+                  <span class="sort-arrow">{{ triOrdre() === 'asc' ? '▲' : '▼' }}</span>
+                }
+              </th>
+              <th class="text-right">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+              @for (reservation of reservationsPaginees(); track reservation.idReservation) {
+                <tr
+                  [class.row-pending]="reservation.statutReservation === 'EN_ATTENTE'"
+                  [class.row-live]="estEvenementEnCours(reservation)">
+                  <!-- Colonne Référence -->
+                  <td>
+                    <div class="ref-cell">
+                      <a
+                        class="ref-code"
+                        (click)="voirDetails(reservation.idReservation)"
+                        title="Ouvrir le dossier complet">
+                        {{ reservation.referenceReservation }}
+                      </a>
+                      <div class="ref-tags">
+                        @if (reservation.estDevis) {
+                          <span class="tag-devis">Devis</span>
+                        }
+                        <span class="tag-articles" title="Nombre d'articles réservés">
+                          {{ reservation.nombreProduits || (reservation.lignesReservation.length || 0) }} art.
+                        </span>
+                      </div>
+                    </div>
+                  </td>
 
-                  <!-- Bouton PRO_FORMA pour CONFIRME -->
-                  @if (reservation.statutReservation === 'CONFIRME') {
-                    <button
-                      class="btn-action btn-proforma"
-                      (click)="genererFacture(reservation, TypeFacture.PRO_FORMA)"
-                      [disabled]="isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA)"
-                      title="Générer la facture Pro-forma"
-                      aria-label="Générer la facture Pro-forma"
-                    >
-                      @if (isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA)) {
-                        <i class="fas fa-spinner fa-spin"></i>
-                      } @else {
-                        <i class="fas fa-file-invoice-dollar"></i>
-                      }
-                    </button>
+                  <!-- Colonne Client -->
+                  <td>
+                    <div class="client-cell">
+                      <div class="client-avatar">
+                        {{ getClientInitials(reservation) }}
+                      </div>
+                      <div class="client-info">
+                        <strong>{{ reservation.prenomClient }} {{ reservation.nomClient }}</strong>
+                        <small>{{ reservation.emailClient }}</small>
+                        @if (reservation.telephoneClient) {
+                          <small class="client-phone">{{ reservation.telephoneClient }}</small>
+                        }
+                      </div>
+                    </div>
+                  </td>
 
-                    <!-- Bouton Planifier Livraison (si CONFIRME avec lignes restantes à livrer) -->
-                    @if (peutPlanifierLivraison(reservation)) {
+                  <!-- Colonne Période -->
+                  <td>
+                    <div class="dates-cell">
+                      <div class="date-range-line">
+                        <span class="material-symbols-outlined">event</span>
+                        <strong>{{ formatDate(reservation.dateDebut) }}</strong>
+                        <span class="arrow">→</span>
+                        <span>{{ formatDate(reservation.dateFin) }}</span>
+                      </div>
+                      <div class="date-sub-line">
+                        <span class="duration-pill">{{ reservation.joursLocation }} j</span>
+                        @if (getBadgeTemporel(reservation); as badgeTemp) {
+                          <span class="time-chip" [ngClass]="badgeTemp.cssClass">
+                            {{ badgeTemp.label }}
+                          </span>
+                        }
+                      </div>
+                    </div>
+                  </td>
+
+                  <!-- Colonne Statut & Livraison -->
+                  <td>
+                    <div class="status-stack">
+                      <span class="statut-pill" [ngClass]="getStatutPillClass(reservation.statutReservation)">
+                        <span class="material-symbols-outlined">
+                          {{ getStatutIcon(reservation.statutReservation) }}
+                        </span>
+                        <span>{{ statutLabels[reservation.statutReservation] }}</span>
+                      </span>
+
+                      @if (reservation.statutLivraisonRes) {
+                        <span
+                          class="livraison-pill"
+                          [ngClass]="getLivraisonPillClass(reservation.statutLivraisonRes)">
+                          <span class="material-symbols-outlined">local_shipping</span>
+                          <span>{{ statutLivraisonLabels[reservation.statutLivraisonRes] }}</span>
+                        </span>
+                      }
+                    </div>
+                  </td>
+
+                  <!-- Colonne Finances -->
+                  <td>
+                    <div class="finance-cell">
+                      <div class="finance-top">
+                        <strong class="montant-total">{{ reservation.montantTotal | number:'1.2-2' }} DT</strong>
+                        @if (reservation.paiementComplet) {
+                          <span class="pay-status paid">Soldé</span>
+                        } @else if (reservation.statutReservation !== 'ANNULE') {
+                          <span class="pay-status due">
+                            Reste {{ reservation.montantRestant | number:'1.2-2' }} DT
+                          </span>
+                        }
+                      </div>
+
+                      @if (reservation.statutReservation !== 'ANNULE') {
+                        <div class="mini-pay-bar" [title]="getPourcentagePaiement(reservation) + '% payé'">
+                          <div
+                            class="mini-pay-fill"
+                            [class.complete]="reservation.paiementComplet"
+                            [style.width.%]="getPourcentagePaiement(reservation)">
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </td>
+
+                  <!-- Colonne Date création -->
+                  <td>
+                    <span class="created-date">{{ formatDateTime(reservation.dateCreation) }}</span>
+                  </td>
+
+                  <!-- Colonne Actions -->
+                  <td class="actions-col">
+                    <div class="row-actions">
                       <button
                         type="button"
-                        class="btn-action btn-livraison"
-                        (click)="planifierLivraison(reservation.idReservation)"
-                        title="Planifier une livraison"
-                        aria-label="Planifier une livraison"
-                      >
-                        <span class="material-symbols-outlined">local_shipping</span>
+                        class="btn-icon btn-preview"
+                        (click)="ouvrirApercu(reservation)"
+                        title="Aperçu rapide des articles">
+                        <span class="material-symbols-outlined">visibility</span>
                       </button>
-                    }
-                  }
 
-                  <!-- Bouton FINALE pour TERMINE avec paiement complet -->
-                  @if (reservation.statutReservation === 'TERMINE') {
-                    <button
-                      class="btn-action btn-finale"
-                      (click)="genererFacture(reservation, TypeFacture.FINALE)"
-                      [disabled]="isGenerating(reservation.idReservation, TypeFacture.FINALE)"
-                      title="Générer la facture Finale"
-                      aria-label="Générer la facture Finale"
-                    >
-                      @if (isGenerating(reservation.idReservation, TypeFacture.FINALE)) {
-                        <i class="fas fa-spinner fa-spin"></i>
-                      } @else {
-                        <i class="fas fa-file-contract"></i>
+                      <button
+                        type="button"
+                        class="btn-icon btn-details"
+                        (click)="voirDetails(reservation.idReservation)"
+                        title="Ouvrir les détails complets">
+                        <span class="material-symbols-outlined">open_in_new</span>
+                      </button>
+
+                      @if (peutGenererFacture(reservation, TypeFacture.DEVIS)) {
+                        <button
+                          type="button"
+                          class="btn-icon btn-devis"
+                          (click)="genererFacture(reservation, TypeFacture.DEVIS)"
+                          [disabled]="isGenerating(reservation.idReservation, TypeFacture.DEVIS)"
+                          title="Générer la facture Devis">
+                          <span class="material-symbols-outlined" [class.spin]="isGenerating(reservation.idReservation, TypeFacture.DEVIS)">
+                            {{ isGenerating(reservation.idReservation, TypeFacture.DEVIS) ? 'progress_activity' : 'request_quote' }}
+                          </span>
+                        </button>
                       }
-                    </button>
-                  }
 
-                  <button
-                    class="btn-action btn-paiement"
-                    [class.disabled]="reservation.paiementComplet"
-                    [disabled]="reservation.paiementComplet"
-                    (click)="!reservation.paiementComplet && ajouterPaiement(reservation.idReservation)"
-                    [title]="reservation.paiementComplet ? 'Paiement complet' : 'Ajouter un paiement'"
-                  >
-                    <span class="material-symbols-outlined cl-white">credit_card</span>
-                  </button>
+                      @if (peutGenererFacture(reservation, TypeFacture.PRO_FORMA)) {
+                        <button
+                          type="button"
+                          class="btn-icon btn-proforma"
+                          (click)="genererFacture(reservation, TypeFacture.PRO_FORMA)"
+                          [disabled]="isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA)"
+                          title="Générer la facture Pro-forma">
+                          <span class="material-symbols-outlined" [class.spin]="isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA)">
+                            {{ isGenerating(reservation.idReservation, TypeFacture.PRO_FORMA) ? 'progress_activity' : 'receipt_long' }}
+                          </span>
+                        </button>
+                      }
+
+                      @if (peutPlanifierLivraison(reservation)) {
+                        <button
+                          type="button"
+                          class="btn-icon btn-livraison"
+                          (click)="planifierLivraison(reservation.idReservation)"
+                          title="Planifier une livraison">
+                          <span class="material-symbols-outlined">local_shipping</span>
+                        </button>
+                      }
+
+                      @if (peutGenererFacture(reservation, TypeFacture.FINALE)) {
+                        <button
+                          type="button"
+                          class="btn-icon btn-finale"
+                          (click)="genererFacture(reservation, TypeFacture.FINALE)"
+                          [disabled]="isGenerating(reservation.idReservation, TypeFacture.FINALE)"
+                          title="Générer la facture Finale">
+                          <span class="material-symbols-outlined" [class.spin]="isGenerating(reservation.idReservation, TypeFacture.FINALE)">
+                            {{ isGenerating(reservation.idReservation, TypeFacture.FINALE) ? 'progress_activity' : 'verified_user' }}
+                          </span>
+                        </button>
+                      }
+
+                      <button
+                        type="button"
+                        class="btn-icon btn-paiement"
+                        [disabled]="reservation.paiementComplet || reservation.statutReservation === 'ANNULE'"
+                        (click)="!reservation.paiementComplet && reservation.statutReservation !== 'ANNULE' && ajouterPaiement(reservation.idReservation)"
+                        [title]="reservation.paiementComplet ? 'Paiement complet' : 'Enregistrer un paiement'">
+                        <span class="material-symbols-outlined">credit_card</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <!-- ==========================================
+         MODE 2 : VUE CARTES ÉVÉNEMENTS (GALERIE)
+         ========================================== -->
+    @if (modeAffichage() === 'cartes') {
+      <section class="events-cards-grid">
+        @for (reservation of reservationsPaginees(); track reservation.idReservation) {
+          <article
+            class="event-card"
+            [class.card-live]="estEvenementEnCours(reservation)"
+            [class.card-pending]="reservation.statutReservation === 'EN_ATTENTE'">
+            <div class="event-card-header">
+              <div class="event-ref-group">
+                <span class="event-ref">{{ reservation.referenceReservation }}</span>
+                @if (reservation.estDevis) {
+                  <span class="tag-devis">Devis</span>
+                }
+                @if (getBadgeTemporel(reservation); as badgeTemp) {
+                  <span class="time-chip" [ngClass]="badgeTemp.cssClass">
+                    {{ badgeTemp.label }}
+                  </span>
+                }
+              </div>
+
+              <span class="statut-pill" [ngClass]="getStatutPillClass(reservation.statutReservation)">
+                <span class="material-symbols-outlined">
+                  {{ getStatutIcon(reservation.statutReservation) }}
+                </span>
+                <span>{{ statutLabels[reservation.statutReservation] }}</span>
+              </span>
+            </div>
+
+            <div class="event-card-body">
+              <!-- Client -->
+              <div class="card-client-row">
+                <div class="client-avatar">{{ getClientInitials(reservation) }}</div>
+                <div class="client-meta">
+                  <h3>{{ reservation.prenomClient }} {{ reservation.nomClient }}</h3>
+                  <p>{{ reservation.emailClient }}</p>
                 </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+              </div>
+
+              <!-- Période & Livraison -->
+              <div class="card-schedule-box">
+                <div class="schedule-dates">
+                  <span class="material-symbols-outlined">calendar_month</span>
+                  <span>
+                    Du <strong>{{ formatDate(reservation.dateDebut) }}</strong> au
+                    <strong>{{ formatDate(reservation.dateFin) }}</strong>
+                  </span>
+                  <span class="duration-pill">{{ reservation.joursLocation }} j</span>
+                </div>
+
+                @if (reservation.statutLivraisonRes) {
+                  <div class="schedule-deliv">
+                    <span
+                      class="livraison-pill"
+                      [ngClass]="getLivraisonPillClass(reservation.statutLivraisonRes)">
+                      <span class="material-symbols-outlined">local_shipping</span>
+                      <span>{{ statutLivraisonLabels[reservation.statutLivraisonRes] }}</span>
+                    </span>
+                  </div>
+                }
+              </div>
+
+              <!-- Aperçu des articles -->
+              <div class="card-items-preview">
+                @for (ligne of (reservation.lignesReservation || []).slice(0, 3); track ligne.idLigneReservation) {
+                  <span class="item-chip">
+                    <strong>{{ ligne.quantite }}×</strong> {{ ligne.nomProduit }}
+                  </span>
+                }
+                @if ((reservation.lignesReservation.length || 0) > 3) {
+                  <span class="item-chip more">
+                    +{{ reservation.lignesReservation.length - 3 }} autre(s)
+                  </span>
+                }
+              </div>
+
+              <!-- Finances -->
+              <div class="card-finance-box">
+                <div class="finance-numbers">
+                  <div>
+                    <span class="fin-label">Total TTC</span>
+                    <strong class="fin-amount">{{ reservation.montantTotal | number:'1.2-2' }} DT</strong>
+                  </div>
+                  <div class="text-right">
+                    @if (reservation.paiementComplet) {
+                      <span class="pay-status paid">Totalement payé</span>
+                    } @else if (reservation.statutReservation !== 'ANNULE') {
+                      <span class="fin-label">Reste dû</span>
+                      <strong class="fin-due">{{ reservation.montantRestant | number:'1.2-2' }} DT</strong>
+                    }
+                  </div>
+                </div>
+
+                @if (reservation.statutReservation !== 'ANNULE') {
+                  <div class="mini-pay-bar">
+                    <div
+                      class="mini-pay-fill"
+                      [class.complete]="reservation.paiementComplet"
+                      [style.width.%]="getPourcentagePaiement(reservation)">
+                    </div>
+                  </div>
+                }
+              </div>
+            </div>
+
+            <div class="event-card-footer">
+              <button
+                type="button"
+                class="btn-card-primary"
+                (click)="voirDetails(reservation.idReservation)">
+                <span>Gérer le dossier</span>
+                <span class="material-symbols-outlined">arrow_forward</span>
+              </button>
+
+              <div class="card-quick-icons">
+                <button
+                  type="button"
+                  class="btn-icon btn-preview"
+                  (click)="ouvrirApercu(reservation)"
+                  title="Aperçu rapide">
+                  <span class="material-symbols-outlined">visibility</span>
+                </button>
+
+                @if (peutPlanifierLivraison(reservation)) {
+                  <button
+                    type="button"
+                    class="btn-icon btn-livraison"
+                    (click)="planifierLivraison(reservation.idReservation)"
+                    title="Planifier une livraison">
+                    <span class="material-symbols-outlined">local_shipping</span>
+                  </button>
+                }
+
+                @if (!reservation.paiementComplet && reservation.statutReservation !== 'ANNULE') {
+                  <button
+                    type="button"
+                    class="btn-icon btn-paiement"
+                    (click)="ajouterPaiement(reservation.idReservation)"
+                    title="Ajouter un paiement">
+                    <span class="material-symbols-outlined">credit_card</span>
+                  </button>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </section>
+    }
+
+    <!-- ==========================================
+         BARRE DE PAGINATION
+         ========================================== -->
+    @if (reservationsFiltrees().length > itemsPerPage()) {
+      <div class="pagination-card">
+        <div class="pagination-info">
+          Page <strong>{{ currentPage() }}</strong> sur <strong>{{ totalPages() }}</strong>
+          · {{ reservationsFiltrees().length }} dossier(s)
+        </div>
+
+        <div class="pagination-controls">
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="currentPage() === 1"
+            (click)="currentPage.set(currentPage() - 1)">
+            <span class="material-symbols-outlined">chevron_left</span>
+            <span>Précédent</span>
+          </button>
+
+          <button
+            type="button"
+            class="page-btn"
+            [disabled]="currentPage() === totalPages()"
+            (click)="currentPage.set(currentPage() + 1)">
+            <span>Suivant</span>
+            <span class="material-symbols-outlined">chevron_right</span>
+          </button>
+        </div>
+      </div>
+    }
   }
 
-  <!-- État vide -->
-  @if (!isLoading() && reservationsFiltrees().length === 0) {
-    <div class="empty-state">
-      <i class="fas fa-search"></i>
-      <h3>Aucune réservation trouvée</h3>
-      <p>Essayez de modifier vos critères de recherche.</p>
-      <button class="btn btn-primary" (click)="reinitialiserFiltres()">
-        <i class="fas fa-redo"></i>
-        Réinitialiser les filtres
-      </button>
+  <!-- ==========================================
+       MODALE D'APERÇU RAPIDE DU DOSSIER
+       ========================================== -->
+  @if (reservationApercu(); as res) {
+    <div class="modal-overlay" (click)="fermerApercu()">
+      <div class="modal-container" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <div class="modal-icon-box">
+              <span class="material-symbols-outlined">receipt_long</span>
+            </div>
+            <div>
+              <h2>Aperçu du dossier {{ res.referenceReservation }}</h2>
+              <p>
+                Client : <strong>{{ res.prenomClient }} {{ res.nomClient }}</strong> ·
+                Du {{ formatDate(res.dateDebut) }} au {{ formatDate(res.dateFin) }}
+              </p>
+            </div>
+          </div>
+
+          <button type="button" class="btn-modal-close" (click)="fermerApercu()">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <!-- Résumé client & finances -->
+          <div class="preview-summary-grid">
+            <div class="preview-box">
+              <span class="box-label">Contact Client</span>
+              <strong>{{ res.prenomClient }} {{ res.nomClient }}</strong>
+              <small>{{ res.emailClient }}</small>
+              @if (res.telephoneClient) {
+                <small>Tél : {{ res.telephoneClient }}</small>
+              }
+            </div>
+
+            <div class="preview-box">
+              <span class="box-label">Bilan Financier</span>
+              <strong class="gold-text">{{ res.montantTotal | number:'1.2-2' }} DT TTC</strong>
+              <small>Payé : {{ (res.montantPaye || 0) | number:'1.2-2' }} DT</small>
+              <small [class.due-text]="!res.paiementComplet">
+                Reste : {{ res.montantRestant | number:'1.2-2' }} DT
+              </small>
+            </div>
+          </div>
+
+          @if (res.observationsClient) {
+            <div class="preview-note client">
+              <span class="material-symbols-outlined">chat_bubble</span>
+              <div>
+                <strong>Observations du client</strong>
+                <p>{{ res.observationsClient }}</p>
+              </div>
+            </div>
+          }
+
+          @if (res.commentaireAdmin) {
+            <div class="preview-note admin">
+              <span class="material-symbols-outlined">admin_panel_settings</span>
+              <div>
+                <strong>Note interne administration</strong>
+                <p>{{ res.commentaireAdmin }}</p>
+              </div>
+            </div>
+          }
+
+          <!-- Liste des produits -->
+          <h3 class="preview-section-title">
+            Matériel réservé ({{ res.lignesReservation.length || 0 }} ligne(s))
+          </h3>
+
+          <div class="preview-items-list">
+            @for (ligne of res.lignesReservation; track ligne.idLigneReservation) {
+              <div class="preview-item-row">
+                <div class="item-main">
+                  <strong>{{ ligne.nomProduit }}</strong>
+                  <small>
+                    Du {{ formatDate(ligne.dateDebut) }} au {{ formatDate(ligne.dateFin) }}
+                  </small>
+                </div>
+                <div class="item-qty">× {{ ligne.quantite }}</div>
+                <div class="item-price">{{ ligne.sousTotal | number:'1.2-2' }} DT</div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" (click)="fermerApercu()">
+            Fermer
+          </button>
+          <button
+            type="button"
+            class="btn-primary"
+            (click)="fermerApercu(); voirDetails(res.idReservation)">
+            <span class="material-symbols-outlined">open_in_new</span>
+            <span>Ouvrir la fiche complète</span>
+          </button>
+        </div>
+      </div>
     </div>
   }
 </div>

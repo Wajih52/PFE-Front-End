@@ -1,152 +1,385 @@
-@use 'sass:color';
-// ========== VARIABLES ==========
-$primary-gold: #C8A882;
-$dark-black: #1A1A1A;
-$white: #FFFFFF;
-$light-bg: #F8F5F0;
-$text-gray: #666666;
-$border-light: #E5E5E5;
+// Palette Elegant Hive
+$gold-primary: #C8A882;
+$gold-dark: #B8986F;
+$gold-soft: rgba(200, 168, 130, 0.14);
+$slate-900: #0f172a;
+$slate-800: #1e293b;
+$slate-600: #475569;
+$slate-500: #64748b;
+$border-color: #e2e8f0;
+$white: #ffffff;
 
-// ========== GLOBAL STYLES ==========
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-// ========== NAVBAR ==========
 .navbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.1);
+  height: 80px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid $border-color;
+  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
   z-index: 1000;
-  transition: all 0.3s ease;
+  transition: background-color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 
-  .navbar-content {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 1rem 0;
+  *, *::before, *::after {
+    box-sizing: border-box;
   }
 
-  .navbar-logo {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    cursor: pointer;
+  &.scrolled {
+    background: rgba(255, 255, 255, 0.99);
+    border-bottom-color: rgba(200, 168, 130, 0.45);
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.08);
+  }
+}
+
+.navbar-container {
+  max-width: 1440px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.navbar-content {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+// ==========================================
+// LOGO & MARQUE
+// ==========================================
+.navbar-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-decoration: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.2s ease;
+
+  &:hover {
+    opacity: 0.92;
+
+    .logo-frame {
+      border-color: $gold-primary;
+      transform: scale(1.03);
+    }
+  }
+
+  .logo-frame {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1.5px solid rgba(200, 168, 130, 0.45);
+    box-shadow: 0 3px 10px rgba(200, 168, 130, 0.2);
+    flex-shrink: 0;
+    transition: all 0.25s ease;
 
     .logo-img {
-      height: 45px;
-      width: auto;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
+  }
+
+  .logo-brand {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
 
     .logo-text {
-      font-size: 1.5rem;
+      font-size: 1.35rem;
       font-weight: 700;
-      color: $primary-gold;
+      color: $slate-900;
       font-family: 'Georgia', serif;
+      letter-spacing: 0.2px;
     }
+
+    .logo-tagline {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1.1px;
+      color: $gold-dark;
+      margin-top: 2px;
+    }
+  }
+}
+
+// ==========================================
+// LIENS DE NAVIGATION CENTRAUX
+// ==========================================
+.navbar-links {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  .nav-link {
+    position: relative;
+    background: transparent;
+    border: none;
+    padding: 0.55rem 0.95rem;
+    border-radius: 8px;
+    color: $slate-600;
+    text-decoration: none;
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.92rem;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.2s ease, background-color 0.2s ease;
+
+    &::after {
+      content: '';
+      position: absolute;
+      left: 0.95rem;
+      right: 0.95rem;
+      bottom: 4px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, $gold-primary, $gold-dark);
+      transform: scaleX(0);
+      transform-origin: center;
+      transition: transform 0.25s ease;
+    }
+
+    &:hover {
+      color: $slate-900;
+      background: $gold-soft;
+
+      &::after {
+        transform: scaleX(1);
+      }
+    }
+
+    &.active {
+      color: $slate-900;
+      background: $gold-soft;
+
+      &::after {
+        transform: scaleX(1);
+      }
+    }
+  }
+}
+
+// ==========================================
+// ZONE DROITE (ACTIONS / PROFIL)
+// ==========================================
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.navbar-actions {
+  display: flex;
+  align-items: center;
+
+  .user-menu {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+  }
+}
+
+.desktop-auth-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mobile-auth-actions {
+  display: none;
+}
+
+// Boutons Connexion & Inscription
+.btn-secondary-outline {
+  padding: 0.58rem 1.15rem;
+  border-radius: 10px;
+  border: 1.5px solid $border-color;
+  background: $white;
+  color: $slate-800;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: $gold-primary;
+    background: $gold-soft;
+    color: $slate-900;
+  }
+}
+
+.btn-primary {
+  padding: 0.6rem 1.25rem;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, $gold-primary 0%, $gold-dark 100%);
+  color: $white;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(200, 168, 130, 0.35);
+  transition: all 0.2s ease;
+
+  &:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(200, 168, 130, 0.45);
+  }
+
+  &:active {
+    transform: translateY(0);
+  }
+}
+
+// Bouton Hamburger
+.mobile-menu-toggle {
+  display: none;
+  width: 40px;
+  height: 40px;
+  background: #f8fafc;
+  border: 1px solid $border-color;
+  border-radius: 10px;
+  color: $slate-800;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  .material-symbols-outlined {
+    font-size: 22px;
+  }
+
+  &:hover {
+    border-color: $gold-primary;
+    background: $gold-soft;
+    color: $slate-900;
+  }
+}
+
+.mobile-backdrop {
+  display: none;
+}
+
+// ==========================================
+// RESPONSIVE MOBILE & TABLETTE
+// ==========================================
+@media (max-width: 992px) {
+  .navbar-container {
+    padding: 0 1rem;
+  }
+
+  .mobile-menu-toggle {
+    display: inline-flex;
+  }
+
+  .desktop-auth-actions {
+    display: none;
   }
 
   .navbar-links {
-    display: flex;
-    gap: 2rem;
+    display: none;
+    position: fixed;
+    top: 80px;
+    left: 0;
+    right: 0;
+    background: $white;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 1rem 1.25rem 1.35rem;
+    gap: 0.35rem;
+    border-top: 1px solid $border-color;
+    border-bottom: 2px solid $gold-primary;
+    box-shadow: 0 16px 32px rgba(15, 23, 42, 0.14);
+    z-index: 1001;
+    animation: slideDownMenu 0.2s ease-out;
+
+    &.mobile-open {
+      display: flex;
+    }
 
     .nav-link {
-      color: $dark-black;
-      text-decoration: none;
-      font-weight: 500;
-      font-size: 1rem;
-      transition: color 0.3s;
-      cursor: pointer;
+      text-align: left;
+      padding: 0.78rem 0.9rem;
+      font-size: 0.96rem;
+      border-radius: 10px;
 
-      &:hover {
-        color: $primary-gold;
-        border-color: #0e0d0d;
-        border-radius:25px ;
+      &::after {
+        display: none;
       }
     }
   }
 
-  .navbar-actions {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
+  .mobile-auth-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.65rem;
+    margin-top: 0.75rem;
+    padding-top: 0.85rem;
+    border-top: 1px solid $border-color;
 
-    .user-menu {
-      display: flex;
-      align-items: center;
-      gap: 1rem;
+    button {
+      width: 100%;
+      justify-content: center;
+    }
+  }
 
-      .btn-user {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        background: $light-bg;
-        border: none;
-        padding: 0.5rem 1rem;
-        border-radius: 25px;
-        cursor: pointer;
-        transition: all 0.3s;
+  .mobile-backdrop {
+    display: block;
+    position: fixed;
+    top: 80px;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.35);
+    backdrop-filter: blur(2px);
+    z-index: 998;
+  }
+}
 
-        .user-icon {
-          font-size: 1.2rem;
-        }
+@media (max-width: 520px) {
+  .navbar-logo {
+    gap: 0.6rem;
 
-        .user-name {
-          font-weight: 600;
-          color: $dark-black;
-        }
+    .logo-frame {
+      width: 40px;
+      height: 40px;
+    }
 
-        &:hover {
-          background: $primary-gold;
-          color: $white;
-        }
+    .logo-brand {
+      .logo-text {
+        font-size: 1.15rem;
+      }
+
+      .logo-tagline {
+        display: none;
       }
     }
   }
-}
 
-// ========== BUTTONS ==========
-.btn-primary {
-  background: $primary-gold;
-  color: $white;
-  border: none;
-  padding: 0.75rem 1.5rem;
-  border-radius: 25px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-
-  &:hover {
-    background: color.adjust($primary-gold, $lightness: -10%);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 15px rgba($primary-gold, 0.3);
+  .mobile-auth-actions {
+    grid-template-columns: 1fr;
   }
 }
 
-.btn-secondary-outline {
-  background: transparent;
-  color: $dark-black;
-  border: 2px solid $dark-black;
-  padding: 0.75rem 1.5rem;
-  border-radius: 25px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.3s;
-
-  &:hover {
-    background: $dark-black;
-    color: $white;
+@keyframes slideDownMenu {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }

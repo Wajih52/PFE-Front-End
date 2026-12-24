@@ -92,3 +92,165 @@ h1, h2, h3, h4, h5, h6 {
     color: #c8a882;
   }
 }
+
+// =======================================================
+// Personnalisation globale ngx-toastr
+// =======================================================
+.toast-container {
+  z-index: 10050; // Au-dessus de la navbar
+  pointer-events: none;
+
+  &.toast-top-right {
+    top: 96px; // Dégage la navbar fixe de 80px
+    right: 20px;
+  }
+
+  .ngx-toastr {
+    position: relative;
+    overflow: hidden;
+    pointer-events: auto;
+    width: 360px;
+    max-width: calc(100vw - 24px);
+    margin: 0 0 12px;
+    padding: 14px 44px 14px 54px;
+    background-color: #ffffff;
+    background-image: none;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid var(--toast-accent, #C8A882);
+    border-radius: 14px;
+    box-shadow:
+      0 16px 36px -10px rgba(15, 23, 42, 0.16),
+      0 4px 12px rgba(15, 23, 42, 0.05);
+    opacity: 1; // ngx-toastr met 0.8 par défaut
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+    &:hover {
+      opacity: 1;
+      transform: translateY(-1px);
+      box-shadow:
+        0 20px 40px -10px rgba(15, 23, 42, 0.22),
+        0 6px 14px rgba(15, 23, 42, 0.06);
+    }
+
+    // Pastille d'icône minimaliste
+    &::before {
+      content: '';
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: var(--toast-icon-bg, rgba(200, 168, 130, 0.16));
+      background-image: var(--toast-icon-svg);
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 16px 16px;
+    }
+
+    // Variantes sémantiques harmonisées
+    &.toast-success {
+      background-image: none;
+      --toast-accent: #10b981;
+      --toast-icon-bg: rgba(16, 185, 129, 0.12);
+      --toast-close-hover-bg: rgba(16, 185, 129, 0.12);
+      --toast-close-hover-color: #047857;
+      --toast-icon-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2310b981' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+    }
+
+    &.toast-error {
+      background-image: none;
+      --toast-accent: #ef4444;
+      --toast-icon-bg: rgba(239, 68, 68, 0.12);
+      --toast-close-hover-bg: rgba(239, 68, 68, 0.12);
+      --toast-close-hover-color: #b91c1c;
+      --toast-icon-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ef4444' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18'/%3E%3Cpath d='m6 6 12 12'/%3E%3C/svg%3E");
+    }
+
+    &.toast-warning {
+      background-image: none;
+      --toast-accent: #f59e0b;
+      --toast-icon-bg: rgba(245, 158, 11, 0.14);
+      --toast-close-hover-bg: rgba(245, 158, 11, 0.14);
+      --toast-close-hover-color: #b45309;
+      --toast-icon-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3Cpath d='M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z'/%3E%3C/svg%3E");
+    }
+
+    &.toast-info {
+      background-image: none;
+      --toast-accent: #C8A882;
+      --toast-icon-bg: rgba(200, 168, 130, 0.18);
+      --toast-close-hover-bg: rgba(200, 168, 130, 0.18);
+      --toast-close-hover-color: #9e7a4e;
+      --toast-icon-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239e7a4e' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 16v-4'/%3E%3Cpath d='M12 8h.01'/%3E%3C/svg%3E");
+    }
+
+    .toast-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+      line-height: 1.35;
+    }
+
+    .toast-message {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #475569;
+      line-height: 1.45;
+      word-wrap: break-word;
+    }
+
+    .toast-close-button {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      float: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      color: #94a3b8;
+      font-size: 18px;
+      font-weight: 400;
+      line-height: 1;
+      text-shadow: none;
+      opacity: 1;
+      transition: all 0.2s ease;
+
+      &:hover,
+      &:focus {
+        background: var(--toast-close-hover-bg, rgba(200, 168, 130, 0.18));
+        color: var(--toast-close-hover-color, #9e7a4e);
+        opacity: 1;
+        outline: none;
+      }
+    }
+
+    .toast-progress {
+      height: 3px;
+      background-color: var(--toast-accent, #C8A882);
+      opacity: 0.85;
+    }
+  }
+}
+
+// Responsive mobile (navbar réduite à 65px)
+@media (max-width: 768px) {
+  .toast-container {
+    &.toast-top-right {
+      top: 78px;
+      right: 12px;
+      left: 12px;
+    }
+
+    .ngx-toastr {
+      width: 100%;
+    }
+  }
+}
