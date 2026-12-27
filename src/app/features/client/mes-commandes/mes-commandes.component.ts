@@ -212,7 +212,7 @@ export class MesCommandesComponent implements OnInit {
           this.rafraichirFacturesOuvertes();
         }
         if (event.message) {
-          this.toastr.info(event.message, 'Mise à jour en direct');
+          this.toastr.info(event.message, 'informations');
         }
       });
 

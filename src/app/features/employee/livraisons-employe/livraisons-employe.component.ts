@@ -318,7 +318,7 @@ export class LivraisonsEmployeComponent implements OnInit {
         this.chargerLivraisons(true);
         const estActionLocale = Date.now() - this.lastLocalActionTimestamp < 2500;
         if (!estActionLocale && event.message) {
-          this.toastr.info(event.message, 'Mise à jour en direct');
+          this.toastr.info(event.message, 'informations');
         }
       });
   }

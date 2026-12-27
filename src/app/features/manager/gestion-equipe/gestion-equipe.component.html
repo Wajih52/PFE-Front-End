@@ -13,7 +13,7 @@
             <span class="material-symbols-outlined">supervisor_account</span>
             <span>Espace Manager</span>
           </span>
-          <span
+         <!-- <span
             class="live-indicator"
             [class.offline]="!realtimeConnecte()"
             role="status"
@@ -24,7 +24,7 @@
             ">
             <span class="live-dot"></span>
             <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
-          </span>
+          </span>-->
           @if (lastUpdated(); as maj) {
             <span class="updated-meta">
               Mis à jour à {{ maj | date:'HH:mm' }}

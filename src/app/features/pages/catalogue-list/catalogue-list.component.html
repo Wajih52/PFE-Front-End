@@ -517,7 +517,7 @@
                         <span class="material-symbols-outlined">block</span>
                         Indisponible
                       </span>
-                    } @else if (estStockLimite(produit.idProduit)) {
+                    } @else if (estStockLimite(produit)) {
                       <span class="badge-disponibilite limite">
                         <span class="material-symbols-outlined">bolt</span>
                         Plus que {{ getQuantiteDisponible(produit.idProduit) }}
@@ -692,12 +692,18 @@
                       </span>
                       <span
                         class="stock-pill"
-                        [class.ok]="getQuantiteDisponible(produit.idProduit)! > 5"
-                        [class.warn]="estStockLimite(produit.idProduit)"
+                        [class.ok]="getQuantiteDisponible(produit.idProduit)! > produit.seuilCritique"
+                        [class.warn]="estStockLimite(produit)"
                         [class.ko]="estIndisponiblePourPeriode(produit.idProduit)"
                       >
-                        {{ getQuantiteDisponible(produit.idProduit) }} unité(s)
-                      </span>
+  @if (estIndisponiblePourPeriode(produit.idProduit)) {
+    Indisponible
+  } @else if (estStockLimite(produit)) {
+    Plus que {{ getQuantiteDisponible(produit.idProduit) }} restant(s)
+  } @else {
+    {{ getQuantiteDisponible(produit.idProduit) }} disponible(s)
+  }
+</span>
                     </div>
                   }
 

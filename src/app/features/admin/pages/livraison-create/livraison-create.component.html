@@ -1,5 +1,5 @@
 <div class="livraison-create-container">
-  <!-- EN-TÊTE ARDOISE & OR -->
+  <!-- EN-TÊTE  -->
   <header class="admin-header">
     <div class="header-left">
       <button
@@ -201,10 +201,20 @@
                 id="dateLivraison"
                 class="form-control-modern"
                 formControlName="dateLivraison"
-                [class.invalid]="submitted() && f['dateLivraison'].invalid"
+                [min]="minDate"
+                (change)="dateAutoAjustee.set(false)"
+                [class.invalid]="(submitted() || f['dateLivraison'].touched) && f['dateLivraison'].invalid"
               />
-              @if (submitted() && f['dateLivraison'].errors) {
+              @if ((submitted() || f['dateLivraison'].touched) && f['dateLivraison'].hasError('required')) {
                 <span class="error-text">La date de livraison est requise.</span>
+              } @else if ((submitted() || f['dateLivraison'].touched) && f['dateLivraison'].hasError('datePassee')) {
+                <span class="error-text">
+                  La date de livraison ne peut pas être antérieure à aujourd'hui ({{ minDate }}).
+                </span>
+              } @else if (dateAutoAjustee()) {
+                <span class="help-text">
+                  La date de début de la réservation étant passée, la date a été ajustée à aujourd'hui.
+                </span>
               }
             </div>
 

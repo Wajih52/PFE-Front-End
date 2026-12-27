@@ -425,12 +425,12 @@ export class DashboardEmployeComponent implements OnInit {
               next: (livs) => this.mesLivraisons.set(livs || [])
             });
           if (event.message) {
-            this.toastr.info(event.message, 'Missions en direct');
+            this.toastr.info(event.message, 'informations');
           }
         } else if (event.module === 'POINTAGE') {
           this.rechargerPointageEtStats();
           if (event.message && !this.isPointageSubmitting()) {
-            this.toastr.info(event.message, 'Pointage en direct');
+            this.toastr.info(event.message, 'Informations');
           }
         } else if (event.module === 'NOTIFICATION') {
           if (!event.entityId || event.entityId === user.idUtilisateur) {

@@ -536,7 +536,7 @@ export class DashboardStatistiquesComponent implements OnInit, OnDestroy {
         },
         error: () => {
           if (silent) {
-            this.notificationService.error('Erreur lors de l’actualisation en direct des statistiques.');
+            this.notificationService.error('Erreur lors de l’actualisation  des statistiques.');
           } else {
             this.error.set('Impossible de charger les statistiques de la plateforme.');
           }

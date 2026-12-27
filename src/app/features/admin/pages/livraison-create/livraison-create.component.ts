@@ -1,5 +1,14 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  ValidationErrors,
+  ValidatorFn,
+  Validators
+} from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ToastrService } from 'ngx-toastr';
 import { LivraisonService } from '../../../../services/livraison.service';
@@ -100,6 +109,9 @@ export class LivraisonCreateComponent implements OnInit {
 
   private titreAutoGenere = '';
 
+  minDate: string = this.getTodayLocalIso();
+  dateAutoAjustee = signal<boolean>(false);
+
   ngOnInit(): void {
     this.initForm();
     this.chargerReservations();
@@ -110,7 +122,10 @@ export class LivraisonCreateComponent implements OnInit {
     this.livraisonForm = this.fb.group({
       titreLivraison: ['', [Validators.required, Validators.minLength(3)]],
       adresseLivraison: ['', [Validators.required, Validators.minLength(5)]],
-      dateLivraison: [todayStr, Validators.required],
+      dateLivraison: [
+        this.minDate,
+        [Validators.required, this.dateNonPasseeValidator()]
+      ],
       heureLivraison: ['10:00', Validators.required],
       observations: ['']
     });
@@ -149,11 +164,12 @@ export class LivraisonCreateComponent implements OnInit {
     this.lignesSelectionnees.set(new Set());
     this.filtreProduit.set('');
     this.errorMessage.set('');
+    this.dateAutoAjustee.set(false);
 
     const reservation = this.reservationSelectionnee();
     if (!reservation) return;
 
-    // Pré-remplir le titre s'il est vide ou issu d'une précédente sélection automatique
+    // Préremplir le titre s'il est vide ou issu d'une précédente sélection automatique
     const titreActuel = (this.livraisonForm.get('titreLivraison')?.value || '').trim();
     if (!titreActuel || titreActuel === this.titreAutoGenere) {
       const clientNom = `${reservation.prenomClient || ''} ${reservation.nomClient || ''}`.trim();
@@ -165,12 +181,20 @@ export class LivraisonCreateComponent implements OnInit {
 
     // Proposer la date de début la plus proche parmi les lignes restantes à livrer
     const datesDebut = this.lignesDisponibles()
-      .map(l => l.dateDebut)
+      .map(l => (l.dateDebut ? String(l.dateDebut).substring(0, 10) : ''))
       .filter(Boolean)
       .sort();
 
     if (datesDebut.length > 0) {
-      this.livraisonForm.patchValue({ dateLivraison: datesDebut[0] });
+      const today = this.getTodayLocalIso();
+      this.minDate = today;
+
+      if (datesDebut[0] < today) {
+        this.livraisonForm.patchValue({ dateLivraison: today });
+        this.dateAutoAjustee.set(true);
+      } else {
+        this.livraisonForm.patchValue({ dateLivraison: datesDebut[0] });
+      }
     }
   }
 
@@ -214,6 +238,13 @@ export class LivraisonCreateComponent implements OnInit {
       const msg = 'Veuillez sélectionner une réservation confirmée à livrer.';
       this.errorMessage.set(msg);
       this.toastr.warning(msg);
+      return;
+    }
+
+    if (this.f['dateLivraison'].hasError('datePassee')) {
+      this.errorMessage.set(
+        `La date de livraison ne peut pas être antérieure à aujourd'hui (${this.minDate}).`
+      );
       return;
     }
 
@@ -279,6 +310,23 @@ export class LivraisonCreateComponent implements OnInit {
 
   get f() {
     return this.livraisonForm.controls;
+  }
+
+  private dateNonPasseeValidator(): ValidatorFn {
+    return (control: AbstractControl): ValidationErrors | null => {
+      const value = control.value;
+      if (!value) return null; // géré par Validators.required
+      const dateStr = String(value).substring(0, 10);
+      return dateStr < this.getTodayLocalIso() ? { datePassee: true } : null;
+    };
+  }
+
+  private getTodayLocalIso(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
 
   getNombreLignesSelectionnees(): number {

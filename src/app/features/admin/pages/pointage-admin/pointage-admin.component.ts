@@ -280,7 +280,7 @@ export class PointageAdminComponent implements OnInit {
           }
         }
         if (event.message) {
-          this.toastr.info(event.message, 'Pointage en direct');
+          this.toastr.info(event.message, 'informations');
         }
       });
   }

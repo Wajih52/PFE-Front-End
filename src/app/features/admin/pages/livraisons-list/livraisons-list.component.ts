@@ -282,7 +282,7 @@ export class LivraisonsListComponent implements OnInit {
       .subscribe((event) => {
         this.chargerLivraisons(true);
         if (event.message) {
-          this.toastr.info(event.message, 'Livraisons en direct');
+          this.toastr.info(event.message, 'Informations');
         }
       });
   }

@@ -351,7 +351,7 @@ export class MesPaiementsComponent implements OnInit {
       .subscribe((event) => {
         this.chargerMesPaiements(true);
         if (event.message) {
-          this.toastr.info(event.message, 'Paiements en direct');
+          this.toastr.info(event.message, 'Informations');
         }
       });
 

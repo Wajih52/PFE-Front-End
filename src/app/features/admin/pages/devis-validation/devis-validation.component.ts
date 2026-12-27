@@ -157,7 +157,7 @@ export class DevisValidationComponent implements OnInit {
           this.chargerDevisEnAttente(true);
         }
         if (event.message) {
-          this.toastr.info(event.message, 'Mise à jour en direct');
+          this.toastr.info(event.message, 'informations');
         }
       });
   }

@@ -137,7 +137,7 @@ export class ListePaiementsComponent implements OnInit {
           this.chargerPaiements(true);
         }
         if (event.message) {
-          this.toastr.info(event.message, 'Paiement en direct');
+          this.toastr.info(event.message, 'Informations');
         }
       });
   }

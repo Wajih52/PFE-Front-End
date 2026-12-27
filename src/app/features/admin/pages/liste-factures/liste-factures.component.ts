@@ -108,7 +108,7 @@ export class ListeFacturesComponent implements OnInit {
       .subscribe((event) => {
         this.chargerFactures(true);
         if (event.message) {
-          this.toastr.info(event.message, 'Facturation en direct');
+          this.toastr.info(event.message, 'Informations');
         }
       });
   }

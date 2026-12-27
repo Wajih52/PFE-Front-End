@@ -8,14 +8,14 @@
             <span class="material-symbols-outlined">badge</span>
             <span>Espace Employé</span>
           </span>
-          <span
+         <!-- <span
             class="live-indicator"
             [class.offline]="!realtimeConnecte()"
             role="status"
             [attr.title]="realtimeConnecte() ? 'Synchronisation temps réel active' : 'Reconnexion en cours'">
             <span class="live-dot"></span>
             <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
-          </span>
+          </span>-->
           @if (currentUser()?.poste) {
             <span class="poste-chip">
               <span class="material-symbols-outlined">work</span>
@@ -232,7 +232,7 @@
                     </div>
                     <div>
                       <h3>Aucun pointage enregistré</h3>
-                      <p>Démarrez votre journée dès maintenant pour suivre vos horaires en direct.</p>
+                      <p>Démarrez votre journée dès maintenant pour suivre vos horaires en temps réel.</p>
                     </div>
                   </div>
                 }

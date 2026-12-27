@@ -9,7 +9,7 @@
             <span>Espace Employé</span>
           </span>
 
-          <span
+          <!--<span
             class="live-indicator"
             [class.offline]="!realtimeConnecte()"
             role="status"
@@ -21,7 +21,7 @@
           >
             <span class="live-dot"></span>
             <span>{{ realtimeConnecte() ? 'En direct' : 'Hors ligne' }}</span>
-          </span>
+          </span>-->
 
           @if (currentUser()?.poste) {
             <span class="poste-chip">

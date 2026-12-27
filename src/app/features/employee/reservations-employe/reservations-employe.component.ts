@@ -383,7 +383,7 @@ export class ReservationsEmployeComponent implements OnInit, OnDestroy {
       .subscribe(event => {
         this.chargerMesReservations(true);
         if (event.message) {
-          this.toastr.info(event.message, 'Mise à jour en direct');
+          this.toastr.info(event.message, 'informations');
         }
       });
   }

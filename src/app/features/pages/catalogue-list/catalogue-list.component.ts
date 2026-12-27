@@ -435,9 +435,11 @@ export class CatalogueListComponent implements OnInit, OnDestroy {
     return qte !== null && qte === 0;
   }
 
-  estStockLimite(idProduit: number): boolean {
-    const qte = this.getQuantiteDisponible(idProduit);
-    return qte !== null && qte > 0 && qte <= 5;
+  estStockLimite(produit: ProduitResponse): boolean {
+    const dispo = this.getQuantiteDisponible(produit.idProduit);
+    if (dispo === null || dispo <= 0) return false;
+    const seuil = produit.seuilCritique ?? 5;
+    return dispo <= seuil;
   }
 
   getQuantiteDansPanier(idProduit: number): number {

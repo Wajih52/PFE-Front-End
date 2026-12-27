@@ -285,7 +285,7 @@ export class CongesEmployeComponent implements OnInit {
         if (!this.isSubmitting()) {
           this.chargerDonnees(true);
           if (event.message) {
-            this.toastr.info(event.message, 'Mise à jour en direct');
+            this.toastr.info(event.message, 'informations');
           }
         }
       });

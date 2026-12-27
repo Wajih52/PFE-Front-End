@@ -20,12 +20,12 @@
       <div class="header-text">
         <div class="title-row">
           <h1>Avis du produit</h1>
-          @if (realtimeSync.isConnected()) {
+         <!-- @if (realtimeSync.isConnected()) {
             <span class="live-pill" title="Synchronisation temps réel active">
               <span class="live-dot"></span>
               En direct
             </span>
-          }
+          }-->
           @if (compteurs().enAttente > 0) {
             <span class="pending-pill">
               <span class="pulse-dot"></span>

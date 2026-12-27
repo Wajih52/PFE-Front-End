@@ -335,7 +335,7 @@ export class PointageEmployeeComponent implements OnInit {
         this.loadStatistiques(true);
         this.loadHistorique(true);
         if (event.message && !this.isSubmitting()) {
-          this.toastr.info(event.message, 'Pointage en direct');
+          this.toastr.info(event.message, 'Informations');
         }
       });
   }
