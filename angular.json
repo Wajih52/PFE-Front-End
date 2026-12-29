@@ -41,7 +41,6 @@
               "@angular/material/prebuilt-themes/azure-blue.css",
               "node_modules/ngx-toastr/toastr.css",
               "src/styles.scss"
-
             ],
             "scripts": [],
             "server": "src/main.server.ts",
@@ -94,7 +93,6 @@
               }
             }
           },
-
           "defaultConfiguration": "production"
         },
         "serve": {
@@ -102,9 +100,9 @@
           "options": {
             "allowedHosts": [
               "localhost",
-              "192.168.114.113",
-              "172.20.224.1",
-              "192.168.1.166"
+              "127.0.0.1",
+              "172.17.240.1",
+              "192.168.1.123"
             ]
           },
           "configurations": {

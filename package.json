@@ -10,7 +10,8 @@
     "serve:ssr": "node dist/elegant-hive/server/server.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "serve:ssr:agenceEvenementielleFront": "node dist/agence-evenementielle-front/server/server.mjs"
+    "serve:ssr:agenceEvenementielleFront": "node dist/agence-evenementielle-front/server/server.mjs",
+    "start:lan": "node scripts/update-allowed-hosts.mjs && ng serve --host 0.0.0.0"
   },
   "private": true,
   "dependencies": {

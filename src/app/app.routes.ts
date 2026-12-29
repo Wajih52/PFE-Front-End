@@ -486,6 +486,7 @@ export const routes: Routes = [
   // ==================== ROUTES UTILITAIRES ====================
   {
     path: 'test-jwt',
+    data: {hideLayout: true},
     loadComponent: () => import('./test-jwt/test-jwt.component')
       .then(m => m.TestJwtComponent)
   },

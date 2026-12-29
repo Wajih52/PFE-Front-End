@@ -351,14 +351,15 @@ $white: #ffffff;
       border: 1px solid $gold-border;
       color: $gold-primary;
     }
+    .stat-content {
+      .stat-value {
+        color: $white;
+        font-size: 1.42rem;
+      }
 
-    .stat-value {
-      color: $white;
-      font-size: 1.42rem;
-    }
-
-    .stat-label {
-      color: $slate-400;
+      .stat-label {
+        color: $gold-primary;
+      }
     }
 
     .revenue-progress {
