@@ -1002,3 +1002,79 @@ $shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
   .hero-title-row h1 { font-size: 1.25rem; }
   .kpi-grid, .kpi-grid.three, .alerts-strip, .insights-row { grid-template-columns: 1fr; }
 }
+
+.ai-focus-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.ai-focus-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  .material-symbols-outlined {
+    font-size: 16px;
+  }
+
+  &:hover:not(:disabled) {
+    border-color: $gold;
+    color: #fff;
+  }
+
+  &.active {
+    background: rgba(200, 168, 130, 0.24);
+    border-color: $gold;
+    color: $gold;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.hist-badges,
+.ai-reader-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.35rem 0 0.25rem;
+}
+
+.ai-mini-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: $slate-700;
+
+  &.vigilance-critique {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+
+  &.vigilance-warning {
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  &.vigilance-saine {
+    background: #d1fae5;
+    color: #065f46;
+  }
+}

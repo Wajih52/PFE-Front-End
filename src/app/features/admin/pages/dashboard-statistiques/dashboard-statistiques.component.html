@@ -9,12 +9,6 @@
         <div>
           <div class="hero-title-row">
             <h1>Centre de Pilotage</h1>
-            <!--@if (realtimeSync.isConnected()) {
-              <span class="live-pill" title="Synchronisation WebSocket active">
-                <span class="live-dot"></span>
-                Temps réel
-              </span>
-            }-->
           </div>
           <p class="hero-subtitle">
             @if (stats()) {
@@ -860,6 +854,20 @@
                   Synthèse automatique des réservations, paiements en retard, livraisons,
                   niveaux de stock critiques et réclamations pour orienter vos priorités.
                 </p>
+                <div class="ai-focus-pills" role="group" aria-label="Axe d'analyse IA">
+                  @for (opt of aiFocusOptions; track opt.value) {
+                    <button
+                      type="button"
+                      class="ai-focus-pill"
+                      [class.active]="selectedAiFocus() === opt.value"
+                      (click)="changerFocusIa(opt.value)"
+                      [disabled]="aiLoading()"
+                    >
+                      <span class="material-symbols-outlined">{{ opt.icon }}</span>
+                      <span>{{ opt.label }}</span>
+                    </button>
+                  }
+                </div>
               </div>
               <button
                 type="button"
@@ -918,6 +926,14 @@
                             <strong>{{ formatAiDate(item.createdAt) }}</strong>
                             <span class="hist-author">{{ item.generatedBy || 'SYSTEM' }}</span>
                           </div>
+                          <div class="hist-badges">
+                            <span class="ai-mini-badge">{{ getFocusLabel(item.focus) }}</span>
+                            @if (item.niveauVigilance) {
+                              <span class="ai-mini-badge" [ngClass]="getVigilanceClass(item.niveauVigilance)">
+                                {{ getVigilanceLabel(item.niveauVigilance) }}
+                              </span>
+                            }
+                          </div>
                           <p>{{ item.summary | slice:0:105 }}...</p>
                         </button>
                       }
@@ -938,6 +954,14 @@
                       <h3>
                         {{ aiSummary() ? 'Nouvelle analyse générée' : 'Analyse archivée' }}
                       </h3>
+                      <div class="ai-reader-badges">
+                        <span class="ai-mini-badge">{{ getFocusLabel(activeAiFocus()) }}</span>
+                        @if (activeAiVigilance(); as vig) {
+                          <span class="ai-mini-badge" [ngClass]="getVigilanceClass(vig)">
+                            {{ getVigilanceLabel(vig) }}
+                          </span>
+                        }
+                      </div>
                       @if (!aiSummary() && selectedAiAnalysis(); as sel) {
                         <p class="card-sub">
                           {{ formatAiDate(sel.createdAt) }} · par {{ sel.generatedBy || 'SYSTEM' }}

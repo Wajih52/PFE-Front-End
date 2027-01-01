@@ -21,7 +21,9 @@ import { Chart, ChartConfiguration, ChartDataset, registerables } from 'chart.js
 import { StatistiquesService } from '../../../../services/statistiques.service';
 import {
   AiManagerService,
-  AnalyseAiHistoriqueResponse
+  AnalyseAiHistoriqueResponse,
+  AiAnalysisFocus,
+  AiNiveauVigilance, AiSummaryResponse
 } from '../../../../services/ai-manager-service.service';
 import { NotificationService } from '../../../../services/notification.service';
 import { RealtimeSyncService } from '../../../../core/services/realtime-sync.service';
@@ -107,6 +109,8 @@ const CHART_PALETTE = [
   '#059669'
 ];
 
+
+
 @Component({
   selector: 'app-dashboard-statistiques',
   standalone: true,
@@ -149,6 +153,27 @@ export class DashboardStatistiquesComponent implements OnInit, OnDestroy {
   // ==================== ASSISTANT IA ====================
   aiSummary = signal<string | null>(null);
   aiLoading = signal(false);
+  readonly aiFocusOptions: { value: AiAnalysisFocus; label: string; icon: string }[] = [
+    { value: 'GLOBAL', label: 'Vue globale', icon: 'dashboard' },
+    { value: 'COMMERCIAL_FINANCE', label: 'Commercial & Finance', icon: 'payments' },
+    { value: 'STOCK_MAINTENANCE', label: 'Stock & Maintenance', icon: 'inventory_2' },
+    { value: 'LOGISTIQUE_RH', label: 'Logistique & RH', icon: 'local_shipping' }
+  ];
+  readonly selectedAiFocus = signal<AiAnalysisFocus>('GLOBAL');
+  readonly latestAiMeta = signal<AiSummaryResponse | null>(null);
+  readonly activeAiVigilance = computed<AiNiveauVigilance | null>(() => {
+    if (this.aiSummary()) {
+      return this.latestAiMeta()?.niveauVigilance ?? null;
+    }
+    return this.selectedAiAnalysis()?.niveauVigilance ?? null;
+  });
+
+  readonly activeAiFocus = computed<AiAnalysisFocus>(() => {
+    if (this.aiSummary()) {
+      return this.latestAiMeta()?.focus ?? this.selectedAiFocus();
+    }
+    return this.selectedAiAnalysis()?.focus ?? 'GLOBAL';
+  });
   aiError = signal<string | null>(null);
   aiHistory = signal<AnalyseAiHistoriqueResponse[]>([]);
   selectedAiAnalysis = signal<AnalyseAiHistoriqueResponse | null>(null);
@@ -609,22 +634,37 @@ export class DashboardStatistiquesComponent implements OnInit, OnDestroy {
   }
 
   // ==================== ASSISTANT IA ====================
+  changerFocusIa(focus: AiAnalysisFocus): void {
+    this.selectedAiFocus.set(focus);
+  }
+
   genererAnalyseIa(): void {
     if (this.aiLoading()) return;
+    const focus = this.selectedAiFocus();
     this.aiLoading.set(true);
     this.aiError.set(null);
     this.aiSummary.set(null);
+    this.latestAiMeta.set(null);
     this.copiedAi.set(false);
 
     this.aiManagerService
-      .getSummary()
+      .getSummary(focus)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.aiLoading.set(false))
       )
       .subscribe({
         next: (response) => {
+          if (response.success === false) {
+            this.aiError.set(response.summary || "Impossible de générer l'analyse IA pour le moment.");
+            this.notificationService.error(
+              response.summary || "Échec de la génération de l'analyse IA."
+            );
+            return;
+          }
+
           this.aiSummary.set(response.summary);
+          this.latestAiMeta.set(response);
           this.notificationService.success('Nouvelle analyse IA générée.');
           this.loadAiHistory(true);
         },
@@ -660,8 +700,39 @@ export class DashboardStatistiquesComponent implements OnInit, OnDestroy {
   selectAiAnalysis(analysis: AnalyseAiHistoriqueResponse): void {
     this.selectedAiAnalysis.set(analysis);
     this.aiSummary.set(null);
+    this.latestAiMeta.set(null);
     this.aiError.set(null);
     this.copiedAi.set(false);
+  }
+
+  getFocusLabel(focus?: string | null): string {
+    return this.aiFocusOptions.find((f) => f.value === focus)?.label ?? 'Vue globale';
+  }
+
+  getVigilanceLabel(niveau?: string | null): string {
+    switch (niveau) {
+      case 'CRITIQUE':
+        return 'Critique';
+      case 'A_SURVEILLER':
+        return 'À surveiller';
+      case 'SAINE':
+        return 'Saine';
+      default:
+        return '';
+    }
+  }
+
+  getVigilanceClass(niveau?: string | null): string {
+    switch (niveau) {
+      case 'CRITIQUE':
+        return 'vigilance-critique';
+      case 'A_SURVEILLER':
+        return 'vigilance-warning';
+      case 'SAINE':
+        return 'vigilance-saine';
+      default:
+        return '';
+    }
   }
 
   copierAnalyseIa(): void {
@@ -682,9 +753,11 @@ export class DashboardStatistiquesComponent implements OnInit, OnDestroy {
     if (!text) return;
     const dateStr = analysis ? this.formatAiDate(analysis.createdAt) : this.formatDateHeure(new Date());
     const auteur = analysis?.generatedBy || 'ADMIN';
-    const content = `Analyse IA — Assistant Manager Elegant Hive\nDate : ${dateStr}\nGénérée par : ${auteur}\n\n${text}\n`;
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     const idLabel = analysis ? `-${analysis.id}` : '';
+    const focusLabel = this.getFocusLabel(this.activeAiFocus());
+    const vigilance = this.getVigilanceLabel(this.activeAiVigilance()) || 'Non évalué';
+    const content = `Analyse IA — Assistant Manager Elegant Hive\nDate : ${dateStr}\nMode : ${focusLabel}\nVigilance : ${vigilance}\nGénérée par : ${auteur}\n\n${text}\n`;
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
     this.downloadFile(blob, `analyse-ia${idLabel}-${this.toIsoDate(new Date())}.txt`);
   }
 
